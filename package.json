@@ -1,0 +1,98 @@
+{
+  "name": "WebVSP",
+  "version": "0.1.0",
+  "author": "Milos Petrasinovic <mpetrasinovic@prdc.rs>",
+  "description": "Web Vehicle Sketch Pad",
+  "license": "LGPL-3.0-or-later",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "clean": "rimraf dist",
+    "clean:web": "rimraf dist\\web",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:renderer": "node scripts/generate-info.mjs && tsc -p tsconfig.renderer.json",
+    "build:renderer:web": "node scripts/generate-info.mjs && tsc -p tsconfig.renderer.json --outDir dist\\web",
+    "copy:assets": "node scripts/copy-assets.mjs",
+    "copy:assets:web": "node scripts/copy-web-assets.mjs",
+    "check:translations": "node scripts/check-translations.mjs",
+    "build:wasm": "mkdir dist\\wasm-target 2>nul & set \"CARGO_TARGET_DIR=%cd%\\dist\\wasm-target\" & wasm-pack build rust --target web --out-dir ../dist/renderer/wasm",
+    "build:wasm:web": "mkdir dist\\wasm-target 2>nul & set \"CARGO_TARGET_DIR=%cd%\\dist\\wasm-target\" & wasm-pack build rust --target web --out-dir ../dist/web/wasm",
+    "build": "npm run clean && npm run build:main && npm run build:renderer && npm run copy:assets && npm run build:wasm",
+    "build:web": "npm run clean:web && npm run build:renderer:web && npm run copy:assets:web && npm run build:wasm:web",
+    "dev": "npm run build && electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win",
+    "dist:portable": "electron-builder --win portable",
+    "start": "electron ."
+  },
+  "build": {
+    "appId": "com.webvsp.app",
+    "productName": "WebVSP",
+    "copyright": "Copyright 2026 WebVSP",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "dist/**",
+      "package.json",
+      "icons/**"
+    ],
+    "compression": "maximum",
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "icons/icon.icns",
+      "target": "dmg"
+    },
+    "win": {
+      "icon": "icons/icon.ico",
+      "target": "nsis"
+    },
+    "linux": {
+      "icon": "icons/",
+      "target": "AppImage"
+    },
+    "portable": {
+      "splashImage": "icons/splash.bmp"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "icons/nsis_in_icon.ico",
+      "uninstallerIcon": "icons/nsis_un_icon.ico",
+      "installerHeader": "img/nsis_in_header.bmp",
+      "installerHeaderIcon": "icons/icon.ico",
+      "installerSidebar": "img/nsis_in_welcom.bmp",
+      "uninstallerSidebar": "img/nsis_un_welcom.bmp",
+      "uninstallDisplayName": "WebVSP ${version}",
+      "shortcutName": "WebVSP",
+      "language": "1033",
+      "displayLanguageSelector": true,
+      "installerLanguages": [
+        "en_US",
+        "sr_RS",
+        "fr_FR",
+        "es_ES",
+        "de_DE",
+        "it_IT",
+        "pt_PT"
+      ],
+      "multiLanguageInstaller": true,
+      "warningsAsErrors": false
+    },
+    "artifactName": "WebVSP_${version}.${ext}"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.27",
+    "@types/three": "0.182.0",
+    "electron": "30.5.1",
+    "electron-builder": "26.0.12",
+    "rimraf": "5.0.10",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@simonwep/pickr": "1.9.1",
+    "driver.js": "1.3.0",
+    "electron-store": "8.2.0",
+    "three": "0.182.0"
+  }
+}

@@ -1,0 +1,92 @@
+import * as THREE from "three";
+import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type { GeometryRender } from "../types.js";
+import { t } from "../i18n.js";
+
+type SceneStatsOptions = {
+  element: HTMLElement | null;
+  controls: OrbitControls;
+  getCamera: () => THREE.Camera;
+  getRenderByNode: () => Map<string, GeometryRender>;
+};
+
+export const createSceneStats = (options: SceneStatsOptions) => {
+  const { element, controls, getCamera, getRenderByNode } = options;
+  const sceneStats = { triangles: 0, vertices: 0 };
+  let lastUpdate = 0;
+
+  const formatVec = (vec: THREE.Vector3) =>
+    `${vec.x.toFixed(2)}, ${vec.y.toFixed(2)}, ${vec.z.toFixed(2)}`;
+
+  const formatRot = (rot: THREE.Euler) =>
+    `${THREE.MathUtils.radToDeg(rot.x).toFixed(1)}, ${THREE.MathUtils.radToDeg(rot.y).toFixed(
+      1
+    )}, ${THREE.MathUtils.radToDeg(rot.z).toFixed(1)}`;
+
+  const updateText = () => {
+    if (!element) {
+      return;
+    }
+    const camera = getCamera();
+    const target = controls.target as THREE.Vector3;
+    element.textContent = [
+      `${t("sceneStats.triangles")}: ${sceneStats.triangles}`,
+      `${t("sceneStats.vertices")}: ${sceneStats.vertices}`,
+      `${t("sceneStats.position")}: ${formatVec(camera.position)}`,
+      `${t("sceneStats.target")}: ${formatVec(target)}`,
+      `${t("sceneStats.rotation")}: ${formatRot(camera.rotation)}`
+    ].join("\n");
+  };
+
+  const updateMeshStats = () => {
+    let triangles = 0;
+    let vertices = 0;
+    const addMesh = (mesh: THREE.Mesh) => {
+      if (!mesh.visible) {
+        return;
+      }
+      const geometry = mesh.geometry;
+      const position = geometry.getAttribute("position");
+      if (!position) {
+        return;
+      }
+      vertices += position.count;
+      if (geometry.index) {
+        triangles += Math.floor(geometry.index.count / 3);
+      } else {
+        triangles += Math.floor(position.count / 3);
+      }
+    };
+    getRenderByNode().forEach((render) => {
+      addMesh(render.mesh);
+      render.symmetry.forEach((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          addMesh(obj);
+        }
+      });
+    });
+    sceneStats.triangles = triangles;
+    sceneStats.vertices = vertices;
+    updateText();
+  };
+
+  const tick = () => {
+    if (!element) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastUpdate > 200) {
+      updateText();
+      lastUpdate = now;
+    }
+  };
+
+  window.addEventListener("webvsp:language-change", () => {
+    updateText();
+  });
+
+  return { updateMeshStats, tick, updateText };
+};
+
+
+

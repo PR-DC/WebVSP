@@ -1,0 +1,71 @@
+import * as THREE from "three";
+import type { ThemeName } from "../types.js";
+
+type GridOptions = {
+  scene: THREE.Scene;
+};
+
+export const createSceneGrid = ({ scene }: GridOptions) => {
+  const createGrid = (color1: number, color2: number, opacity: number) => {
+    const grid = new THREE.GridHelper(80, 40, color1, color2);
+    grid.rotateX(Math.PI / 2);
+    const gridMaterial = grid.material;
+    const softenGrid = (material: THREE.LineBasicMaterial) => {
+      material.transparent = true;
+      material.opacity = opacity;
+    };
+    if (Array.isArray(gridMaterial)) {
+      gridMaterial.forEach(softenGrid);
+    } else {
+      softenGrid(gridMaterial);
+    }
+    return grid;
+  };
+
+  let grid = createGrid(0xbec7d1, 0x8793a0, 0.6);
+  scene.add(grid);
+
+  const axesHelper = new THREE.AxesHelper(10);
+  const axesMaterial = axesHelper.material as THREE.LineBasicMaterial;
+  axesMaterial.depthTest = false;
+  axesMaterial.depthWrite = false;
+  axesMaterial.linewidth = 3;
+  axesHelper.renderOrder = 2;
+  scene.add(axesHelper);
+
+  const updateTheme = (theme: ThemeName) => {
+    const config =
+      theme === "light"
+        ? { color1: 0x4f5b6b, color2: 0x8c98a6, opacity: 0.35, axesOpacity: 0.65 }
+        : { color1: 0xbec7d1, color2: 0x8793a0, opacity: 0.6, axesOpacity: 1 };
+    const nextGrid = createGrid(config.color1, config.color2, config.opacity);
+    const isGridVisible = grid.visible;
+    scene.remove(grid);
+    grid.geometry.dispose();
+    if (Array.isArray(grid.material)) {
+      grid.material.forEach((material) => material.dispose());
+    } else {
+      grid.material.dispose();
+    }
+    grid = nextGrid;
+    grid.visible = isGridVisible;
+    scene.add(grid);
+    axesMaterial.transparent = config.axesOpacity !== 1;
+    axesMaterial.opacity = config.axesOpacity;
+  };
+
+  const setGridVisible = (visible: boolean) => {
+    grid.visible = visible;
+  };
+
+  const setOriginVisible = (visible: boolean) => {
+    axesHelper.visible = visible;
+  };
+
+  const getGridObject = () => grid;
+
+  const getOriginObject = () => axesHelper;
+
+  return { setGridVisible, setOriginVisible, updateTheme, getGridObject, getOriginObject };
+};
+

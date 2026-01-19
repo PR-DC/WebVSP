@@ -1,0 +1,15 @@
+export type GeometryType =
+  | "vehicle"
+  | "wing"
+  | "fuselage"
+  | "box"
+  | "cone"
+  | "disk"
+  | "ellipsoid"
+  | "pod"
+  | "bor"
+  | "human"
+  | "duct"
+  | "prop"
+  | "image"
+  | "external";
