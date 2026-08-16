@@ -1,6 +1,14 @@
+/**
+ * @file WebVSP webvsp wasm type declarations
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
 export {};
 
-declare module "./wasm/webvsp_wasm.js" {
+declare module './wasm/webvsp_wasm.js' {
   export default function init(): Promise<void>;
   export function build_cross_section_points(
     crossSectionType: string,
@@ -50,9 +58,7 @@ declare module "./wasm/webvsp_wasm.js" {
     height: number,
     diameter: number
   ): { positions: Float32Array; indices: Uint32Array };
-  export function generate_disk_mesh(
-    diameter: number
-  ): { positions: Float32Array; indices: Uint32Array };
+  export function generate_disk_mesh(diameter: number): { positions: Float32Array; indices: Uint32Array };
   export function generate_ellipsoid_mesh(
     aRadius: number,
     bRadius: number,
@@ -121,16 +127,6 @@ declare module "./wasm/webvsp_wasm.js" {
     curvePoints: Float32Array,
     propParams: Float32Array
   ): { positions: Float32Array; indices: Uint32Array };
-  export function evaluate_curve_value(
-    curveType: number,
-    points: Float32Array,
-    r: number
-  ): number;
-  export function evaluate_curve_deriv(
-    curveType: number,
-    points: Float32Array,
-    r: number
-  ): number;
+  export function evaluate_curve_value(curveType: number, points: Float32Array, r: number): number;
+  export function evaluate_curve_deriv(curveType: number, points: Float32Array, r: number): number;
 }
-
-

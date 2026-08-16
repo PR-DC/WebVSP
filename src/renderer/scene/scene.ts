@@ -1,21 +1,30 @@
-import * as THREE from "three";
-import type { CameraMode, GeometryAppearance, GeometryMaterial, GeometryRender } from "../types.js";
-import { createSceneStats } from "./scene-stats.js";
-import { createSceneExporters } from "./scene-exporters.js";
-import { createSceneCore } from "./scene-core.js";
-import { createSceneCamera } from "./scene-camera.js";
-import { createSceneGrid } from "./scene-grid.js";
-import { createSceneOutline } from "./scene-outline.js";
-import { createScenePicking } from "./scene-picking.js";
-import { createSceneViewHelper } from "./scene-viewhelper.js";
-import { createSceneActiveSection } from "./scene-active-section.js";
-import { createSceneVisibility } from "./scene-visibility.js";
-import { createSceneSelection } from "./scene-selection.js";
-import { createSceneMaterials } from "./scene-materials.js";
-import { createSceneGeometry } from "./scene-geometry.js";
-import { createSceneViewControls } from "./scene-view.js";
-import { createSceneTheme } from "./scene-theme.js";
-import { createSceneFrame } from "./scene-frame.js";
+/**
+ * @file WebVSP scene module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import type { WEBVSP_APP } from '../win-app.js';
+import type { CameraMode, GeometryAppearance, GeometryMaterial, GeometryRender } from '../types.js';
+import { createSceneStats } from './scene-stats.js';
+import { createSceneExporters } from './scene-exporters.js';
+import { createSceneCore } from './scene-core.js';
+import { createSceneCamera } from './scene-camera.js';
+import { createSceneGrid } from './scene-grid.js';
+import { createSceneOutline } from './scene-outline.js';
+import { createScenePicking } from './scene-picking.js';
+import { createSceneViewHelper } from './scene-viewhelper.js';
+import { createSceneActiveSection } from './scene-active-section.js';
+import { createSceneVisibility } from './scene-visibility.js';
+import { createSceneSelection } from './scene-selection.js';
+import { createSceneMaterials } from './scene-materials.js';
+import { createSceneGeometry } from './scene-geometry.js';
+import { createSceneViewControls } from './scene-view.js';
+import { createSceneTheme } from './scene-theme.js';
+import { createSceneFrame } from './scene-frame.js';
 
 type SceneOptions = {
   viewport: HTMLElement | null;
@@ -26,19 +35,12 @@ type SceneOptions = {
 export const createScene = (options: SceneOptions) => {
   const { viewport, statsEl, onPickGeometry } = options;
   const core = createSceneCore({ viewport });
-  const {
-    scene,
-    renderer,
-    perspectiveCamera,
-    orthoCamera,
-    defaultCameraPosition,
-    defaultCameraTarget,
-    controls
-  } = core;
+  const { scene, renderer, perspectiveCamera, orthoCamera, defaultCameraPosition, defaultCameraTarget, controls } =
+    core;
   const renderByNode = new Map<string, GeometryRender>();
 
   const getViewportSize = () => {
-    if (viewport) {
+    if(viewport) {
       const rect = viewport.getBoundingClientRect();
       return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
     }
@@ -100,7 +102,7 @@ export const createScene = (options: SceneOptions) => {
   const activeSection = createSceneActiveSection();
 
   const fallbackMaterial: GeometryMaterial = {
-    name: "Default",
+    name: 'Default',
     ambient: { r: 0.2, g: 0.2, b: 0.2 },
     diffuse: { r: 0.8, g: 0.8, b: 0.8 },
     specular: { r: 0.0, g: 0.0, b: 0.0 },
@@ -109,7 +111,7 @@ export const createScene = (options: SceneOptions) => {
     shininess: 128.0
   };
   const fallbackAppearance: GeometryAppearance = {
-    wireColor: "#4f9dff",
+    wireColor: '#4f9dff',
     material: fallbackMaterial
   };
 
@@ -165,12 +167,13 @@ export const createScene = (options: SceneOptions) => {
     updateOutlineSelection: selection.updateOutlineSelection
   });
 
-  const { pickNodeId } = createScenePicking({
+  const picking = createScenePicking({
     viewport,
     getCamera: () => activeCamera,
     getRenderByNode: () => renderByNode,
     onPickGeometry
   });
+  const { pickNodeId } = picking;
 
   const sceneStats = createSceneStats({
     element: statsEl,
@@ -203,14 +206,11 @@ export const createScene = (options: SceneOptions) => {
         activeCamera = nextCamera;
         renderPass.camera = activeCamera;
         outlineRenderPass.camera = activeCamera;
-        (outlinePass as unknown as { renderCamera?: THREE.Camera; camera?: THREE.Camera }).renderCamera =
-          activeCamera;
-        (outlinePass as unknown as { renderCamera?: THREE.Camera; camera?: THREE.Camera }).camera =
-          activeCamera;
+        (outlinePass as unknown as { renderCamera?: THREE.Camera; camera?: THREE.Camera }).renderCamera = activeCamera;
+        (outlinePass as unknown as { renderCamera?: THREE.Camera; camera?: THREE.Camera }).camera = activeCamera;
         (outlinePassLight as unknown as { renderCamera?: THREE.Camera; camera?: THREE.Camera }).renderCamera =
           activeCamera;
-        (outlinePassLight as unknown as { renderCamera?: THREE.Camera; camera?: THREE.Camera }).camera =
-          activeCamera;
+        (outlinePassLight as unknown as { renderCamera?: THREE.Camera; camera?: THREE.Camera }).camera = activeCamera;
         (controls as unknown as { object: THREE.Camera }).object = activeCamera;
         controls.update();
         viewHelper.setCamera();
@@ -220,10 +220,11 @@ export const createScene = (options: SceneOptions) => {
     });
   };
 
-  const { buildExportGroup, exportStlBinary, exportGlb } = createSceneExporters({
+  const exporters = createSceneExporters({
     geomGroup,
     renderByNode
   });
+  const { buildExportGroup, exportStlBinary, exportGlb } = exporters;
 
   const updateStatsMesh = () => {
     sceneStats.updateMeshStats();
@@ -238,6 +239,24 @@ export const createScene = (options: SceneOptions) => {
   activeSection.setResolution(initialSize.width, initialSize.height);
 
   return {
+    modules: {
+      core,
+      grid,
+      visibility,
+      camera,
+      outline,
+      viewHelper,
+      activeSection,
+      selection,
+      materials,
+      geometry,
+      view,
+      theme,
+      picking,
+      sceneStats,
+      frame,
+      exporters
+    },
     scene,
     renderer,
     controls,
@@ -277,3 +296,23 @@ export const createScene = (options: SceneOptions) => {
     setSkinningGuidesVisible: geometry.setSkinningGuidesVisible
   };
 };
+
+export type Scene = ReturnType<typeof createScene>;
+
+/**
+ * Scene class owned by the global application instance.
+ */
+export interface WEBVSP_SCENE extends Scene {}
+
+/**
+ * Class for the WebVSP render scene.
+ */
+export class WEBVSP_SCENE {
+
+  readonly app: WEBVSP_APP;
+
+  constructor(app: WEBVSP_APP, options: SceneOptions) {
+    this.app = app;
+    Object.assign(this, createScene(options));
+  }
+}

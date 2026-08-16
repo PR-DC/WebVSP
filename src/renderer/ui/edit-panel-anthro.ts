@@ -1,6 +1,14 @@
-import type { AppState } from "../state.js";
-import type { Geometry } from "../geometry/geometry.js";
-import type { HumanAnthropometricParams } from "../types.js";
+/**
+ * @file WebVSP edit panel anthro module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { AppState } from '../state.js';
+import type { Geometry } from '../geometry/geometry.js';
+import type { HumanAnthropometricParams } from '../types.js';
 import {
   bindRangePair,
   clampRange,
@@ -9,22 +17,17 @@ import {
   getVolumeDecimals,
   roundToDecimals,
   setRangePairValue
-} from "../helpers.js";
+} from '../helpers.js';
 
-const setPairValueRounded = (
-  rangeId: string,
-  inputId: string,
-  value: number,
-  decimals: number
-) => {
+const setPairValueRounded = (rangeId: string, inputId: string, value: number, decimals: number) => {
   const rounded = Number.isFinite(value) ? roundToDecimals(value, decimals) : value;
-  if (!Number.isFinite(rounded)) {
+  if(!Number.isFinite(rounded)) {
     return;
   }
   setRangePairValue(rangeId, inputId, rounded);
 };
 
-const lengthUnitToMm: Record<HumanAnthropometricParams["lengthUnit"], number> = {
+const lengthUnitToMm: Record<HumanAnthropometricParams['lengthUnit'], number> = {
   mm: 1,
   cm: 10,
   m: 1000,
@@ -33,7 +36,7 @@ const lengthUnitToMm: Record<HumanAnthropometricParams["lengthUnit"], number> = 
   yd: 914.4
 };
 
-const massUnitToKg: Record<HumanAnthropometricParams["massUnit"], number> = {
+const massUnitToKg: Record<HumanAnthropometricParams['massUnit'], number> = {
   g: 0.001,
   kg: 1,
   tonne: 1000,
@@ -44,20 +47,20 @@ const massUnitToKg: Record<HumanAnthropometricParams["massUnit"], number> = {
 
 const convertLength = (
   value: number,
-  from: HumanAnthropometricParams["lengthUnit"],
-  to: HumanAnthropometricParams["lengthUnit"]
+  from: HumanAnthropometricParams['lengthUnit'],
+  to: HumanAnthropometricParams['lengthUnit']
 ) => value * (lengthUnitToMm[from] / lengthUnitToMm[to]);
 
 const convertVolume = (
   value: number,
-  from: HumanAnthropometricParams["lengthUnit"],
-  to: HumanAnthropometricParams["lengthUnit"]
+  from: HumanAnthropometricParams['lengthUnit'],
+  to: HumanAnthropometricParams['lengthUnit']
 ) => value * Math.pow(lengthUnitToMm[from] / lengthUnitToMm[to], 3);
 
 const convertMass = (
   value: number,
-  from: HumanAnthropometricParams["massUnit"],
-  to: HumanAnthropometricParams["massUnit"]
+  from: HumanAnthropometricParams['massUnit'],
+  to: HumanAnthropometricParams['massUnit']
 ) => value * (massUnitToKg[from] / massUnitToKg[to]);
 
 const PCT_MIN = 0.05;
@@ -78,32 +81,32 @@ const sign = (value: number) => (value > 0 ? 1 : value < 0 ? -1 : 0);
 const computePchipSlopes = (xs: number[], ys: number[]) => {
   const n = xs.length;
   const slopes = new Array(n).fill(0);
-  if (n < 2) {
+  if(n < 2) {
     return slopes;
   }
   const h: number[] = new Array(n - 1);
   const delta: number[] = new Array(n - 1);
-  for (let i = 0; i < n - 1; i += 1) {
+  for(let i = 0; i < n - 1; i += 1) {
     h[i] = xs[i + 1] - xs[i];
     delta[i] = h[i] !== 0 ? (ys[i + 1] - ys[i]) / h[i] : 0;
   }
-  if (n === 2) {
+  if(n === 2) {
     slopes[0] = delta[0];
     slopes[1] = delta[0];
     return slopes;
   }
   const endpointSlope = (h0: number, h1: number, d0: number, d1: number) => {
     let slope = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
-    if (sign(slope) !== sign(d0)) {
+    if(sign(slope) !== sign(d0)) {
       slope = 0;
-    } else if (sign(d0) !== sign(d1) && Math.abs(slope) > Math.abs(3 * d0)) {
+    } else if(sign(d0) !== sign(d1) && Math.abs(slope) > Math.abs(3 * d0)) {
       slope = 3 * d0;
     }
     return slope;
   };
   slopes[0] = endpointSlope(h[0], h[1], delta[0], delta[1]);
-  for (let i = 1; i < n - 1; i += 1) {
-    if (delta[i - 1] === 0 || delta[i] === 0 || sign(delta[i - 1]) !== sign(delta[i])) {
+  for(let i = 1; i < n - 1; i += 1) {
+    if(delta[i - 1] === 0 || delta[i] === 0 || sign(delta[i - 1]) !== sign(delta[i])) {
       slopes[i] = 0;
       continue;
     }
@@ -118,9 +121,9 @@ const computePchipSlopes = (xs: number[], ys: number[]) => {
 const findInterval = (value: number, xs: number[]) => {
   let low = 0;
   let high = xs.length - 1;
-  while (high - low > 1) {
+  while(high - low > 1) {
     const mid = Math.floor((low + high) / 2);
-    if (value < xs[mid]) {
+    if(value < xs[mid]) {
       high = mid;
     } else {
       low = mid;
@@ -131,18 +134,18 @@ const findInterval = (value: number, xs: number[]) => {
 
 const evalPchip = (value: number, xs: number[], ys: number[], slopes: number[]) => {
   const n = xs.length;
-  if (n === 0) {
+  if(n === 0) {
     return 0;
   }
-  if (value <= xs[0]) {
+  if(value <= xs[0]) {
     return ys[0];
   }
-  if (value >= xs[n - 1]) {
+  if(value >= xs[n - 1]) {
     return ys[n - 1];
   }
   const i = findInterval(value, xs);
   const h = xs[i + 1] - xs[i];
-  if (h <= 0) {
+  if(h <= 0) {
     return ys[i];
   }
   const t = (value - xs[i]) / h;
@@ -157,21 +160,21 @@ const evalPchip = (value: number, xs: number[], ys: number[], slopes: number[]) 
 
 const invertPchip = (value: number, xs: number[], ys: number[], slopes: number[]) => {
   const n = xs.length;
-  if (n === 0) {
+  if(n === 0) {
     return 0;
   }
-  if (value <= ys[0]) {
+  if(value <= ys[0]) {
     return xs[0];
   }
-  if (value >= ys[n - 1]) {
+  if(value >= ys[n - 1]) {
     return xs[n - 1];
   }
   let low = xs[0];
   let high = xs[n - 1];
-  for (let i = 0; i < 32; i += 1) {
+  for(let i = 0; i < 32; i += 1) {
     const mid = 0.5 * (low + high);
     const midValue = evalPchip(mid, xs, ys, slopes);
-    if (midValue < value) {
+    if(midValue < value) {
       low = mid;
     } else {
       high = mid;
@@ -198,107 +201,106 @@ const clampBmi = (value: number) => clampRange(value, BMI_MIN, BMI_MAX);
 const clampMass = (value: number) => clampRange(value, MASS_MIN, MASS_MAX);
 
 const getStatureBounds = (
-  unit: HumanAnthropometricParams["lengthUnit"],
-  gender: HumanAnthropometricParams["gender"]
+  unit: HumanAnthropometricParams['lengthUnit'],
+  gender: HumanAnthropometricParams['gender']
 ) => {
-  const values = gender === "female" ? FEMALE_STATURE_MM : MALE_STATURE_MM;
+  const values = gender === 'female' ? FEMALE_STATURE_MM : MALE_STATURE_MM;
   return {
-    min: convertLength(values[0], "mm", unit),
-    max: convertLength(values[values.length - 1], "mm", unit)
+    min: convertLength(values[0], 'mm', unit),
+    max: convertLength(values[values.length - 1], 'mm', unit)
   };
 };
 
 const getStatureFromPct = (
-  gender: HumanAnthropometricParams["gender"],
+  gender: HumanAnthropometricParams['gender'],
   pct: number,
-  unit: HumanAnthropometricParams["lengthUnit"]
+  unit: HumanAnthropometricParams['lengthUnit']
 ) => {
-  const curve = gender === "female" ? FEMALE_STATURE_CURVE : MALE_STATURE_CURVE;
+  const curve = gender === 'female' ? FEMALE_STATURE_CURVE : MALE_STATURE_CURVE;
   const mm = curve.evalAt(clampPct(pct));
-  return convertLength(mm, "mm", unit);
+  return convertLength(mm, 'mm', unit);
 };
 
 const getStaturePctFromStature = (
-  gender: HumanAnthropometricParams["gender"],
+  gender: HumanAnthropometricParams['gender'],
   stature: number,
-  unit: HumanAnthropometricParams["lengthUnit"]
+  unit: HumanAnthropometricParams['lengthUnit']
 ) => {
-  const curve = gender === "female" ? FEMALE_STATURE_CURVE : MALE_STATURE_CURVE;
-  const mm = convertLength(stature, unit, "mm");
+  const curve = gender === 'female' ? FEMALE_STATURE_CURVE : MALE_STATURE_CURVE;
+  const mm = convertLength(stature, unit, 'mm');
   return clampPct(curve.invert(mm));
 };
 
-const getBmiFromPct = (gender: HumanAnthropometricParams["gender"], pct: number) => {
-  const curve = gender === "female" ? FEMALE_BMI_CURVE : MALE_BMI_CURVE;
+const getBmiFromPct = (gender: HumanAnthropometricParams['gender'], pct: number) => {
+  const curve = gender === 'female' ? FEMALE_BMI_CURVE : MALE_BMI_CURVE;
   return clampBmi(curve.evalAt(clampPct(pct)));
 };
 
-const getBmiPctFromBmi = (gender: HumanAnthropometricParams["gender"], bmi: number) => {
-  const curve = gender === "female" ? FEMALE_BMI_CURVE : MALE_BMI_CURVE;
+const getBmiPctFromBmi = (gender: HumanAnthropometricParams['gender'], bmi: number) => {
+  const curve = gender === 'female' ? FEMALE_BMI_CURVE : MALE_BMI_CURVE;
   return clampPct(curve.invert(clampBmi(bmi)));
 };
 
 const computeMassFromBmi = (
   bmi: number,
   stature: number,
-  lengthUnit: HumanAnthropometricParams["lengthUnit"],
-  massUnit: HumanAnthropometricParams["massUnit"]
+  lengthUnit: HumanAnthropometricParams['lengthUnit'],
+  massUnit: HumanAnthropometricParams['massUnit']
 ) => {
-  const statureM = convertLength(stature, lengthUnit, "m");
-  if (!Number.isFinite(statureM) || statureM <= 0 || !Number.isFinite(bmi)) {
+  const statureM = convertLength(stature, lengthUnit, 'm');
+  if(!Number.isFinite(statureM) || statureM <= 0 || !Number.isFinite(bmi)) {
     return 0;
   }
   const massKg = bmi * statureM * statureM;
-  return convertMass(massKg, "kg", massUnit);
+  return convertMass(massKg, 'kg', massUnit);
 };
 
 const computeBmiFromMass = (
   mass: number,
-  massUnit: HumanAnthropometricParams["massUnit"],
+  massUnit: HumanAnthropometricParams['massUnit'],
   stature: number,
-  lengthUnit: HumanAnthropometricParams["lengthUnit"]
+  lengthUnit: HumanAnthropometricParams['lengthUnit']
 ) => {
-  const statureM = convertLength(stature, lengthUnit, "m");
-  if (!Number.isFinite(statureM) || statureM <= 0 || !Number.isFinite(mass)) {
+  const statureM = convertLength(stature, lengthUnit, 'm');
+  if(!Number.isFinite(statureM) || statureM <= 0 || !Number.isFinite(mass)) {
     return 0;
   }
-  const massKg = convertMass(mass, massUnit, "kg");
+  const massKg = convertMass(mass, massUnit, 'kg');
   return massKg / (statureM * statureM);
 };
 
-const getStatureDecimals = (unit: HumanAnthropometricParams["lengthUnit"]) =>
-  getStepDecimals(getLengthStep(unit));
+const getStatureDecimals = (unit: HumanAnthropometricParams['lengthUnit']) => getStepDecimals(getLengthStep(unit));
 
 export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
-  const lengthUnit = document.getElementById("anthro-length-unit") as HTMLSelectElement | null;
-  const massUnit = document.getElementById("anthro-mass-unit") as HTMLSelectElement | null;
-  const gender = document.getElementById("anthro-gender") as HTMLSelectElement | null;
-  const autoDensity = document.getElementById("anthro-auto-density") as HTMLInputElement | null;
-  const showSkeleton = document.getElementById("anthro-show-skel") as HTMLInputElement | null;
-  const volumeOutput = document.getElementById("anthro-volume") as HTMLInputElement | null;
-  const statureRange = document.getElementById("anthro-stature-range") as HTMLInputElement | null;
-  const statureInput = document.getElementById("anthro-stature") as HTMLInputElement | null;
-  const massRange = document.getElementById("anthro-mass-range") as HTMLInputElement | null;
-  const massInput = document.getElementById("anthro-mass") as HTMLInputElement | null;
+  const lengthUnit = document.getElementById('anthro-length-unit') as HTMLSelectElement | null;
+  const massUnit = document.getElementById('anthro-mass-unit') as HTMLSelectElement | null;
+  const gender = document.getElementById('anthro-gender') as HTMLSelectElement | null;
+  const autoDensity = document.getElementById('anthro-auto-density') as HTMLInputElement | null;
+  const showSkeleton = document.getElementById('anthro-show-skel') as HTMLInputElement | null;
+  const volumeOutput = document.getElementById('anthro-volume') as HTMLInputElement | null;
+  const statureRange = document.getElementById('anthro-stature-range') as HTMLInputElement | null;
+  const statureInput = document.getElementById('anthro-stature') as HTMLInputElement | null;
+  const massRange = document.getElementById('anthro-mass-range') as HTMLInputElement | null;
+  const massInput = document.getElementById('anthro-mass') as HTMLInputElement | null;
 
   let statureMin = 0;
   let statureMax = 0;
   let massStep = 1;
 
   const updateStatureBounds = (
-    unit: HumanAnthropometricParams["lengthUnit"],
-    nextGender: HumanAnthropometricParams["gender"]
+    unit: HumanAnthropometricParams['lengthUnit'],
+    nextGender: HumanAnthropometricParams['gender']
   ) => {
     const bounds = getStatureBounds(unit, nextGender);
     const step = getLengthStep(unit);
     statureMin = bounds.min;
     statureMax = bounds.max;
-    if (statureRange) {
+    if(statureRange) {
       statureRange.min = bounds.min.toString();
       statureRange.max = bounds.max.toString();
       statureRange.step = step.toString();
     }
-    if (statureInput) {
+    if(statureInput) {
       statureInput.min = bounds.min.toString();
       statureInput.max = bounds.max.toString();
       statureInput.step = step.toString();
@@ -306,25 +308,25 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
   };
 
   const updateVolumeOutput = (params: HumanAnthropometricParams) => {
-    if (volumeOutput) {
+    if(volumeOutput) {
       volumeOutput.value = Number.isFinite(params.volume)
         ? roundToDecimals(params.volume, getVolumeDecimals(params.lengthUnit)).toString()
-        : "-";
+        : '-';
     }
   };
 
   const normalizeStep = (value: number) => {
-    if (!Number.isFinite(value) || value <= 0) {
+    if(!Number.isFinite(value) || value <= 0) {
       return 1;
     }
     const exp = Math.floor(Math.log10(value));
     const base = value / Math.pow(10, exp);
     let factor = 1;
-    if (base <= 1) {
+    if(base <= 1) {
       factor = 1;
-    } else if (base <= 2) {
+    } else if(base <= 2) {
       factor = 2;
-    } else if (base <= 5) {
+    } else if(base <= 5) {
       factor = 5;
     } else {
       factor = 10;
@@ -333,21 +335,11 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
   };
 
   const updateMassBounds = (params: HumanAnthropometricParams) => {
-    if (!massRange && !massInput) {
+    if(!massRange && !massInput) {
       return;
     }
-    const minMass = computeMassFromBmi(
-      BMI_MIN,
-      params.stature,
-      params.lengthUnit,
-      params.massUnit
-    );
-    const maxMass = computeMassFromBmi(
-      BMI_MAX,
-      params.stature,
-      params.lengthUnit,
-      params.massUnit
-    );
+    const minMass = computeMassFromBmi(BMI_MIN, params.stature, params.lengthUnit, params.massUnit);
+    const maxMass = computeMassFromBmi(BMI_MAX, params.stature, params.lengthUnit, params.massUnit);
     const validMin = Number.isFinite(minMass) ? minMass : MASS_MIN;
     const validMax = Number.isFinite(maxMass) ? maxMass : MASS_MAX;
     const min = Math.min(validMin, validMax);
@@ -355,12 +347,12 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
     const span = max - min;
     const step = normalizeStep(span > 0 ? span / 200 : 1);
     massStep = step;
-    if (massRange) {
+    if(massRange) {
       massRange.min = min.toString();
       massRange.max = max.toString();
       massRange.step = step.toString();
     }
-    if (massInput) {
+    if(massInput) {
       massInput.min = min.toString();
       massInput.max = max.toString();
       massInput.step = step.toString();
@@ -369,61 +361,50 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
 
   const syncFromStatureAndBmi = (params: HumanAnthropometricParams) => {
     params.stature = clampRange(params.stature, statureMin, statureMax);
-    params.staturePct = getStaturePctFromStature(
-      params.gender,
-      params.stature,
-      params.lengthUnit
-    );
+    params.staturePct = getStaturePctFromStature(params.gender, params.stature, params.lengthUnit);
     params.bmi = clampBmi(params.bmi);
     params.bmiPct = getBmiPctFromBmi(params.gender, params.bmi);
-    params.mass = clampMass(
-      computeMassFromBmi(params.bmi, params.stature, params.lengthUnit, params.massUnit)
-    );
+    params.mass = clampMass(computeMassFromBmi(params.bmi, params.stature, params.lengthUnit, params.massUnit));
   };
 
   const refreshAnthroInputs = (params: HumanAnthropometricParams) => {
-    if (lengthUnit) {
+    if(lengthUnit) {
       lengthUnit.value = params.lengthUnit;
     }
-    if (massUnit) {
+    if(massUnit) {
       massUnit.value = params.massUnit;
     }
-    if (gender) {
+    if(gender) {
       gender.value = params.gender;
     }
     updateStatureBounds(params.lengthUnit, params.gender);
     updateMassBounds(params);
     setPairValueRounded(
-      "anthro-stature-range",
-      "anthro-stature",
+      'anthro-stature-range',
+      'anthro-stature',
       params.stature,
       getStatureDecimals(params.lengthUnit)
     );
-    setPairValueRounded("anthro-stature-pct-range", "anthro-stature-pct", params.staturePct, 2);
-    setPairValueRounded("anthro-bmi-range", "anthro-bmi", params.bmi, 1);
-    setPairValueRounded("anthro-bmi-pct-range", "anthro-bmi-pct", params.bmiPct, 2);
-    setPairValueRounded(
-      "anthro-mass-range",
-      "anthro-mass",
-      params.mass,
-      getStepDecimals(massStep)
-    );
-    setPairValueRounded("anthro-age-range", "anthro-age", params.age, 0);
-    setPairValueRounded("anthro-sitfrac-range", "anthro-sitfrac", params.sitFrac, 2);
-    if (autoDensity) {
+    setPairValueRounded('anthro-stature-pct-range', 'anthro-stature-pct', params.staturePct, 2);
+    setPairValueRounded('anthro-bmi-range', 'anthro-bmi', params.bmi, 1);
+    setPairValueRounded('anthro-bmi-pct-range', 'anthro-bmi-pct', params.bmiPct, 2);
+    setPairValueRounded('anthro-mass-range', 'anthro-mass', params.mass, getStepDecimals(massStep));
+    setPairValueRounded('anthro-age-range', 'anthro-age', params.age, 0);
+    setPairValueRounded('anthro-sitfrac-range', 'anthro-sitfrac', params.sitFrac, 2);
+    if(autoDensity) {
       autoDensity.checked = params.autoDensity;
     }
-    if (showSkeleton) {
+    if(showSkeleton) {
       showSkeleton.checked = params.showSkeleton;
     }
   };
 
   const applyAnthroInputs = (geomId: string | null) => {
-    if (!geomId) {
+    if(!geomId) {
       return;
     }
     const params = geometry.getHumanAnthropometricParams(geomId);
-    if (!params) {
+    if(!params) {
       return;
     }
     updateStatureBounds(params.lengthUnit, params.gender);
@@ -434,29 +415,28 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
 
   const attachAnthroHandlers = () => {
     const updateMesh = (params?: HumanAnthropometricParams) => {
-      if (state.activeGeometryId) {
+      if(state.activeGeometryId) {
         geometry.updateGeometryMesh(state.activeGeometryId);
-        const resolved =
-          params ?? geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if (resolved) {
+        const resolved = params ?? geometry.getHumanAnthropometricParams(state.activeGeometryId);
+        if(resolved) {
           updateVolumeOutput(resolved);
         }
       }
     };
 
-    lengthUnit?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    lengthUnit?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-      if (!params) {
+      if(!params) {
         return;
       }
       const nextUnit = lengthUnit.value as typeof params.lengthUnit;
       const prevUnit = params.lengthUnit;
-      if (prevUnit !== nextUnit) {
+      if(prevUnit !== nextUnit) {
         params.stature = convertLength(params.stature, prevUnit, nextUnit);
-        if (Number.isFinite(params.volume)) {
+        if(Number.isFinite(params.volume)) {
           params.volume = convertVolume(params.volume, prevUnit, nextUnit);
         }
         params.lengthUnit = nextUnit;
@@ -467,17 +447,17 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
       }
     });
 
-    massUnit?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    massUnit?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-      if (!params) {
+      if(!params) {
         return;
       }
       const nextUnit = massUnit.value as typeof params.massUnit;
       const prevUnit = params.massUnit;
-      if (prevUnit !== nextUnit) {
+      if(prevUnit !== nextUnit) {
         params.massUnit = nextUnit;
         syncFromStatureAndBmi(params);
         refreshAnthroInputs(params);
@@ -485,12 +465,12 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
       }
     });
 
-    gender?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    gender?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-      if (!params) {
+      if(!params) {
         return;
       }
       params.gender = gender.value as typeof params.gender;
@@ -501,14 +481,14 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
     });
 
     bindRangePair(
-      "anthro-stature-range",
-      "anthro-stature",
+      'anthro-stature-range',
+      'anthro-stature',
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if (!params) {
+        if(!params) {
           return;
         }
         params.stature = clampRange(value, statureMin, statureMax);
@@ -520,14 +500,14 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
     );
 
     bindRangePair(
-      "anthro-stature-pct-range",
-      "anthro-stature-pct",
+      'anthro-stature-pct-range',
+      'anthro-stature-pct',
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if (!params) {
+        if(!params) {
           return;
         }
         params.staturePct = clampPct(value);
@@ -540,14 +520,14 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
     );
 
     bindRangePair(
-      "anthro-bmi-range",
-      "anthro-bmi",
+      'anthro-bmi-range',
+      'anthro-bmi',
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if (!params) {
+        if(!params) {
           return;
         }
         params.bmi = clampBmi(value);
@@ -559,14 +539,14 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
     );
 
     bindRangePair(
-      "anthro-bmi-pct-range",
-      "anthro-bmi-pct",
+      'anthro-bmi-pct-range',
+      'anthro-bmi-pct',
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if (!params) {
+        if(!params) {
           return;
         }
         params.bmiPct = clampPct(value);
@@ -579,25 +559,18 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
     );
 
     bindRangePair(
-      "anthro-mass-range",
-      "anthro-mass",
+      'anthro-mass-range',
+      'anthro-mass',
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if (!params) {
+        if(!params) {
           return;
         }
         params.mass = clampMass(value);
-        params.bmi = clampBmi(
-          computeBmiFromMass(
-            params.mass,
-            params.massUnit,
-            params.stature,
-            params.lengthUnit
-          )
-        );
+        params.bmi = clampBmi(computeBmiFromMass(params.mass, params.massUnit, params.stature, params.lengthUnit));
         syncFromStatureAndBmi(params);
         refreshAnthroInputs(params);
         updateMesh(params);
@@ -606,14 +579,14 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
     );
 
     bindRangePair(
-      "anthro-age-range",
-      "anthro-age",
+      'anthro-age-range',
+      'anthro-age',
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if (!params) {
+        if(!params) {
           return;
         }
         params.age = clampRange(value, 18, 80);
@@ -623,14 +596,14 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
     );
 
     bindRangePair(
-      "anthro-sitfrac-range",
-      "anthro-sitfrac",
+      'anthro-sitfrac-range',
+      'anthro-sitfrac',
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if (!params) {
+        if(!params) {
           return;
         }
         params.sitFrac = clampRange(value, 0.4, 0.6);
@@ -639,24 +612,24 @@ export const createEditPanelAnthro = (state: AppState, geometry: Geometry) => {
       { clamp: (value) => clampRange(value, 0.4, 0.6) }
     );
 
-    autoDensity?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    autoDensity?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-      if (!params) {
+      if(!params) {
         return;
       }
       params.autoDensity = autoDensity.checked;
       updateMesh(params);
     });
 
-    showSkeleton?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    showSkeleton?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-      if (!params) {
+      if(!params) {
         return;
       }
       params.showSkeleton = showSkeleton.checked;

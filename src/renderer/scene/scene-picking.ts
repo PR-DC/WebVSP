@@ -1,5 +1,13 @@
-import * as THREE from "three";
-import type { GeometryRender } from "../types.js";
+/**
+ * @file WebVSP scene picking module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import type { GeometryRender } from '../types.js';
 
 type PickingOptions = {
   viewport: HTMLElement | null;
@@ -13,7 +21,7 @@ export const createScenePicking = (options: PickingOptions) => {
   const pointer = new THREE.Vector2();
 
   const pickNodeId = (event: PointerEvent) => {
-    if (!options.viewport) {
+    if(!options.viewport) {
       return;
     }
     const rect = options.viewport.getBoundingClientRect();
@@ -23,19 +31,19 @@ export const createScenePicking = (options: PickingOptions) => {
     options.getRenderByNode().forEach((render) => {
       meshes.push(render.mesh);
       render.symmetry.forEach((obj) => {
-        if (obj instanceof THREE.Mesh) {
+        if(obj instanceof THREE.Mesh) {
           meshes.push(obj);
         }
       });
     });
     raycaster.setFromCamera(pointer, options.getCamera());
     const hits = raycaster.intersectObjects(meshes, false);
-    if (hits.length === 0) {
+    if(hits.length === 0) {
       return;
     }
     const hitMesh = hits[0].object as THREE.Mesh;
     const hitId = hitMesh.userData.nodeId as string | undefined;
-    if (!hitId) {
+    if(!hitId) {
       return;
     }
     const render = options.getRenderByNode().get(hitId);
@@ -45,4 +53,3 @@ export const createScenePicking = (options: PickingOptions) => {
 
   return { pickNodeId };
 };
-

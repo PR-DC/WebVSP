@@ -1,4 +1,12 @@
-import type { SkinControl, SkinSide, SkinningParams, XSecState } from "../types.js";
+/**
+ * @file WebVSP geometry skinning module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { SkinControl, SkinSide, SkinningParams, XSecState } from '../types.js';
 
 const cloneControl = (control: SkinControl): SkinControl => ({
   angle: control.angle,
@@ -28,36 +36,36 @@ const cloneSkinning = (skin: SkinningParams): SkinningParams => ({
   left: cloneSide(skin.left)
 });
 
-type ControlKey = "angle" | "slew" | "strength" | "curvature";
-type SetKey = "angleSet" | "slewSet" | "strengthSet" | "curvatureSet";
+type ControlKey = 'angle' | 'slew' | 'strength' | 'curvature';
+type SetKey = 'angleSet' | 'slewSet' | 'strengthSet' | 'curvatureSet';
 
-const sides = ["top", "right", "bottom", "left"] as const;
-const dirs = ["left", "right"] as const;
+const sides = ['top', 'right', 'bottom', 'left'] as const;
+const dirs = ['left', 'right'] as const;
 
 const clampContinuity = (value: number) => Math.min(2, Math.max(0, Math.round(value)));
 
 const enforceContinuitySets = (side: SkinSide) => {
-  if (side.continuity >= 1) {
+  if(side.continuity >= 1) {
     side.left.angleSet = true;
     side.left.slewSet = true;
     side.left.strengthSet = true;
   }
-  if (side.continuity >= 2) {
+  if(side.continuity >= 2) {
     side.left.curvatureSet = true;
   }
 };
 
 const applyEqualValues = (side: SkinSide) => {
-  if (side.equal.angle) {
+  if(side.equal.angle) {
     side.right.angle = side.left.angle;
   }
-  if (side.equal.slew) {
+  if(side.equal.slew) {
     side.right.slew = side.left.slew;
   }
-  if (side.equal.strength) {
+  if(side.equal.strength) {
     side.right.strength = side.left.strength;
   }
-  if (side.equal.curvature) {
+  if(side.equal.curvature) {
     side.right.curvature = side.left.curvature;
   }
 };
@@ -70,8 +78,8 @@ const validateSide = (side: SkinSide) => {
   side.left.slewSet = side.left.angleSet;
   side.right.slewSet = side.right.angleSet;
 
-  if (side.continuity === 2) {
-    if (side.left.curvatureSet) {
+  if(side.continuity === 2) {
+    if(side.left.curvatureSet) {
       side.equal.curvature = true;
       side.right.curvatureSet = true;
     } else {
@@ -80,22 +88,22 @@ const validateSide = (side: SkinSide) => {
     }
   }
 
-  if (side.continuity >= 1) {
-    if (side.left.angleSet) {
+  if(side.continuity >= 1) {
+    if(side.left.angleSet) {
       side.equal.angle = true;
       side.right.angleSet = true;
     } else {
       side.equal.angle = false;
       side.right.angleSet = false;
     }
-    if (side.left.strengthSet) {
+    if(side.left.strengthSet) {
       side.equal.strength = true;
       side.right.strengthSet = true;
     } else {
       side.equal.strength = false;
       side.right.strengthSet = false;
     }
-    if (side.left.slewSet) {
+    if(side.left.slewSet) {
       side.equal.slew = true;
       side.right.slewSet = true;
     } else {
@@ -104,21 +112,21 @@ const validateSide = (side: SkinSide) => {
     }
   }
 
-  if (side.equal.angle) {
+  if(side.equal.angle) {
     side.right.angleSet = true;
     side.right.slewSet = true;
     side.right.strengthSet = true;
     side.left.angleSet = true;
   }
-  if (side.equal.slew) {
+  if(side.equal.slew) {
     side.right.slewSet = true;
     side.left.slewSet = true;
   }
-  if (side.equal.strength) {
+  if(side.equal.strength) {
     side.right.strengthSet = true;
     side.left.strengthSet = true;
   }
-  if (side.equal.curvature) {
+  if(side.equal.curvature) {
     side.right.curvatureSet = true;
     side.left.curvatureSet = true;
   }
@@ -136,19 +144,14 @@ const copySetsFromTop = (side: SkinSide, top: SkinSide) => {
   side.right.curvatureSet = top.right.curvatureSet;
 };
 
-const crossValidate = (
-  skin: SkinningParams,
-  key: ControlKey,
-  setKey: SetKey,
-  contRequired: number
-) => {
+const crossValidate = (skin: SkinningParams, key: ControlKey, setKey: SetKey, contRequired: number) => {
   const top = skin.top;
   const right = skin.right;
   const bottom = skin.bottom;
   const left = skin.left;
   const enforce = top.continuity >= contRequired;
-  if (!enforce) {
-    if (top.equal[key] || right.equal[key] || bottom.equal[key] || left.equal[key]) {
+  if(!enforce) {
+    if(top.equal[key] || right.equal[key] || bottom.equal[key] || left.equal[key]) {
       top.left[setKey] = true;
       top.right[setKey] = true;
     }
@@ -167,10 +170,10 @@ export const normalizeSkinningParams = (skin: SkinningParams): SkinningParams =>
   next.top.continuity = clampContinuity(next.top.continuity);
   enforceContinuitySets(next.top);
 
-  crossValidate(next, "angle", "angleSet", 1);
-  crossValidate(next, "slew", "slewSet", 1);
-  crossValidate(next, "strength", "angleSet", 1);
-  crossValidate(next, "curvature", "curvatureSet", 2);
+  crossValidate(next, 'angle', 'angleSet', 1);
+  crossValidate(next, 'slew', 'slewSet', 1);
+  crossValidate(next, 'strength', 'angleSet', 1);
+  crossValidate(next, 'curvature', 'curvatureSet', 2);
 
   validateSide(next.top);
 
@@ -186,15 +189,15 @@ export const normalizeSkinningParams = (skin: SkinningParams): SkinningParams =>
   applyEqualValues(next.bottom);
   applyEqualValues(next.left);
 
-  if (next.allSym) {
+  if(next.allSym) {
     next.right = cloneSide(next.top);
     next.bottom = cloneSide(next.top);
     next.left = cloneSide(next.top);
   } else {
-    if (next.tbSym) {
+    if(next.tbSym) {
       next.bottom = cloneSide(next.top);
     }
-    if (next.rlSym) {
+    if(next.rlSym) {
       next.left = cloneSide(next.right);
     }
   }
@@ -204,7 +207,7 @@ export const normalizeSkinningParams = (skin: SkinningParams): SkinningParams =>
 
 export const applySkinningDefaults = (xsecState: XSecState, defaults: Float32Array) => {
   const sections = xsecState.sections;
-  if (!sections.length || defaults.length < sections.length * 32) {
+  if(!sections.length || defaults.length < sections.length * 32) {
     return;
   }
 
@@ -219,16 +222,16 @@ export const applySkinningDefaults = (xsecState: XSecState, defaults: Float32Arr
         const slew = defaults[valueBase + 1];
         const strength = defaults[valueBase + 2];
         const curvature = defaults[valueBase + 3];
-        if (!control.angleSet && Number.isFinite(angle)) {
+        if(!control.angleSet && Number.isFinite(angle)) {
           control.angle = angle;
         }
-        if (!control.slewSet && Number.isFinite(slew)) {
+        if(!control.slewSet && Number.isFinite(slew)) {
           control.slew = slew;
         }
-        if (!control.strengthSet && Number.isFinite(strength)) {
+        if(!control.strengthSet && Number.isFinite(strength)) {
           control.strength = strength;
         }
-        if (!control.curvatureSet && Number.isFinite(curvature)) {
+        if(!control.curvatureSet && Number.isFinite(curvature)) {
           control.curvature = curvature;
         }
       });
@@ -256,10 +259,10 @@ export const buildSkinningArrays = (xsecState: XSecState) => {
         values[valueBase + 3] = control.curvature;
         const flagBase = sectionIndex * 8 + sideIndex * 2 + dirIndex;
         let mask = 0;
-        if (control.angleSet) {
+        if(control.angleSet) {
           mask |= 1;
         }
-        if (control.curvatureSet) {
+        if(control.curvatureSet) {
           mask |= 2;
         }
         flags[flagBase] = mask;

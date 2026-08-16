@@ -1,15 +1,23 @@
+/**
+ * @file WebVSP geometry types module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
 export type GeometryType =
-  | "vehicle"
-  | "wing"
-  | "fuselage"
-  | "box"
-  | "cone"
-  | "disk"
-  | "ellipsoid"
-  | "pod"
-  | "bor"
-  | "human"
-  | "duct"
-  | "prop"
-  | "image"
-  | "external";
+  | 'vehicle'
+  | 'wing'
+  | 'fuselage'
+  | 'box'
+  | 'cone'
+  | 'disk'
+  | 'ellipsoid'
+  | 'pod'
+  | 'bor'
+  | 'human'
+  | 'duct'
+  | 'prop'
+  | 'image'
+  | 'external';

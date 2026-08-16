@@ -1,9 +1,21 @@
+/**
+ * @file WebVSP orbit controls type declarations
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
 export {};
 
-declare module "three/examples/jsm/controls/OrbitControls.js" {
-  import { Camera } from "three";
+declare module 'three/examples/jsm/controls/OrbitControls.js' {
+  import { Camera } from 'three';
 
+  /**
+   * Class declaration for Three.js orbit controls.
+   */
   export class OrbitControls {
+
     constructor(camera: Camera, domElement: HTMLElement);
     enableDamping: boolean;
     dampingFactor: number;
@@ -13,5 +25,3 @@ declare module "three/examples/jsm/controls/OrbitControls.js" {
     update: () => void;
   }
 }
-
-

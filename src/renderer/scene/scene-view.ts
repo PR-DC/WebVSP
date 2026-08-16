@@ -1,4 +1,12 @@
-import * as THREE from "three";
+/**
+ * @file WebVSP scene view module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
 
 type ControlTarget =
   | THREE.Vector3
@@ -44,7 +52,7 @@ export const createSceneViewControls = (options: ViewControlsOptions) => {
 
   const centerToVisible = () => {
     const bounds = getVisibleBounds();
-    if (!bounds) {
+    if(!bounds) {
       return;
     }
     const center = bounds.getCenter(new THREE.Vector3());
@@ -62,19 +70,19 @@ export const createSceneViewControls = (options: ViewControlsOptions) => {
     camera.fitToVisible();
   };
 
-  const setViewAxis = (axis: "x" | "y" | "z" | "-x" | "-y" | "-z") => {
+  const setViewAxis = (axis: 'x' | 'y' | 'z' | '-x' | '-y' | '-z') => {
     const target = controls.target as THREE.Vector3;
     const activeCamera = getActiveCamera();
     const distance = activeCamera.position.distanceTo(target);
     const dir = new THREE.Vector3();
-    if (axis === "x") dir.set(1, 0, 0);
-    if (axis === "-x") dir.set(-1, 0, 0);
-    if (axis === "y") dir.set(0, 1, 0);
-    if (axis === "-y") dir.set(0, -1, 0);
-    if (axis === "z") dir.set(0, 0, 1);
-    if (axis === "-z") dir.set(0, 0, -1);
+    if(axis === 'x') dir.set(1, 0, 0);
+    if(axis === '-x') dir.set(-1, 0, 0);
+    if(axis === 'y') dir.set(0, 1, 0);
+    if(axis === '-y') dir.set(0, -1, 0);
+    if(axis === 'z') dir.set(0, 0, 1);
+    if(axis === '-z') dir.set(0, 0, -1);
     activeCamera.position.copy(target.clone().add(dir.multiplyScalar(distance)));
-    if (axis === "z" || axis === "-z") {
+    if(axis === 'z' || axis === '-z') {
       activeCamera.up.set(0, 1, 0);
     } else {
       activeCamera.up.set(0, 0, 1);
@@ -85,19 +93,19 @@ export const createSceneViewControls = (options: ViewControlsOptions) => {
   };
 
   const pickRotationCenter = (event: PointerEvent) => {
-    if (!viewport) {
+    if(!viewport) {
       return null;
     }
     const rect = viewport.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     const meshes = getVisibleMeshes();
-    if (meshes.length === 0) {
+    if(meshes.length === 0) {
       return null;
     }
     raycaster.setFromCamera(pointer, getActiveCamera());
     const hits = raycaster.intersectObjects(meshes, false);
-    if (hits.length === 0) {
+    if(hits.length === 0) {
       return null;
     }
     return hits[0].point.clone();

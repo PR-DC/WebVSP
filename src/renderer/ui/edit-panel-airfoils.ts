@@ -1,10 +1,18 @@
-import type { AppState } from "../state.js";
-import type { Geometry } from "../geometry/geometry.js";
-import type { createScene } from "../scene/scene.js";
-import type { AirfoilParams, AirfoilType, AirfoilsState, WingParams } from "../types.js";
-import { emitHistoryCommit, emitHistorySchedule } from "../history.js";
-import { parseAirfoilFile, parseFuseFile } from "../geometry/geometry-airfoils.js";
-import { bindRangePair, setRangePairValue } from "../helpers.js";
+/**
+ * @file WebVSP edit panel airfoils module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { AppState } from '../state.js';
+import type { Geometry } from '../geometry/geometry.js';
+import type { createScene } from '../scene/scene.js';
+import type { AirfoilParams, AirfoilType, AirfoilsState, WingParams } from '../types.js';
+import { emitHistoryCommit, emitHistorySchedule } from '../history.js';
+import { parseAirfoilFile, parseFuseFile } from '../geometry/geometry-airfoils.js';
+import { bindRangePair, setRangePairValue } from '../helpers.js';
 import {
   ensureCstCoeffs,
   renderCstCoeffList,
@@ -12,27 +20,26 @@ import {
   applySixSeriesSelection,
   parseSixSeriesSelection,
   updateAirfoilFieldsVisibility
-} from "./edit-panel-airfoil-helpers.js";
-import { createEditCurveUi } from "./cross-section-edit-curve-ui.js";
-import { updateActiveSectionHighlight } from "./edit-panel-section-helpers.js";
-import { updateActiveWingMesh } from "./edit-panel-wing-helpers.js";
-import { t } from "../i18n.js";
+} from './edit-panel-airfoil-helpers.js';
+import { createEditCurveUi } from './cross-section-edit-curve-ui.js';
+import { updateActiveSectionHighlight } from './edit-panel-section-helpers.js';
+import { updateActiveWingMesh } from './edit-panel-wing-helpers.js';
+import { t } from '../i18n.js';
 
 type Scene = ReturnType<typeof createScene>;
 
 export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, scene: Scene) => {
   const isAirfoilTabActive = () =>
-    document.body.dataset.activeEditorTab === "airfoil" &&
-    document.body.dataset.editorOpen !== "false";
+    document.body.dataset.activeEditorTab === 'airfoil' && document.body.dataset.editorOpen !== 'false';
 
   const airfoilVisibilityConfig = {
-    groupSelector: ".airfoil-fields",
-    camberLabelId: "airfoil-camber-label",
-    cliLabelId: "airfoil-cli-label",
-    camberRangeId: "airfoil-camber-range",
-    camberInputId: "airfoil-camber",
-    camberLocInputId: "airfoil-camber-loc",
-    sharpTeId: "airfoil-sharp-te"
+    groupSelector: '.airfoil-fields',
+    camberLabelId: 'airfoil-camber-label',
+    cliLabelId: 'airfoil-cli-label',
+    camberRangeId: 'airfoil-camber-range',
+    camberInputId: 'airfoil-camber',
+    camberLocInputId: 'airfoil-camber-loc',
+    sharpTeId: 'airfoil-sharp-te'
   };
 
   const updateSectionHighlight = (enabled: boolean) => {
@@ -53,18 +60,18 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
   };
 
   const getActiveAirfoil = () => {
-    if (!state.activeGeometryId) {
+    if(!state.activeGeometryId) {
       return null;
     }
     const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
-    if (!airfoilState) {
+    if(!airfoilState) {
       return null;
     }
     return geometry.getActiveWingAirfoil(airfoilState);
   };
 
   const editCurveUi = createEditCurveUi({
-    baseId: "airfoil",
+    baseId: 'airfoil',
     getShape: getActiveAirfoil,
     onMeshUpdate: updateAirfoilMesh,
     onCommit: emitHistoryCommit,
@@ -74,12 +81,12 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
 
   const renderCstControls = (params: AirfoilParams) => {
     const { degreeUpper, degreeLower, upper, lower } = ensureCstCoeffs(params);
-    setRangePairValue("airfoil-cst-degree-upper-range", "airfoil-cst-degree-upper", degreeUpper);
-    setRangePairValue("airfoil-cst-degree-lower-range", "airfoil-cst-degree-lower", degreeLower);
+    setRangePairValue('airfoil-cst-degree-upper-range', 'airfoil-cst-degree-upper', degreeUpper);
+    setRangePairValue('airfoil-cst-degree-lower-range', 'airfoil-cst-degree-lower', degreeLower);
     renderCstCoeffList({
-      container: document.getElementById("airfoil-cst-upper-list"),
-      idPrefix: "airfoil-cst-upper",
-      labelPrefix: "Au ",
+      container: document.getElementById('airfoil-cst-upper-list'),
+      idPrefix: 'airfoil-cst-upper',
+      labelPrefix: 'Au ',
       values: upper,
       onChange: (index, value) => {
         params.cstUpper = params.cstUpper ?? [];
@@ -88,9 +95,9 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
       }
     });
     renderCstCoeffList({
-      container: document.getElementById("airfoil-cst-lower-list"),
-      idPrefix: "airfoil-cst-lower",
-      labelPrefix: "Ai ",
+      container: document.getElementById('airfoil-cst-lower-list'),
+      idPrefix: 'airfoil-cst-lower',
+      labelPrefix: 'Ai ',
       values: lower,
       onChange: (index, value) => {
         params.cstLower = params.cstLower ?? [];
@@ -101,21 +108,21 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
   };
 
   const getAirfoilLabels = (count: number): string[] => {
-    const rootLabel = t("airfoil.root");
-    const endLabel = t("airfoil.end");
-    const midLabel = t("airfoil.mid");
-    const sectionLabel = t("field.section");
-    if (count <= 2) {
+    const rootLabel = t('airfoil.root');
+    const endLabel = t('airfoil.end');
+    const midLabel = t('airfoil.mid');
+    const sectionLabel = t('field.section');
+    if(count <= 2) {
       return [rootLabel, endLabel];
     }
     return Array.from({ length: count }, (_, index) => {
-      if (index === 0) {
+      if(index === 0) {
         return rootLabel;
       }
-      if (index === count - 1) {
+      if(index === count - 1) {
         return endLabel;
       }
-      if (count === 3 && index === 1) {
+      if(count === 3 && index === 1) {
         return midLabel;
       }
       return `${sectionLabel} ${index + 1}`;
@@ -123,14 +130,14 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
   };
 
   const updateAirfoilSelect = (airfoilState: AirfoilsState) => {
-    const sectionSelect = document.getElementById("airfoil-section") as HTMLSelectElement | null;
-    if (!sectionSelect) {
+    const sectionSelect = document.getElementById('airfoil-section') as HTMLSelectElement | null;
+    if(!sectionSelect) {
       return;
     }
     const labels = getAirfoilLabels(airfoilState.sections.length);
-    sectionSelect.innerHTML = "";
+    sectionSelect.innerHTML = '';
     labels.forEach((label, index) => {
-      const option = document.createElement("option");
+      const option = document.createElement('option');
       option.value = index.toString();
       option.textContent = label;
       sectionSelect.appendChild(option);
@@ -139,131 +146,83 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
   };
 
   const applyAirfoilInputs = (params: AirfoilParams) => {
-    const typeSelect = document.getElementById("airfoil-type") as HTMLSelectElement | null;
-    if (typeSelect) {
+    const typeSelect = document.getElementById('airfoil-type') as HTMLSelectElement | null;
+    if(typeSelect) {
       typeSelect.value = params.type;
     }
     updateAirfoilVisibility(params.type);
 
-    if (params.type === "cst_airfoil") {
+    if(params.type === 'cst_airfoil') {
       renderCstControls(params);
     }
 
-    setRangePairValue("airfoil-camber-range", "airfoil-camber", params.camber ?? 0);
-    setRangePairValue("airfoil-camber-loc-range", "airfoil-camber-loc", params.camberLoc ?? 0.2);
-    setRangePairValue("airfoil-thickness-range", "airfoil-thickness", params.thickness ?? 0.1);
-    setRangePairValue("airfoil-super-n-range", "airfoil-super-n", params.superEllipseN ?? 2);
+    setRangePairValue('airfoil-camber-range', 'airfoil-camber', params.camber ?? 0);
+    setRangePairValue('airfoil-camber-loc-range', 'airfoil-camber-loc', params.camberLoc ?? 0.2);
+    setRangePairValue('airfoil-thickness-range', 'airfoil-thickness', params.thickness ?? 0.1);
+    setRangePairValue('airfoil-super-n-range', 'airfoil-super-n', params.superEllipseN ?? 2);
+    setRangePairValue('airfoil-rr-radius-range', 'airfoil-rr-radius', params.roundedRectRadius ?? 0.1);
+    setRangePairValue('airfoil-thick-loc-range', 'airfoil-thick-loc', params.thickLoc ?? 0.3);
+    setRangePairValue('airfoil-le-radius-range', 'airfoil-le-radius', params.leRadiusIndex ?? 6);
+    const sixSeriesSelect = document.getElementById('airfoil-six-series') as HTMLSelectElement | null;
+    applySixSeriesSelection(sixSeriesSelect, params.sixSeries, params.sixSeriesVariant ?? 'standard');
+    setRangePairValue('airfoil-six-series-a-range', 'airfoil-six-series-a', params.sixSeriesA ?? 1);
+    setRangePairValue('airfoil-wedge-camber-range', 'airfoil-wedge-camber', params.wedgeZCamber ?? 0);
     setRangePairValue(
-      "airfoil-rr-radius-range",
-      "airfoil-rr-radius",
-      params.roundedRectRadius ?? 0.1
-    );
-    setRangePairValue("airfoil-thick-loc-range", "airfoil-thick-loc", params.thickLoc ?? 0.3);
-    setRangePairValue(
-      "airfoil-le-radius-range",
-      "airfoil-le-radius",
-      params.leRadiusIndex ?? 6
-    );
-    const sixSeriesSelect = document.getElementById(
-      "airfoil-six-series"
-    ) as HTMLSelectElement | null;
-    applySixSeriesSelection(
-      sixSeriesSelect,
-      params.sixSeries,
-      params.sixSeriesVariant ?? "standard"
-    );
-    setRangePairValue(
-      "airfoil-six-series-a-range",
-      "airfoil-six-series-a",
-      params.sixSeriesA ?? 1
-    );
-    setRangePairValue(
-      "airfoil-wedge-camber-range",
-      "airfoil-wedge-camber",
-      params.wedgeZCamber ?? 0
-    );
-    setRangePairValue(
-      "airfoil-wedge-thick-loc-low-range",
-      "airfoil-wedge-thick-loc-low",
+      'airfoil-wedge-thick-loc-low-range',
+      'airfoil-wedge-thick-loc-low',
       params.wedgeThickLocLow ?? 0.5
     );
+    setRangePairValue('airfoil-wedge-flat-up-range', 'airfoil-wedge-flat-up', params.wedgeFlatUp ?? 0);
+    setRangePairValue('airfoil-wedge-flat-low-range', 'airfoil-wedge-flat-low', params.wedgeFlatLow ?? 0);
+    setRangePairValue('airfoil-vkt-epsilon-range', 'airfoil-vkt-epsilon', params.vktEpsilon ?? 0.1);
+    setRangePairValue('airfoil-vkt-kappa-range', 'airfoil-vkt-kappa', params.vktKappa ?? 0.1);
+    setRangePairValue('airfoil-vkt-tau-range', 'airfoil-vkt-tau', params.vktTau ?? 10);
+    setRangePairValue('airfoil-gf-max-width-loc-range', 'airfoil-gf-max-width-loc', params.generalFuseMaxWidthLoc ?? 0);
     setRangePairValue(
-      "airfoil-wedge-flat-up-range",
-      "airfoil-wedge-flat-up",
-      params.wedgeFlatUp ?? 0
-    );
-    setRangePairValue(
-      "airfoil-wedge-flat-low-range",
-      "airfoil-wedge-flat-low",
-      params.wedgeFlatLow ?? 0
-    );
-    setRangePairValue(
-      "airfoil-vkt-epsilon-range",
-      "airfoil-vkt-epsilon",
-      params.vktEpsilon ?? 0.1
-    );
-    setRangePairValue(
-      "airfoil-vkt-kappa-range",
-      "airfoil-vkt-kappa",
-      params.vktKappa ?? 0.1
-    );
-    setRangePairValue(
-      "airfoil-vkt-tau-range",
-      "airfoil-vkt-tau",
-      params.vktTau ?? 10
-    );
-    setRangePairValue(
-      "airfoil-gf-max-width-loc-range",
-      "airfoil-gf-max-width-loc",
-      params.generalFuseMaxWidthLoc ?? 0
-    );
-    setRangePairValue(
-      "airfoil-gf-corner-radius-range",
-      "airfoil-gf-corner-radius",
+      'airfoil-gf-corner-radius-range',
+      'airfoil-gf-corner-radius',
       params.generalFuseCornerRadius ?? 0
     );
     setRangePairValue(
-      "airfoil-gf-top-tan-angle-range",
-      "airfoil-gf-top-tan-angle",
+      'airfoil-gf-top-tan-angle-range',
+      'airfoil-gf-top-tan-angle',
       params.generalFuseTopTanAngle ?? 90
     );
     setRangePairValue(
-      "airfoil-gf-bottom-tan-angle-range",
-      "airfoil-gf-bottom-tan-angle",
+      'airfoil-gf-bottom-tan-angle-range',
+      'airfoil-gf-bottom-tan-angle',
       params.generalFuseBottomTanAngle ?? 90
     );
     setRangePairValue(
-      "airfoil-gf-top-strength-range",
-      "airfoil-gf-top-strength",
+      'airfoil-gf-top-strength-range',
+      'airfoil-gf-top-strength',
       params.generalFuseTopStrength ?? 0.83
     );
     setRangePairValue(
-      "airfoil-gf-bottom-strength-range",
-      "airfoil-gf-bottom-strength",
+      'airfoil-gf-bottom-strength-range',
+      'airfoil-gf-bottom-strength',
       params.generalFuseBottomStrength ?? 0.83
     );
     setRangePairValue(
-      "airfoil-gf-upper-strength-range",
-      "airfoil-gf-upper-strength",
+      'airfoil-gf-upper-strength-range',
+      'airfoil-gf-upper-strength',
       params.generalFuseUpperStrength ?? 0.83
     );
     setRangePairValue(
-      "airfoil-gf-lower-strength-range",
-      "airfoil-gf-lower-strength",
+      'airfoil-gf-lower-strength-range',
+      'airfoil-gf-lower-strength',
       params.generalFuseLowerStrength ?? 0.83
     );
 
-    const sharpTe = document.getElementById("airfoil-sharp-te") as HTMLInputElement | null;
-    if (sharpTe) {
+    const sharpTe = document.getElementById('airfoil-sharp-te') as HTMLInputElement | null;
+    if(sharpTe) {
       sharpTe.checked = params.sharpTE ?? true;
     }
-    const wedgeSymmetric = document.getElementById(
-      "airfoil-wedge-symmetric"
-    ) as HTMLInputElement | null;
-    if (wedgeSymmetric) {
+    const wedgeSymmetric = document.getElementById('airfoil-wedge-symmetric') as HTMLInputElement | null;
+    if(wedgeSymmetric) {
       wedgeSymmetric.checked = params.wedgeSymmetric ?? true;
       syncWedgeSymmetryInputs({
-        baseId: "airfoil",
+        baseId: 'airfoil',
         symmetric: wedgeSymmetric.checked,
         thickLoc: params.thickLoc ?? 0.3,
         flatUp: params.wedgeFlatUp ?? 0,
@@ -271,23 +230,21 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
         flatLow: params.wedgeFlatLow ?? 0
       });
     }
-    const fileName = document.getElementById("airfoil-file-name");
-    if (fileName) {
-      fileName.textContent = params.fileName ?? "-";
+    const fileName = document.getElementById('airfoil-file-name');
+    if(fileName) {
+      fileName.textContent = params.fileName ?? '-';
     }
-    const fuseFileName = document.getElementById("airfoil-fuse-file-name");
-    if (fuseFileName) {
-      fuseFileName.textContent = params.fileName ?? "-";
+    const fuseFileName = document.getElementById('airfoil-fuse-file-name');
+    if(fuseFileName) {
+      fuseFileName.textContent = params.fileName ?? '-';
     }
-    const cockpitSide = document.getElementById(
-      "airfoil-ac25-cockpit-side"
-    ) as HTMLSelectElement | null;
-    if (cockpitSide) {
-      cockpitSide.value = params.cockpitSide === "right" ? "right" : "left";
+    const cockpitSide = document.getElementById('airfoil-ac25-cockpit-side') as HTMLSelectElement | null;
+    if(cockpitSide) {
+      cockpitSide.value = params.cockpitSide === 'right' ? 'right' : 'left';
     }
-    if (params.type === "edit_curve") {
-      if (!params.editCurveType) {
-        params.editCurveType = "cedit";
+    if(params.type === 'edit_curve') {
+      if(!params.editCurveType) {
+        params.editCurveType = 'cedit';
       }
       editCurveUi.applyEditCurveInputs(params);
     }
@@ -299,24 +256,24 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
     updateSectionHighlight(isAirfoilTabActive());
   };
 
-  window.addEventListener("webvsp:language-change", () => {
-    if (!state.activeGeometryId) {
+  window.addEventListener('webvsp:language-change', () => {
+    if(!state.activeGeometryId) {
       return;
     }
     const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
-    if (airfoilState) {
+    if(airfoilState) {
       updateAirfoilSelect(airfoilState);
     }
   });
 
   const attachAirfoilHandlers = () => {
-    const airfoilSelect = document.getElementById("airfoil-section") as HTMLSelectElement | null;
-    airfoilSelect?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    const airfoilSelect = document.getElementById('airfoil-section') as HTMLSelectElement | null;
+    airfoilSelect?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
-      if (!airfoilState) {
+      if(!airfoilState) {
         return;
       }
       const nextIndex = Number.parseInt(airfoilSelect.value, 10);
@@ -327,63 +284,63 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
       updateSectionHighlight(isAirfoilTabActive());
     });
 
-    const airfoilTypeSelect = document.getElementById("airfoil-type") as HTMLSelectElement | null;
-    airfoilTypeSelect?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    const airfoilTypeSelect = document.getElementById('airfoil-type') as HTMLSelectElement | null;
+    airfoilTypeSelect?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
-      if (!airfoilState) {
+      if(!airfoilState) {
         return;
       }
       const airfoil = geometry.getActiveWingAirfoil(airfoilState);
       const prevType = airfoil.type;
       airfoil.type = airfoilTypeSelect.value as AirfoilType;
-      if (airfoil.type === "cst_airfoil") {
+      if(airfoil.type === 'cst_airfoil') {
         renderCstControls(airfoil);
       }
-      if (airfoil.type === "edit_curve") {
-        if (!airfoil.editCurveType) {
-          airfoil.editCurveType = "cedit";
+      if(airfoil.type === 'edit_curve') {
+        if(!airfoil.editCurveType) {
+          airfoil.editCurveType = 'cedit';
         }
         editCurveUi.resetEditCurveFromSource(airfoil, prevType);
         editCurveUi.applyEditCurveInputs(airfoil);
       }
       updateAirfoilVisibility(airfoil.type);
-      if (airfoil.type === "edit_curve") {
+      if(airfoil.type === 'edit_curve') {
         editCurveUi.resetView();
       }
       updateAirfoilMesh();
     });
 
-    const sharpTe = document.getElementById("airfoil-sharp-te") as HTMLInputElement | null;
+    const sharpTe = document.getElementById('airfoil-sharp-te') as HTMLInputElement | null;
 
     type AirfoilNumericKey =
-      | "camber"
-      | "camberLoc"
-      | "thickness"
-      | "superEllipseN"
-      | "roundedRectRadius"
-      | "thickLoc"
-      | "leRadiusIndex"
-      | "sixSeries"
-      | "sixSeriesA"
-      | "wedgeZCamber"
-      | "wedgeThickLocLow"
-      | "wedgeFlatUp"
-      | "wedgeFlatLow"
-      | "vktEpsilon"
-      | "vktKappa"
-      | "vktTau"
-      | "generalFuseMaxWidthLoc"
-      | "generalFuseCornerRadius"
-      | "generalFuseTopTanAngle"
-      | "generalFuseBottomTanAngle"
-      | "generalFuseTopStrength"
-      | "generalFuseBottomStrength"
-      | "generalFuseUpperStrength"
-      | "generalFuseLowerStrength";
-    type AirfoilPlanKey = "camber" | "camberLoc" | "thickness";
+      | 'camber'
+      | 'camberLoc'
+      | 'thickness'
+      | 'superEllipseN'
+      | 'roundedRectRadius'
+      | 'thickLoc'
+      | 'leRadiusIndex'
+      | 'sixSeries'
+      | 'sixSeriesA'
+      | 'wedgeZCamber'
+      | 'wedgeThickLocLow'
+      | 'wedgeFlatUp'
+      | 'wedgeFlatLow'
+      | 'vktEpsilon'
+      | 'vktKappa'
+      | 'vktTau'
+      | 'generalFuseMaxWidthLoc'
+      | 'generalFuseCornerRadius'
+      | 'generalFuseTopTanAngle'
+      | 'generalFuseBottomTanAngle'
+      | 'generalFuseTopStrength'
+      | 'generalFuseBottomStrength'
+      | 'generalFuseUpperStrength'
+      | 'generalFuseLowerStrength';
+    type AirfoilPlanKey = 'camber' | 'camberLoc' | 'thickness';
     const planKeys: Record<AirfoilPlanKey, true> = {
       camber: true,
       camberLoc: true,
@@ -391,28 +348,28 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
     };
 
     const updateAirfoilParam = (key: AirfoilNumericKey, value: number) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
-      if (!airfoilState) {
+      if(!airfoilState) {
         return;
       }
       const needsPlan = key in planKeys;
       const plan = needsPlan ? geometry.getGeometryEntry(state.activeGeometryId)?.wing?.plan : null;
-      if (needsPlan && !plan) {
+      if(needsPlan && !plan) {
         return;
       }
       const airfoil = geometry.getActiveWingAirfoil(airfoilState);
       airfoil[key] = value;
-      if (airfoil.wedgeSymmetric && (key === "thickLoc" || key === "wedgeFlatUp")) {
-        if (key === "thickLoc") {
+      if(airfoil.wedgeSymmetric && (key === 'thickLoc' || key === 'wedgeFlatUp')) {
+        if(key === 'thickLoc') {
           airfoil.wedgeThickLocLow = value;
         } else {
           airfoil.wedgeFlatLow = value;
         }
         syncWedgeSymmetryInputs({
-          baseId: "airfoil",
+          baseId: 'airfoil',
           symmetric: airfoil.wedgeSymmetric ?? true,
           thickLoc: airfoil.thickLoc ?? 0.3,
           flatUp: airfoil.wedgeFlatUp ?? 0,
@@ -420,66 +377,64 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
           flatLow: airfoil.wedgeFlatLow ?? 0
         });
       }
-      if (needsPlan && airfoilState.activeIndex === 0 && plan) {
+      if(needsPlan && airfoilState.activeIndex === 0 && plan) {
         (plan as WingParams)[key as AirfoilPlanKey] = value as never;
       }
       updateAirfoilMesh();
     };
 
-    bindRangePair("airfoil-camber-range", "airfoil-camber", (value) => {
-      updateAirfoilParam("camber", value);
+    bindRangePair('airfoil-camber-range', 'airfoil-camber', (value) => {
+      updateAirfoilParam('camber', value);
     });
 
-    bindRangePair("airfoil-camber-loc-range", "airfoil-camber-loc", (value) => {
-      updateAirfoilParam("camberLoc", value);
+    bindRangePair('airfoil-camber-loc-range', 'airfoil-camber-loc', (value) => {
+      updateAirfoilParam('camberLoc', value);
     });
 
-    bindRangePair("airfoil-thickness-range", "airfoil-thickness", (value) => {
-      updateAirfoilParam("thickness", value);
+    bindRangePair('airfoil-thickness-range', 'airfoil-thickness', (value) => {
+      updateAirfoilParam('thickness', value);
     });
 
-    sharpTe?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    sharpTe?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
       const plan = geometry.getGeometryEntry(state.activeGeometryId)?.wing?.plan;
-      if (!airfoilState || !plan) {
+      if(!airfoilState || !plan) {
         return;
       }
       const airfoil = geometry.getActiveWingAirfoil(airfoilState);
       airfoil.sharpTE = sharpTe.checked;
-      if (airfoilState.activeIndex === 0) {
+      if(airfoilState.activeIndex === 0) {
         plan.sharpTE = sharpTe.checked;
       }
       updateAirfoilMesh();
     });
 
-    bindRangePair("airfoil-super-n-range", "airfoil-super-n", (value) => {
-      updateAirfoilParam("superEllipseN", value);
+    bindRangePair('airfoil-super-n-range', 'airfoil-super-n', (value) => {
+      updateAirfoilParam('superEllipseN', value);
     });
 
-    bindRangePair("airfoil-rr-radius-range", "airfoil-rr-radius", (value) => {
-      updateAirfoilParam("roundedRectRadius", value);
+    bindRangePair('airfoil-rr-radius-range', 'airfoil-rr-radius', (value) => {
+      updateAirfoilParam('roundedRectRadius', value);
     });
 
-    bindRangePair("airfoil-thick-loc-range", "airfoil-thick-loc", (value) => {
-      updateAirfoilParam("thickLoc", value);
+    bindRangePair('airfoil-thick-loc-range', 'airfoil-thick-loc', (value) => {
+      updateAirfoilParam('thickLoc', value);
     });
 
-    bindRangePair("airfoil-le-radius-range", "airfoil-le-radius", (value) => {
-      updateAirfoilParam("leRadiusIndex", value);
+    bindRangePair('airfoil-le-radius-range', 'airfoil-le-radius', (value) => {
+      updateAirfoilParam('leRadiusIndex', value);
     });
 
-    const airfoilSixSeries = document.getElementById(
-      "airfoil-six-series"
-    ) as HTMLSelectElement | null;
-    airfoilSixSeries?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    const airfoilSixSeries = document.getElementById('airfoil-six-series') as HTMLSelectElement | null;
+    airfoilSixSeries?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
-      if (!airfoilState) {
+      if(!airfoilState) {
         return;
       }
       const airfoil = geometry.getActiveWingAirfoil(airfoilState);
@@ -489,45 +444,43 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
       updateAirfoilMesh();
     });
 
-    bindRangePair("airfoil-six-series-a-range", "airfoil-six-series-a", (value) => {
-      updateAirfoilParam("sixSeriesA", value);
+    bindRangePair('airfoil-six-series-a-range', 'airfoil-six-series-a', (value) => {
+      updateAirfoilParam('sixSeriesA', value);
     });
 
-    bindRangePair("airfoil-wedge-camber-range", "airfoil-wedge-camber", (value) => {
-      updateAirfoilParam("wedgeZCamber", value);
+    bindRangePair('airfoil-wedge-camber-range', 'airfoil-wedge-camber', (value) => {
+      updateAirfoilParam('wedgeZCamber', value);
     });
 
-    bindRangePair("airfoil-wedge-thick-loc-low-range", "airfoil-wedge-thick-loc-low", (value) => {
-      updateAirfoilParam("wedgeThickLocLow", value);
+    bindRangePair('airfoil-wedge-thick-loc-low-range', 'airfoil-wedge-thick-loc-low', (value) => {
+      updateAirfoilParam('wedgeThickLocLow', value);
     });
 
-    bindRangePair("airfoil-wedge-flat-up-range", "airfoil-wedge-flat-up", (value) => {
-      updateAirfoilParam("wedgeFlatUp", value);
+    bindRangePair('airfoil-wedge-flat-up-range', 'airfoil-wedge-flat-up', (value) => {
+      updateAirfoilParam('wedgeFlatUp', value);
     });
 
-    bindRangePair("airfoil-wedge-flat-low-range", "airfoil-wedge-flat-low", (value) => {
-      updateAirfoilParam("wedgeFlatLow", value);
+    bindRangePair('airfoil-wedge-flat-low-range', 'airfoil-wedge-flat-low', (value) => {
+      updateAirfoilParam('wedgeFlatLow', value);
     });
 
-    const wedgeSymmetric = document.getElementById(
-      "airfoil-wedge-symmetric"
-    ) as HTMLInputElement | null;
-    wedgeSymmetric?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    const wedgeSymmetric = document.getElementById('airfoil-wedge-symmetric') as HTMLInputElement | null;
+    wedgeSymmetric?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
-      if (!airfoilState) {
+      if(!airfoilState) {
         return;
       }
       const airfoil = geometry.getActiveWingAirfoil(airfoilState);
       airfoil.wedgeSymmetric = wedgeSymmetric.checked;
-      if (airfoil.wedgeSymmetric) {
+      if(airfoil.wedgeSymmetric) {
         airfoil.wedgeThickLocLow = airfoil.thickLoc ?? airfoil.wedgeThickLocLow ?? 0.5;
         airfoil.wedgeFlatLow = airfoil.wedgeFlatUp ?? airfoil.wedgeFlatLow ?? 0;
       }
       syncWedgeSymmetryInputs({
-        baseId: "airfoil",
+        baseId: 'airfoil',
         symmetric: airfoil.wedgeSymmetric ?? true,
         thickLoc: airfoil.thickLoc ?? 0.3,
         flatUp: airfoil.wedgeFlatUp ?? 0,
@@ -537,78 +490,58 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
       updateAirfoilMesh();
     });
 
-    bindRangePair("airfoil-vkt-epsilon-range", "airfoil-vkt-epsilon", (value) => {
-      updateAirfoilParam("vktEpsilon", value);
+    bindRangePair('airfoil-vkt-epsilon-range', 'airfoil-vkt-epsilon', (value) => {
+      updateAirfoilParam('vktEpsilon', value);
     });
 
-    bindRangePair("airfoil-vkt-kappa-range", "airfoil-vkt-kappa", (value) => {
-      updateAirfoilParam("vktKappa", value);
+    bindRangePair('airfoil-vkt-kappa-range', 'airfoil-vkt-kappa', (value) => {
+      updateAirfoilParam('vktKappa', value);
     });
 
-    bindRangePair("airfoil-vkt-tau-range", "airfoil-vkt-tau", (value) => {
-      updateAirfoilParam("vktTau", value);
+    bindRangePair('airfoil-vkt-tau-range', 'airfoil-vkt-tau', (value) => {
+      updateAirfoilParam('vktTau', value);
     });
 
-    bindRangePair("airfoil-gf-max-width-loc-range", "airfoil-gf-max-width-loc", (value) => {
-      updateAirfoilParam("generalFuseMaxWidthLoc", value);
+    bindRangePair('airfoil-gf-max-width-loc-range', 'airfoil-gf-max-width-loc', (value) => {
+      updateAirfoilParam('generalFuseMaxWidthLoc', value);
     });
 
-    bindRangePair("airfoil-gf-corner-radius-range", "airfoil-gf-corner-radius", (value) => {
-      updateAirfoilParam("generalFuseCornerRadius", value);
+    bindRangePair('airfoil-gf-corner-radius-range', 'airfoil-gf-corner-radius', (value) => {
+      updateAirfoilParam('generalFuseCornerRadius', value);
     });
 
-    bindRangePair("airfoil-gf-top-tan-angle-range", "airfoil-gf-top-tan-angle", (value) => {
-      updateAirfoilParam("generalFuseTopTanAngle", value);
+    bindRangePair('airfoil-gf-top-tan-angle-range', 'airfoil-gf-top-tan-angle', (value) => {
+      updateAirfoilParam('generalFuseTopTanAngle', value);
     });
 
-    bindRangePair(
-      "airfoil-gf-bottom-tan-angle-range",
-      "airfoil-gf-bottom-tan-angle",
-      (value) => {
-        updateAirfoilParam("generalFuseBottomTanAngle", value);
-      }
-    );
-
-    bindRangePair("airfoil-gf-top-strength-range", "airfoil-gf-top-strength", (value) => {
-      updateAirfoilParam("generalFuseTopStrength", value);
+    bindRangePair('airfoil-gf-bottom-tan-angle-range', 'airfoil-gf-bottom-tan-angle', (value) => {
+      updateAirfoilParam('generalFuseBottomTanAngle', value);
     });
 
-    bindRangePair(
-      "airfoil-gf-bottom-strength-range",
-      "airfoil-gf-bottom-strength",
-      (value) => {
-        updateAirfoilParam("generalFuseBottomStrength", value);
-      }
-    );
+    bindRangePair('airfoil-gf-top-strength-range', 'airfoil-gf-top-strength', (value) => {
+      updateAirfoilParam('generalFuseTopStrength', value);
+    });
 
-    bindRangePair(
-      "airfoil-gf-upper-strength-range",
-      "airfoil-gf-upper-strength",
-      (value) => {
-        updateAirfoilParam("generalFuseUpperStrength", value);
-      }
-    );
+    bindRangePair('airfoil-gf-bottom-strength-range', 'airfoil-gf-bottom-strength', (value) => {
+      updateAirfoilParam('generalFuseBottomStrength', value);
+    });
 
-    bindRangePair(
-      "airfoil-gf-lower-strength-range",
-      "airfoil-gf-lower-strength",
-      (value) => {
-        updateAirfoilParam("generalFuseLowerStrength", value);
-      }
-    );
+    bindRangePair('airfoil-gf-upper-strength-range', 'airfoil-gf-upper-strength', (value) => {
+      updateAirfoilParam('generalFuseUpperStrength', value);
+    });
 
-    const cstDegreeUpperRange = document.getElementById(
-      "airfoil-cst-degree-upper-range"
-    ) as HTMLInputElement | null;
-    const cstDegreeUpperInput = document.getElementById(
-      "airfoil-cst-degree-upper"
-    ) as HTMLInputElement | null;
+    bindRangePair('airfoil-gf-lower-strength-range', 'airfoil-gf-lower-strength', (value) => {
+      updateAirfoilParam('generalFuseLowerStrength', value);
+    });
+
+    const cstDegreeUpperRange = document.getElementById('airfoil-cst-degree-upper-range') as HTMLInputElement | null;
+    const cstDegreeUpperInput = document.getElementById('airfoil-cst-degree-upper') as HTMLInputElement | null;
     bindRangePair(
       cstDegreeUpperRange,
       cstDegreeUpperInput,
       (value) => {
         const airfoil = getActiveAirfoil();
-        if (!airfoil) {
+        if(!airfoil) {
           return;
         }
         airfoil.cstDegreeUpper = value;
@@ -618,18 +551,14 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
       { isInt: true, clamp: (value) => Math.max(1, value) }
     );
 
-    const cstDegreeLowerRange = document.getElementById(
-      "airfoil-cst-degree-lower-range"
-    ) as HTMLInputElement | null;
-    const cstDegreeLowerInput = document.getElementById(
-      "airfoil-cst-degree-lower"
-    ) as HTMLInputElement | null;
+    const cstDegreeLowerRange = document.getElementById('airfoil-cst-degree-lower-range') as HTMLInputElement | null;
+    const cstDegreeLowerInput = document.getElementById('airfoil-cst-degree-lower') as HTMLInputElement | null;
     bindRangePair(
       cstDegreeLowerRange,
       cstDegreeLowerInput,
       (value) => {
         const airfoil = getActiveAirfoil();
-        if (!airfoil) {
+        if(!airfoil) {
           return;
         }
         airfoil.cstDegreeLower = value;
@@ -639,50 +568,45 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
       { isInt: true, clamp: (value) => Math.max(1, value) }
     );
 
-    const cockpitSide = document.getElementById(
-      "airfoil-ac25-cockpit-side"
-    ) as HTMLSelectElement | null;
-    cockpitSide?.addEventListener("change", () => {
+    const cockpitSide = document.getElementById('airfoil-ac25-cockpit-side') as HTMLSelectElement | null;
+    cockpitSide?.addEventListener('change', () => {
       const airfoil = getActiveAirfoil();
-      if (!airfoil) {
+      if(!airfoil) {
         return;
       }
-      airfoil.cockpitSide = cockpitSide.value === "right" ? "right" : "left";
+      airfoil.cockpitSide = cockpitSide.value === 'right' ? 'right' : 'left';
       updateAirfoilMesh();
       emitHistoryCommit();
     });
 
-    const fuseFileInput = document.getElementById("airfoil-fuse-file") as HTMLInputElement | null;
-    fuseFileInput?.addEventListener("change", () => {
+    const fuseFileInput = document.getElementById('airfoil-fuse-file') as HTMLInputElement | null;
+    fuseFileInput?.addEventListener('change', () => {
       const file = fuseFileInput.files?.[0];
-      if (!file || !state.activeGeometryId) {
+      if(!file || !state.activeGeometryId) {
         return;
       }
       const geomId = state.activeGeometryId;
       const airfoilState = geometry.getWingAirfoilsState(geomId);
-      if (!airfoilState) {
+      if(!airfoilState) {
         return;
       }
       const sectionIndex = airfoilState.activeIndex;
       const reader = new FileReader();
       reader.onload = () => {
-        const text = typeof reader.result === "string" ? reader.result : "";
+        const text = typeof reader.result === 'string' ? reader.result : '';
         const rawPoints = parseFuseFile(text);
         const updatedState = geometry.getWingAirfoilsState(geomId);
-        if (!updatedState) {
+        if(!updatedState) {
           return;
         }
-        const clampedIndex = Math.min(
-          Math.max(sectionIndex, 0),
-          updatedState.sections.length - 1
-        );
+        const clampedIndex = Math.min(Math.max(sectionIndex, 0), updatedState.sections.length - 1);
         const airfoil = updatedState.sections[clampedIndex];
-        if (rawPoints.length >= 2) {
+        if(rawPoints.length >= 2) {
           let minX = rawPoints[0].x;
           let maxX = rawPoints[0].x;
           let minZ = rawPoints[0].z;
           let maxZ = rawPoints[0].z;
-          for (const pt of rawPoints) {
+          for(const pt of rawPoints) {
             minX = Math.min(minX, pt.x);
             maxX = Math.max(maxX, pt.x);
             minZ = Math.min(minZ, pt.z);
@@ -700,18 +624,18 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
           airfoil.filePoints = rawPoints;
         }
         airfoil.fileName = file.name;
-        airfoil.type = "file_fuse";
-        if (airfoilTypeSelect && updatedState.activeIndex === clampedIndex) {
-          airfoilTypeSelect.value = "file_fuse";
+        airfoil.type = 'file_fuse';
+        if(airfoilTypeSelect && updatedState.activeIndex === clampedIndex) {
+          airfoilTypeSelect.value = 'file_fuse';
         }
-        if (updatedState.activeIndex === clampedIndex) {
-          updateAirfoilVisibility("file_fuse");
+        if(updatedState.activeIndex === clampedIndex) {
+          updateAirfoilVisibility('file_fuse');
         }
-        const fileName = document.getElementById("airfoil-fuse-file-name");
-        if (fileName) {
+        const fileName = document.getElementById('airfoil-fuse-file-name');
+        if(fileName) {
           fileName.textContent = file.name;
         }
-        if (updatedState.activeIndex === clampedIndex) {
+        if(updatedState.activeIndex === clampedIndex) {
           applyAirfoilInputs(airfoil);
         }
         updateSectionHighlight(isAirfoilTabActive());
@@ -721,45 +645,42 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
       reader.readAsText(file);
     });
 
-    const fileInput = document.getElementById("airfoil-file") as HTMLInputElement | null;
-    fileInput?.addEventListener("change", () => {
+    const fileInput = document.getElementById('airfoil-file') as HTMLInputElement | null;
+    fileInput?.addEventListener('change', () => {
       const file = fileInput.files?.[0];
-      if (!file || !state.activeGeometryId) {
+      if(!file || !state.activeGeometryId) {
         return;
       }
       const geomId = state.activeGeometryId;
       const airfoilState = geometry.getWingAirfoilsState(geomId);
-      if (!airfoilState) {
+      if(!airfoilState) {
         return;
       }
       const sectionIndex = airfoilState.activeIndex;
       const reader = new FileReader();
       reader.onload = () => {
-        const text = typeof reader.result === "string" ? reader.result : "";
+        const text = typeof reader.result === 'string' ? reader.result : '';
         const points = parseAirfoilFile(text);
         const updatedState = geometry.getWingAirfoilsState(geomId);
-        if (!updatedState) {
+        if(!updatedState) {
           return;
         }
-        const clampedIndex = Math.min(
-          Math.max(sectionIndex, 0),
-          updatedState.sections.length - 1
-        );
+        const clampedIndex = Math.min(Math.max(sectionIndex, 0), updatedState.sections.length - 1);
         const airfoil = updatedState.sections[clampedIndex];
         airfoil.filePoints = points;
         airfoil.fileName = file.name;
-        airfoil.type = "af_file";
-        if (airfoilTypeSelect && updatedState.activeIndex === clampedIndex) {
-          airfoilTypeSelect.value = "af_file";
+        airfoil.type = 'af_file';
+        if(airfoilTypeSelect && updatedState.activeIndex === clampedIndex) {
+          airfoilTypeSelect.value = 'af_file';
         }
-        if (updatedState.activeIndex === clampedIndex) {
-          updateAirfoilVisibility("af_file");
+        if(updatedState.activeIndex === clampedIndex) {
+          updateAirfoilVisibility('af_file');
         }
-        const fileName = document.getElementById("airfoil-file-name");
-        if (fileName) {
+        const fileName = document.getElementById('airfoil-file-name');
+        if(fileName) {
           fileName.textContent = file.name;
         }
-        if (updatedState.activeIndex === clampedIndex) {
+        if(updatedState.activeIndex === clampedIndex) {
           applyAirfoilInputs(airfoil);
         }
         updateSectionHighlight(isAirfoilTabActive());
@@ -771,14 +692,14 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
 
     editCurveUi.attachEditCurveHandlers();
 
-    document.addEventListener("editor-tab-change", (event) => {
+    document.addEventListener('editor-tab-change', (event) => {
       const tab = (event as CustomEvent<string>).detail;
-      updateSectionHighlight(tab === "airfoil");
+      updateSectionHighlight(tab === 'airfoil');
     });
 
-    document.addEventListener("editor-open-change", (event) => {
+    document.addEventListener('editor-open-change', (event) => {
       const open = (event as CustomEvent<boolean>).detail;
-      if (!open) {
+      if(!open) {
         updateSectionHighlight(false);
         return;
       }
@@ -792,10 +713,3 @@ export const createEditPanelAirfoils = (state: AppState, geometry: Geometry, sce
     attachAirfoilHandlers
   };
 };
-
-
-
-
-
-
-

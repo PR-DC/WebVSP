@@ -1,8 +1,16 @@
-import type { CurveType, WasmApi } from "../types.js";
-import { clampRange } from "../helpers.js";
-import { buildCstAirfoilPoints, toAirfoilArray } from "../geometry/geometry-airfoils.js";
-import { isCeditCurveType } from "../geometry/curve-utils.js";
-import { t } from "../i18n.js";
+/**
+ * @file WebVSP cross section edit curve ui module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { CurveType, WasmApi } from '../types.js';
+import { clampRange } from '../helpers.js';
+import { buildCstAirfoilPoints, toAirfoilArray } from '../geometry/geometry-airfoils.js';
+import { isCeditCurveType } from '../geometry/curve-utils.js';
+import { t } from '../i18n.js';
 import {
   createCurveEditorUi,
   buildCeditControlPoints,
@@ -14,7 +22,7 @@ import {
   type CurveEditorPoint,
   type CurvePointRole,
   type CurvePointTableRow
-} from "./curve-editor.js";
+} from './curve-editor.js';
 
 type EditCurveShape = {
   type?: string;
@@ -54,14 +62,11 @@ const getEditCurveY = (point: EditCurvePoint) => point.z;
 const buildEditCurvePoint = (x: number, y: number): EditCurvePoint => ({ x, z: y });
 const CLOSED_CEDIT = { closed: true };
 
-const clampEditCurveValue = (
-  value: number,
-  range: [number, number]
-) => clampRange(value, range[0], range[1]);
+const clampEditCurveValue = (value: number, range: [number, number]) => clampRange(value, range[0], range[1]);
 
 const formatEditCurveValue = (value: number) => {
-  if (!Number.isFinite(value)) {
-    return "";
+  if(!Number.isFinite(value)) {
+    return '';
   }
   return value.toFixed(3);
 };
@@ -69,7 +74,7 @@ const formatEditCurveValue = (value: number) => {
 const buildEditCurveCirclePoints = (count = 8) => {
   const points: Array<{ x: number; z: number }> = [];
   const steps = Math.max(EDIT_CURVE_MIN_POINTS, Math.round(count));
-  for (let i = 0; i < steps; i += 1) {
+  for(let i = 0; i < steps; i += 1) {
     const theta = (Math.PI * 2 * i) / steps;
     points.push({ x: 0.5 * Math.cos(theta), z: 0.5 * Math.sin(theta) });
   }
@@ -77,24 +82,24 @@ const buildEditCurveCirclePoints = (count = 8) => {
 };
 
 const stripClosedLoop = (points: Array<{ x: number; z: number }>) => {
-  if (points.length < 2) {
+  if(points.length < 2) {
     return points.map((point) => ({ ...point }));
   }
   const first = points[0];
   const last = points[points.length - 1];
-  if (Math.abs(first.x - last.x) < EDIT_CURVE_EPS && Math.abs(first.z - last.z) < EDIT_CURVE_EPS) {
+  if(Math.abs(first.x - last.x) < EDIT_CURVE_EPS && Math.abs(first.z - last.z) < EDIT_CURVE_EPS) {
     return points.slice(0, -1).map((point) => ({ ...point }));
   }
   return points.map((point) => ({ ...point }));
 };
 
 const centerPointsX = (points: Array<{ x: number; z: number }>) => {
-  if (!points.length) {
+  if(!points.length) {
     return [];
   }
   let minX = points[0].x;
   let maxX = points[0].x;
-  for (const point of points) {
+  for(const point of points) {
     minX = Math.min(minX, point.x);
     maxX = Math.max(maxX, point.x);
   }
@@ -103,12 +108,12 @@ const centerPointsX = (points: Array<{ x: number; z: number }>) => {
 };
 
 const downsamplePoints = (points: Array<{ x: number; z: number }>, targetCount: number) => {
-  if (points.length <= targetCount) {
+  if(points.length <= targetCount) {
     return points.map((point) => ({ ...point }));
   }
   const step = points.length / targetCount;
   const next: Array<{ x: number; z: number }> = [];
-  for (let i = 0; i < targetCount; i += 1) {
+  for(let i = 0; i < targetCount; i += 1) {
     next.push({ ...points[Math.floor(i * step)] });
   }
   return next;
@@ -116,10 +121,10 @@ const downsamplePoints = (points: Array<{ x: number; z: number }>, targetCount: 
 
 const pointsFromFloatArray = (raw: Float32Array) => {
   const points: Array<{ x: number; z: number }> = [];
-  for (let i = 0; i + 1 < raw.length; i += 2) {
+  for(let i = 0; i + 1 < raw.length; i += 2) {
     const x = raw[i];
     const z = raw[i + 1];
-    if (!Number.isFinite(x) || !Number.isFinite(z)) {
+    if(!Number.isFinite(x) || !Number.isFinite(z)) {
       continue;
     }
     points.push({ x, z });
@@ -127,22 +132,18 @@ const pointsFromFloatArray = (raw: Float32Array) => {
   return points;
 };
 
-const resolveApproxPoints = (
-  shape: EditCurveShape,
-  sourceType: string,
-  wasmApi: WasmApi | null
-) => {
-  if (sourceType === "cst_airfoil") {
+const resolveApproxPoints = (shape: EditCurveShape, sourceType: string, wasmApi: WasmApi | null) => {
+  if(sourceType === 'cst_airfoil') {
     return buildCstAirfoilPoints(shape.cstUpper, shape.cstLower, EDIT_CURVE_APPROX_DIVS);
   }
-  if (
-    (sourceType === "af_file" || sourceType === "file_fuse") &&
+  if(
+    (sourceType === 'af_file' || sourceType === 'file_fuse') &&
     shape.filePoints &&
     shape.filePoints.length >= EDIT_CURVE_MIN_POINTS
   ) {
     return shape.filePoints.map((point) => ({ ...point }));
   }
-  if (!wasmApi) {
+  if(!wasmApi) {
     return [];
   }
   const filePoints = shape.filePoints ?? [];
@@ -161,20 +162,16 @@ const resolveApproxPoints = (
   return pointsFromFloatArray(raw);
 };
 
-const buildApproxAnchors = (
-  shape: EditCurveShape,
-  sourceType: string,
-  wasmApi: WasmApi | null
-) => {
+const buildApproxAnchors = (shape: EditCurveShape, sourceType: string, wasmApi: WasmApi | null) => {
   let points = resolveApproxPoints(shape, sourceType, wasmApi);
-  if (!points.length) {
+  if(!points.length) {
     points = buildEditCurveCirclePoints();
   } else {
     points = stripClosedLoop(points);
     points = downsamplePoints(points, EDIT_CURVE_APPROX_POINTS);
     points = centerPointsX(points);
   }
-  if (points.length < EDIT_CURVE_MIN_POINTS) {
+  if(points.length < EDIT_CURVE_MIN_POINTS) {
     return buildEditCurveCirclePoints();
   }
   return points;
@@ -188,30 +185,26 @@ const extractClosedCeditAnchors = (points: EditCurvePoint[]) =>
 
 const ensureEditCurvePoints = (shape: EditCurveShape) => {
   const curveType = shape.editCurveType;
-  const wantsCedit = isCeditCurveType(curveType ?? "linear");
-  if (wantsCedit) {
+  const wantsCedit = isCeditCurveType(curveType ?? 'linear');
+  if(wantsCedit) {
     const points = shape.editCurvePoints ?? [];
-    if (points.length < 4 || (points.length - 1) % 3 !== 0) {
+    if(points.length < 4 || (points.length - 1) % 3 !== 0) {
       shape.editCurvePoints = buildClosedCeditPoints(buildEditCurveCirclePoints());
     }
-  } else if (!shape.editCurvePoints || shape.editCurvePoints.length < EDIT_CURVE_MIN_POINTS) {
+  } else if(!shape.editCurvePoints || shape.editCurvePoints.length < EDIT_CURVE_MIN_POINTS) {
     shape.editCurvePoints = buildEditCurveCirclePoints();
   }
   return shape.editCurvePoints ?? [];
 };
 
-const seedEditCurveFromSource = (
-  shape: EditCurveShape,
-  sourceType: string,
-  wasmApi: WasmApi | null
-) => {
+const seedEditCurveFromSource = (shape: EditCurveShape, sourceType: string, wasmApi: WasmApi | null) => {
   const anchors = buildApproxAnchors(shape, sourceType, wasmApi);
-  if (!anchors.length) {
+  if(!anchors.length) {
     return;
   }
-  const curveType = shape.editCurveType ?? "cedit";
+  const curveType = shape.editCurveType ?? 'cedit';
   shape.editCurveType = curveType;
-  if (isCeditCurveType(curveType ?? "linear")) {
+  if(isCeditCurveType(curveType ?? 'linear')) {
     shape.editCurvePoints = buildClosedCeditPoints(anchors);
   } else {
     shape.editCurvePoints = anchors;
@@ -237,18 +230,23 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
     const shapeChanged = shape !== lastShapeRef;
     const wasCreated = !ui?.getEditor();
     const editor = ui?.ensureEditor();
-    if (!editor) {
+    if(!editor) {
       return;
     }
     const preserveView = Boolean(viewOptions?.preserveView && !wasCreated && !shapeChanged);
     const curveType = shape.editCurveType;
-    const isCedit = isCeditCurveType(curveType ?? "linear");
-    const editorRole = isCedit ? "cedit" : "anchor";
+    const isCedit = isCeditCurveType(curveType ?? 'linear');
+    const editorRole = isCedit ? 'cedit' : 'anchor';
     const editorOptions = preserveView ? { preserveView: true } : undefined;
     editor.setInteraction({ allowAdd: !isCedit, allowRemove: !isCedit, readOnly: false });
-    editor.setDrawMode(isCedit ? "cedit" : curveType === "pchip" ? "pchip" : "polyline");
+    editor.setDrawMode(isCedit ? 'cedit' : curveType === 'pchip' ? 'pchip' : 'polyline');
     editor.setPoints(
-      toCurveEditorPoints(points, (point) => point.x, (point) => point.z, editorRole),
+      toCurveEditorPoints(
+        points,
+        (point) => point.x,
+        (point) => point.z,
+        editorRole
+      ),
       editorOptions
     );
     editor.setCurveSampler(null);
@@ -257,23 +255,23 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
 
   const addEditCurvePoint = () => {
     const shape = options.getShape();
-    if (!shape) {
+    if(!shape) {
       return;
     }
-    const isCedit = isCeditCurveType(shape.editCurveType ?? "linear");
-    if (isCedit) {
+    const isCedit = isCeditCurveType(shape.editCurveType ?? 'linear');
+    if(isCedit) {
       const anchors = extractClosedCeditAnchors(ensureEditCurvePoints(shape));
-      if (anchors.length) {
+      if(anchors.length) {
         let insertIndex = 0;
         let maxGap = -1;
-        for (let i = 0; i < anchors.length; i += 1) {
+        for(let i = 0; i < anchors.length; i += 1) {
           const nextIndex = (i + 1) % anchors.length;
           const a = anchors[i];
           const b = anchors[nextIndex];
           const dx = b.x - a.x;
           const dz = b.z - a.z;
           const gap = Math.sqrt(dx * dx + dz * dz);
-          if (gap > maxGap) {
+          if(gap > maxGap) {
             maxGap = gap;
             insertIndex = nextIndex;
           }
@@ -291,14 +289,14 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
       const editPoints = ensureEditCurvePoints(shape);
       let insertIndex = 0;
       let maxGap = -1;
-      for (let i = 0; i < editPoints.length; i += 1) {
+      for(let i = 0; i < editPoints.length; i += 1) {
         const nextIndex = (i + 1) % editPoints.length;
         const a = editPoints[i];
         const b = editPoints[nextIndex];
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const gap = Math.sqrt(dx * dx + dz * dz);
-        if (gap > maxGap) {
+        if(gap > maxGap) {
           maxGap = gap;
           insertIndex = nextIndex;
         }
@@ -320,7 +318,7 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
 
   const getEditCurveTableState = (shape: EditCurveShape) => {
     const points = ensureEditCurvePoints(shape);
-    const isCedit = isCeditCurveType(shape.editCurveType ?? "linear");
+    const isCedit = isCeditCurveType(shape.editCurveType ?? 'linear');
     const anchorPoints = isCedit ? extractClosedCeditAnchors(points) : [];
     const rowMeta = points.map((_, index) => {
       const isHandle = isCedit && index % 3 !== 0;
@@ -335,7 +333,7 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
 
   const getEditCurveTableRows = (): CurvePointTableRow[] => {
     const shape = options.getShape();
-    if (!shape) {
+    if(!shape) {
       tableRowMeta = [];
       return [];
     }
@@ -343,7 +341,7 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
     tableRowMeta = state.rowMeta;
     return state.points.map((point, index) => {
       const meta = state.rowMeta[index];
-      const role: CurvePointRole = meta.isHandle ? "handle" : "anchor";
+      const role: CurvePointRole = meta.isHandle ? 'handle' : 'anchor';
       return {
         x: point.x,
         y: point.z,
@@ -354,7 +352,7 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
   };
 
   const syncClosure = (points: Array<{ x: number; z: number }>, isCedit: boolean) => {
-    if (!isCedit || points.length < 4) {
+    if(!isCedit || points.length < 4) {
       return;
     }
     const lastIndex = points.length - 1;
@@ -362,7 +360,7 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
   };
 
   const updateEditCurvePoints = (shape: EditCurveShape, nextPoints: EditCurvePoint[]) => {
-    const isCedit = isCeditCurveType(shape.editCurveType ?? "linear");
+    const isCedit = isCeditCurveType(shape.editCurveType ?? 'linear');
     syncClosure(nextPoints, isCedit);
     shape.editCurvePoints = nextPoints;
     syncEditCurveEditor(shape, { preserveView: true });
@@ -377,17 +375,17 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
     viewRanges: { x: [number, number]; y: [number, number] }
   ) => {
     const activeShape = options.getShape();
-    if (!activeShape) {
+    if(!activeShape) {
       return false;
     }
     const editPoints = ensureEditCurvePoints(activeShape);
-    if (!editPoints[index]) {
+    if(!editPoints[index]) {
       return false;
     }
     editPoints[index].x = clampEditCurveValue(value, viewRanges.x);
     input.value = editPoints[index].x.toString();
     updateEditCurvePoints(activeShape, editPoints);
-    return !input.classList.contains("scrubbing");
+    return !input.classList.contains('scrubbing');
   };
 
   const handleTableYCommit = (
@@ -397,31 +395,31 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
     viewRanges: { x: [number, number]; y: [number, number] }
   ) => {
     const activeShape = options.getShape();
-    if (!activeShape) {
+    if(!activeShape) {
       return false;
     }
     const editPoints = ensureEditCurvePoints(activeShape);
-    if (!editPoints[index]) {
+    if(!editPoints[index]) {
       return false;
     }
     editPoints[index].z = clampEditCurveValue(value, viewRanges.y);
     input.value = editPoints[index].z.toString();
     updateEditCurvePoints(activeShape, editPoints);
-    return !input.classList.contains("scrubbing");
+    return !input.classList.contains('scrubbing');
   };
 
   const handleTableRemove = (index: number) => {
     const activeShape = options.getShape();
-    if (!activeShape) {
+    if(!activeShape) {
       return false;
     }
     const meta = tableRowMeta[index];
-    if (!meta?.canRemove) {
+    if(!meta?.canRemove) {
       return false;
     }
     const points = ensureEditCurvePoints(activeShape);
-    const isCedit = isCeditCurveType(activeShape.editCurveType ?? "linear");
-    if (isCedit) {
+    const isCedit = isCeditCurveType(activeShape.editCurveType ?? 'linear');
+    if(isCedit) {
       const anchorIndex = Math.floor(index / 3);
       const anchors = extractClosedCeditAnchors(points);
       anchors.splice(anchorIndex, 1);
@@ -434,34 +432,35 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
     return true;
   };
 
-  const handleEditCurveChange = (
-    editor: CurveEditor,
-    points: CurveEditorPoint[],
-    change: CurveEditorChange
-  ) => {
+  const handleEditCurveChange = (editor: CurveEditor, points: CurveEditorPoint[], change: CurveEditorChange) => {
     const shape = options.getShape();
-    if (!shape) {
+    if(!shape) {
       return;
     }
     const curveType = shape.editCurveType;
-    const isCedit = isCeditCurveType(curveType ?? "linear");
-    const editorRole = isCedit ? "cedit" : "anchor";
+    const isCedit = isCeditCurveType(curveType ?? 'linear');
+    const editorRole = isCedit ? 'cedit' : 'anchor';
     const viewRanges = editor.getViewRanges();
     const nextPoints = fromEditorPoints(points, {
       xRange: viewRanges.x,
       yRange: viewRanges.y
     });
-    if (isCedit && nextPoints.length >= 4) {
+    if(isCedit && nextPoints.length >= 4) {
       const lastIndex = nextPoints.length - 1;
       nextPoints[lastIndex] = { ...nextPoints[0] };
       editor.setPoints(
-        toCurveEditorPoints(nextPoints, (point) => point.x, (point) => point.z, editorRole),
+        toCurveEditorPoints(
+          nextPoints,
+          (point) => point.x,
+          (point) => point.z,
+          editorRole
+        ),
         { preserveView: true }
       );
     }
     shape.editCurvePoints = nextPoints;
     options.onMeshUpdate();
-    if (change.commit) {
+    if(change.commit) {
       options.onCommit();
     } else {
       options.onSchedule();
@@ -471,14 +470,14 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
   ui = createCurveEditorUi({
     getContainer: () => {
       const container = document.getElementById(editorId) as HTMLElement | null;
-      if (container) {
-        container.classList.add("curve-editor-tall");
+      if(container) {
+        container.classList.add('curve-editor-tall');
       }
       return container;
     },
     getTypeSelect: () => document.getElementById(typeSelectId) as HTMLSelectElement | null,
     pointPanel: {
-      labels: { x: t("field.x"), y: t("field.y") },
+      labels: { x: t('field.x'), y: t('field.y') },
       showPointIcons,
       onAdd: () => addEditCurvePoint()
     },
@@ -489,13 +488,13 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
       allowAdd: true,
       allowRemove: true,
       minPoints: EDIT_CURVE_MIN_POINTS,
-      drawMode: "polyline",
+      drawMode: 'polyline',
       closed: true,
       tooltipLabel: (x, y) => `x: ${formatEditCurveValue(x)}  y: ${formatEditCurveValue(y)}`
     },
     onChange: handleEditCurveChange,
     table: {
-      labels: { x: t("field.x"), y: t("field.y") },
+      labels: { x: t('field.x'), y: t('field.y') },
       showPointIcons,
       getRows: getEditCurveTableRows,
       onXCommit: handleTableXCommit,
@@ -504,11 +503,8 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
     }
   });
 
-  const resetEditCurveFromSource = (
-    shape: EditCurveShape,
-    sourceType: string | null | undefined
-  ) => {
-    if (!shape || !sourceType || sourceType === "edit_curve") {
+  const resetEditCurveFromSource = (shape: EditCurveShape, sourceType: string | null | undefined) => {
+    if(!shape || !sourceType || sourceType === 'edit_curve') {
       return;
     }
     const wasmApi = options.getWasmApi ? options.getWasmApi() : null;
@@ -517,8 +513,8 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
 
   const applyEditCurveInputs = (shape: EditCurveShape) => {
     const typeSelect = document.getElementById(typeSelectId) as HTMLSelectElement | null;
-    if (typeSelect) {
-      const curveType = shape.editCurveType ?? "cedit";
+    if(typeSelect) {
+      const curveType = shape.editCurveType ?? 'cedit';
       typeSelect.value = curveType;
     }
     ensureEditCurvePoints(shape);
@@ -528,23 +524,18 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
 
   const attachEditCurveHandlers = () => {
     const editCurveType = document.getElementById(typeSelectId) as HTMLSelectElement | null;
-    editCurveType?.addEventListener("change", () => {
+    editCurveType?.addEventListener('change', () => {
       const shape = options.getShape();
-      if (!shape) {
+      if(!shape) {
         return;
       }
-      const prevType = shape.editCurveType ?? "cedit";
-      const next =
-        editCurveType.value === "pchip"
-          ? "pchip"
-          : editCurveType.value === "cedit"
-            ? "cedit"
-            : "linear";
-      const wasCedit = isCeditCurveType(prevType ?? "linear");
+      const prevType = shape.editCurveType ?? 'cedit';
+      const next = editCurveType.value === 'pchip' ? 'pchip' : editCurveType.value === 'cedit' ? 'cedit' : 'linear';
+      const wasCedit = isCeditCurveType(prevType ?? 'linear');
       const willCedit = isCeditCurveType(next);
-      if (wasCedit !== willCedit) {
+      if(wasCedit !== willCedit) {
         const points = ensureEditCurvePoints(shape);
-        if (willCedit) {
+        if(willCedit) {
           shape.editCurvePoints = buildClosedCeditPoints(points);
         } else {
           shape.editCurvePoints = extractClosedCeditAnchors(points);
@@ -557,7 +548,6 @@ export const createEditCurveUi = (options: EditCurveUiOptions) => {
       options.onMeshUpdate();
       options.onCommit();
     });
-
   };
 
   const resetView = () => {

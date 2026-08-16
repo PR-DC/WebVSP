@@ -1,11 +1,19 @@
-import type { AppState } from "./state.js";
-import type { Geometry } from "./geometry/geometry.js";
-import type { WvspFile } from "./types.js";
-import type { GeometryNode, GeometryState } from "./ui/geometry-browser-panel.js";
-import { isEditableTarget } from "./helpers.js";
+/**
+ * @file WebVSP history module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
 
-export const HISTORY_COMMIT_EVENT = "history-commit";
-export const HISTORY_SCHEDULE_EVENT = "history-schedule";
+import type { AppState } from './state.js';
+import type { Geometry } from './geometry/geometry.js';
+import type { WvspFile } from './types.js';
+import type { GeometryNode, GeometryState } from './ui/geometry-browser-panel.js';
+import { isEditableTarget } from './helpers.js';
+
+export const HISTORY_COMMIT_EVENT = 'history-commit';
+export const HISTORY_SCHEDULE_EVENT = 'history-schedule';
 
 export const emitHistoryCommit = () => {
   document.dispatchEvent(new CustomEvent(HISTORY_COMMIT_EVENT));
@@ -49,10 +57,10 @@ export const createHistoryManager = (deps: HistoryDeps) => {
   };
 
   const pushEntry = (entry: HistoryEntry) => {
-    if (restoring) {
+    if(restoring) {
       return;
     }
-    if (index >= 0 && entries[index]?.serialized === entry.serialized) {
+    if(index >= 0 && entries[index]?.serialized === entry.serialized) {
       return;
     }
     entries = entries.slice(0, index + 1);
@@ -61,7 +69,7 @@ export const createHistoryManager = (deps: HistoryDeps) => {
   };
 
   const commitNow = () => {
-    if (debounceTimer) {
+    if(debounceTimer) {
       window.clearTimeout(debounceTimer);
       debounceTimer = null;
     }
@@ -69,10 +77,10 @@ export const createHistoryManager = (deps: HistoryDeps) => {
   };
 
   const scheduleCommit = () => {
-    if (restoring) {
+    if(restoring) {
       return;
     }
-    if (debounceTimer) {
+    if(debounceTimer) {
       window.clearTimeout(debounceTimer);
     }
     debounceTimer = window.setTimeout(() => {
@@ -83,7 +91,7 @@ export const createHistoryManager = (deps: HistoryDeps) => {
 
   const applyEntry = (entryIndex: number) => {
     const entry = entries[entryIndex];
-    if (!entry) {
+    if(!entry) {
       return;
     }
     restoring = true;
@@ -92,7 +100,7 @@ export const createHistoryManager = (deps: HistoryDeps) => {
   };
 
   const undo = () => {
-    if (index <= 0) {
+    if(index <= 0) {
       return;
     }
     index -= 1;
@@ -100,7 +108,7 @@ export const createHistoryManager = (deps: HistoryDeps) => {
   };
 
   const redo = () => {
-    if (index >= entries.length - 1) {
+    if(index >= entries.length - 1) {
       return;
     }
     index += 1;
@@ -114,30 +122,30 @@ export const createHistoryManager = (deps: HistoryDeps) => {
   };
 
   const attach = () => {
-    document.addEventListener("input", () => scheduleCommit());
-    document.addEventListener("change", () => scheduleCommit());
+    document.addEventListener('input', () => scheduleCommit());
+    document.addEventListener('change', () => scheduleCommit());
     document.addEventListener(HISTORY_SCHEDULE_EVENT, () => scheduleCommit());
     document.addEventListener(HISTORY_COMMIT_EVENT, () => commitNow());
-    document.addEventListener("keydown", (event) => {
-      if (event.repeat) {
+    document.addEventListener('keydown', (event) => {
+      if(event.repeat) {
         return;
       }
-      if (isEditableTarget(event.target)) {
+      if(isEditableTarget(event.target)) {
         return;
       }
       const isCmd = event.metaKey;
       const isCtrl = event.ctrlKey;
-      if (!isCmd && !isCtrl) {
+      if(!isCmd && !isCtrl) {
         return;
       }
-      if (event.key.toLowerCase() === "z") {
+      if(event.key.toLowerCase() === 'z') {
         event.preventDefault();
-        if (event.shiftKey) {
+        if(event.shiftKey) {
           redo();
         } else {
           undo();
         }
-      } else if (event.key.toLowerCase() === "y") {
+      } else if(event.key.toLowerCase() === 'y') {
         event.preventDefault();
         redo();
       }

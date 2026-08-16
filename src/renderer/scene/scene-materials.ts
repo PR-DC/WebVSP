@@ -1,7 +1,15 @@
-import * as THREE from "three";
-import type { DisplayMode, GeometryAppearance, GeometryMaterial, GeometryRender } from "../types.js";
+/**
+ * @file WebVSP scene materials module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
 
-type MaterialMode = "lit" | "unlit";
+import * as THREE from 'three';
+import type { DisplayMode, GeometryAppearance, GeometryMaterial, GeometryRender } from '../types.js';
+
+type MaterialMode = 'lit' | 'unlit';
 
 type MaterialsOptions = {
   renderByNode: Map<string, GeometryRender>;
@@ -10,10 +18,10 @@ type MaterialsOptions = {
 
 export const createSceneMaterials = (options: MaterialsOptions) => {
   const { renderByNode, fallbackAppearance } = options;
-  let defaultDisplayMode: DisplayMode = "solid";
+  let defaultDisplayMode: DisplayMode = 'solid';
 
   const createBaseMaterial = (mode: MaterialMode) => {
-    if (mode === "unlit") {
+    if(mode === 'unlit') {
       return new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xffffff });
     }
     return new THREE.MeshPhongMaterial({ side: THREE.DoubleSide });
@@ -21,19 +29,19 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
 
   const ensureBaseMaterial = (render: GeometryRender, mode: MaterialMode) => {
     const existing = render.baseMaterial;
-    if (mode === "unlit" && existing instanceof THREE.MeshBasicMaterial) {
+    if(mode === 'unlit' && existing instanceof THREE.MeshBasicMaterial) {
       render.materialMode = mode;
       return;
     }
-    if (mode === "lit" && existing instanceof THREE.MeshPhongMaterial) {
+    if(mode === 'lit' && existing instanceof THREE.MeshPhongMaterial) {
       render.materialMode = mode;
       return;
     }
     const next = createBaseMaterial(mode);
-    if (render.texture) {
+    if(render.texture) {
       next.map = render.texture;
     }
-    if (existing) {
+    if(existing) {
       existing.dispose();
     }
     render.baseMaterial = next;
@@ -42,21 +50,17 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
 
   const applyMaterialParams = (render: GeometryRender, materialParams: GeometryMaterial) => {
     const material = render.baseMaterial;
-    if (!material) {
+    if(!material) {
       return;
     }
-    if (material instanceof THREE.MeshPhongMaterial) {
+    if(material instanceof THREE.MeshPhongMaterial) {
       // Approximate ambient reflection by blending it into emissive.
       const emissive = {
         r: Math.min(1, materialParams.emissive.r + materialParams.ambient.r),
         g: Math.min(1, materialParams.emissive.g + materialParams.ambient.g),
         b: Math.min(1, materialParams.emissive.b + materialParams.ambient.b)
       };
-      material.specular.setRGB(
-        materialParams.specular.r,
-        materialParams.specular.g,
-        materialParams.specular.b
-      );
+      material.specular.setRGB(materialParams.specular.r, materialParams.specular.g, materialParams.specular.b);
       material.emissive.setRGB(emissive.r, emissive.g, emissive.b);
       material.shininess = materialParams.shininess;
     }
@@ -69,11 +73,11 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
     render.wireColor = appearance.wireColor;
     render.materialParams = appearance.material;
     applyMaterialParams(render, appearance.material);
-    if (render.wire) {
+    if(render.wire) {
       const wireMaterial = render.wire.material as THREE.LineBasicMaterial;
       wireMaterial.color.set(appearance.wireColor);
     }
-    if (render.wireMaterial) {
+    if(render.wireMaterial) {
       render.wireMaterial.color.set(appearance.wireColor);
       render.wireMaterial.opacity = appearance.material.alpha;
       render.wireMaterial.transparent = appearance.material.alpha < 1;
@@ -82,14 +86,11 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
 
   const applyDisplayMode = (render: GeometryRender, mode: DisplayMode) => {
     const wireColor = render.wireColor ?? fallbackAppearance.wireColor;
-    const materialMode = render.materialMode ?? "lit";
+    const materialMode = render.materialMode ?? 'lit';
     const diffuse = render.materialParams?.diffuse ?? fallbackAppearance.material.diffuse;
-    const baseColor =
-      materialMode === "unlit"
-        ? { r: 1, g: 1, b: 1 }
-        : diffuse;
-    if (mode === "wireframe") {
-      if (!render.wireMaterial) {
+    const baseColor = materialMode === 'unlit' ? { r: 1, g: 1, b: 1 } : diffuse;
+    if(mode === 'wireframe') {
+      if(!render.wireMaterial) {
         render.wireMaterial = new THREE.MeshBasicMaterial({
           wireframe: true,
           side: THREE.DoubleSide
@@ -101,38 +102,38 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
       const alpha = render.materialParams?.alpha ?? 1;
       render.wireMaterial.opacity = alpha;
       render.wireMaterial.transparent = alpha < 1;
-      if (render.wire) {
+      if(render.wire) {
         render.wire.visible = false;
       }
-    } else if (mode === "shaded-wire") {
-      if (render.baseMaterial) {
+    } else if(mode === 'shaded-wire') {
+      if(render.baseMaterial) {
         render.mesh.material = render.baseMaterial;
         render.baseMaterial.wireframe = false;
         render.baseMaterial.color.setRGB(baseColor.r, baseColor.g, baseColor.b);
       }
-      if (render.materialParams) {
+      if(render.materialParams) {
         applyMaterialParams(render, render.materialParams);
       }
-      if (render.wire) {
+      if(render.wire) {
         render.wire.visible = true;
       }
     } else {
-      if (render.baseMaterial) {
+      if(render.baseMaterial) {
         render.mesh.material = render.baseMaterial;
         render.baseMaterial.wireframe = false;
         render.baseMaterial.color.setRGB(baseColor.r, baseColor.g, baseColor.b);
       }
-      if (render.materialParams) {
+      if(render.materialParams) {
         applyMaterialParams(render, render.materialParams);
       }
-      if (render.wire) {
+      if(render.wire) {
         render.wire.visible = false;
       }
     }
-    if (render.symmetry.length > 0) {
+    if(render.symmetry.length > 0) {
       const wireVisible = render.wire?.visible ?? false;
-      for (const obj of render.symmetry) {
-        if (obj instanceof THREE.LineSegments) {
+      for(const obj of render.symmetry) {
+        if(obj instanceof THREE.LineSegments) {
           obj.visible = wireVisible;
         }
       }
@@ -141,7 +142,7 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
 
   const updateWireframe = (render: GeometryRender, geometry: THREE.BufferGeometry) => {
     const wireGeom = new THREE.WireframeGeometry(geometry);
-    if (render.wire) {
+    if(render.wire) {
       render.wire.geometry.dispose();
       render.wire.geometry = wireGeom;
     } else {
@@ -158,8 +159,8 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
 
   const setDisplayMode = (mode: DisplayMode) => {
     defaultDisplayMode = mode;
-    for (const render of renderByNode.values()) {
-      if (!render.displayMode) {
+    for(const render of renderByNode.values()) {
+      if(!render.displayMode) {
         applyDisplayMode(render, defaultDisplayMode);
       }
     }
@@ -169,7 +170,7 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
 
   const setGeometryDisplayMode = (id: string, mode: DisplayMode, inherited = false) => {
     const render = renderByNode.get(id);
-    if (!render) {
+    if(!render) {
       return;
     }
     render.displayMode = inherited ? null : mode;
@@ -178,7 +179,7 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
 
   const setGeometryAppearance = (id: string, appearance: GeometryAppearance) => {
     const render = renderByNode.get(id);
-    if (!render) {
+    if(!render) {
       return;
     }
     applyAppearance(render, appearance);
@@ -189,11 +190,11 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
 
   const setGeometryTexture = (id: string, src: string | null) => {
     const render = renderByNode.get(id);
-    if (!render || !render.baseMaterial) {
+    if(!render || !render.baseMaterial) {
       return;
     }
-    if (!src) {
-      if (render.texture) {
+    if(!src) {
+      if(render.texture) {
         render.texture.dispose();
       }
       render.texture = null;
@@ -204,22 +205,22 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
       applyDisplayMode(render, render.displayMode ?? defaultDisplayMode);
       return;
     }
-    if (render.textureSrc === src) {
+    if(render.textureSrc === src) {
       return;
     }
     render.textureSrc = src;
     textureLoader.load(
       src,
       (texture) => {
-        if (render.textureSrc !== src) {
+        if(render.textureSrc !== src) {
           texture.dispose();
           return;
         }
-        if (render.texture) {
+        if(render.texture) {
           render.texture.dispose();
         }
         const baseMaterial = render.baseMaterial;
-        if (!baseMaterial) {
+        if(!baseMaterial) {
           texture.dispose();
           return;
         }
@@ -231,7 +232,7 @@ export const createSceneMaterials = (options: MaterialsOptions) => {
       },
       undefined,
       () => {
-        if (render.textureSrc === src) {
+        if(render.textureSrc === src) {
           render.textureSrc = null;
         }
       }

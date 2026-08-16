@@ -1,4 +1,12 @@
-import type { Curve, CurvePoint, WasmApi } from "../types.js";
+/**
+ * @file WebVSP blade curve panel module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { Curve, CurvePoint, WasmApi } from '../types.js';
 import {
   approximateCurveAsCedit,
   buildCeditFromAnchors,
@@ -6,7 +14,7 @@ import {
   evaluateCurve,
   createCurveEvaluator,
   isCeditCurveType
-} from "../geometry/curve-utils.js";
+} from '../geometry/curve-utils.js';
 import {
   createCurveEditorUi,
   extractCeditAnchors,
@@ -17,9 +25,9 @@ import {
   type CurveEditorPoint,
   type CurvePointRole,
   type CurvePointTableRow
-} from "./curve-editor.js";
-import { t } from "../i18n.js";
-import { clampRange } from "../helpers.js";
+} from './curve-editor.js';
+import { t } from '../i18n.js';
+import { clampRange } from '../helpers.js';
 
 type CurvePanelLabels = {
   radius?: string;
@@ -50,33 +58,30 @@ export type CurvePanelOptions = {
 export type CurvePanel = {
   render: (viewOptions?: CurvePanelViewOptions) => void;
   addAnchor: () => void;
-  setCurveType: (nextType: Curve["type"]) => boolean;
+  setCurveType: (nextType: Curve['type']) => boolean;
 };
 
 const POINT_EPS = 1.0e-4;
 
-const clampPointRadius = (
-  points: CurvePoint[],
-  index: number,
-  value: number,
-  xRange: [number, number]
-) => {
+const clampPointRadius = (points: CurvePoint[], index: number, value: number, xRange: [number, number]) => {
   const min = index > 0 ? points[index - 1].r + POINT_EPS : xRange[0];
   const max = index < points.length - 1 ? points[index + 1].r - POINT_EPS : xRange[1];
   return clampRange(value, min, max);
 };
 
-const clonePoints = (points: CurvePoint[]) =>
-  points.map((point) => ({ r: point.r, value: point.value }));
+const clonePoints = (points: CurvePoint[]) => points.map((point) => ({ r: point.r, value: point.value }));
 
-const ensureSorted = (points: CurvePoint[]) =>
-  clonePoints(points).sort((a, b) => a.r - b.r);
+const ensureSorted = (points: CurvePoint[]) => clonePoints(points).sort((a, b) => a.r - b.r);
 
-const toCurvePoints = (points: CurveEditorPoint[]) =>
-  fromCurveEditorPoints(points, (x, y) => ({ r: x, value: y }));
+const toCurvePoints = (points: CurveEditorPoint[]) => fromCurveEditorPoints(points, (x, y) => ({ r: x, value: y }));
 
-const toEditorPoints = (points: CurvePoint[], roleMode: "anchor" | "cedit" | "none") =>
-  toCurveEditorPoints(points, (point) => point.r, (point) => point.value, roleMode);
+const toEditorPoints = (points: CurvePoint[], roleMode: 'anchor' | 'cedit' | 'none') =>
+  toCurveEditorPoints(
+    points,
+    (point) => point.r,
+    (point) => point.value,
+    roleMode
+  );
 
 const getCurvePointX = (point: CurvePoint) => point.r;
 const getCurvePointY = (point: CurvePoint) => point.value;
@@ -86,7 +91,7 @@ const extractOpenAnchors = (points: CurvePoint[]) =>
 
 const syncCeditHandlesFixed = (points: CurvePoint[]) => {
   const next = clonePoints(points);
-  for (let i = 0; i + 3 < next.length; i += 3) {
+  for(let i = 0; i + 3 < next.length; i += 3) {
     const r0 = next[i].r;
     const r3 = next[i + 3].r;
     const h = r3 - r0;
@@ -96,28 +101,22 @@ const syncCeditHandlesFixed = (points: CurvePoint[]) => {
   return next;
 };
 
-const resolveCeditPoints = (
-  curve: Curve,
-  syncHandles: (points: CurvePoint[]) => CurvePoint[]
-) => {
+const resolveCeditPoints = (curve: Curve, syncHandles: (points: CurvePoint[]) => CurvePoint[]) => {
   const points = ensureCeditPoints(curve.points);
   const synced = syncHandles(points);
   curve.points = synced;
   return synced;
 };
 
-const getCurveAnchors = (
-  curve: Curve,
-  syncHandles: (points: CurvePoint[]) => CurvePoint[]
-) => {
-  if (isCeditCurveType(curve.type)) {
+const getCurveAnchors = (curve: Curve, syncHandles: (points: CurvePoint[]) => CurvePoint[]) => {
+  if(isCeditCurveType(curve.type)) {
     return extractOpenAnchors(resolveCeditPoints(curve, syncHandles));
   }
   return clonePoints(curve.points);
 };
 
 const updateCurveFromAnchors = (curve: Curve, anchors: CurvePoint[]) => {
-  if (isCeditCurveType(curve.type)) {
+  if(isCeditCurveType(curve.type)) {
     curve.points = buildCeditFromAnchors(anchors);
   } else {
     curve.points = ensureSorted(anchors);
@@ -133,7 +132,7 @@ const updateCeditAnchor = (
   const points = resolveCeditPoints(curve, syncHandles);
   const next = clonePoints(points);
   const controlIndex = anchorIndex * 3;
-  if (!next[controlIndex]) {
+  if(!next[controlIndex]) {
     return;
   }
   next[controlIndex] = { r: nextAnchor.r, value: nextAnchor.value };
@@ -142,8 +141,8 @@ const updateCeditAnchor = (
 
 export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
   const labels = {
-    radius: options.labels?.radius ?? t("field.radial"),
-    value: options.labels?.value ?? t("field.value")
+    radius: options.labels?.radius ?? t('field.radial'),
+    value: options.labels?.value ?? t('field.value')
   };
   const showPointIcons = options.showPointIcons ?? false;
   const showCeditControlPoints = options.showCeditControlPoints ?? false;
@@ -155,8 +154,8 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
   const getWasmApi = options.getWasmApi;
   const requireWasmApi = () => {
     const wasmApi = getWasmApi();
-    if (!wasmApi) {
-      throw new Error("WASM API not initialized");
+    if(!wasmApi) {
+      throw new Error('WASM API not initialized');
     }
     return wasmApi;
   };
@@ -167,57 +166,45 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
     options.onCommit({ commitHistory });
   };
 
-  const handleCurveEditorChange = (
-    editor: CurveEditor,
-    points: CurveEditorPoint[],
-    change: CurveEditorChange
-  ) => {
+  const handleCurveEditorChange = (editor: CurveEditor, points: CurveEditorPoint[], change: CurveEditorChange) => {
     const curve = options.getCurve();
-    if (!curve) {
+    if(!curve) {
       return;
     }
-    if (isCeditCurveType(curve.type)) {
+    if(isCeditCurveType(curve.type)) {
       const next = syncCeditHandles(toCurvePoints(points));
       curve.points = next;
-      editor.setPoints(toEditorPoints(next, "cedit"), { preserveView: true });
+      editor.setPoints(toEditorPoints(next, 'cedit'), { preserveView: true });
     } else {
       curve.points = ensureSorted(toCurvePoints(points));
     }
     const evaluator = createCurveEvaluator(curve, requireWasmApi());
     editor.setCurveSampler((r) => evaluator.eval(r));
-    if (change.source === "add" || change.source === "remove") {
+    if(change.source === 'add' || change.source === 'remove') {
       commit(true);
     } else {
       commit();
     }
   };
 
-  const findNeighborAnchorX = (
-    points: CurveEditorPoint[],
-    startIndex: number,
-    direction: number
-  ) => {
-    for (let i = startIndex + direction; i >= 0 && i < points.length; i += direction) {
-      if (points[i].role !== "handle") {
+  const findNeighborAnchorX = (points: CurveEditorPoint[], startIndex: number, direction: number) => {
+    for(let i = startIndex + direction; i >= 0 && i < points.length; i += direction) {
+      if(points[i].role !== 'handle') {
         return points[i].x;
       }
     }
     return null;
   };
 
-  const constrainCurvePoint = (
-    index: number,
-    next: CurveEditorPoint,
-    current: CurveEditorPoint[]
-  ) => {
+  const constrainCurvePoint = (index: number, next: CurveEditorPoint, current: CurveEditorPoint[]) => {
     const curve = options.getCurve();
-    if (!curve || !isCeditCurveType(curve.type)) {
+    if(!curve || !isCeditCurveType(curve.type)) {
       const min = index > 0 ? current[index - 1].x + POINT_EPS : xRange[0];
       const max = index < current.length - 1 ? current[index + 1].x - POINT_EPS : xRange[1];
       return { x: clampRange(next.x, min, max), y: next.y };
     }
     const role = current[index]?.role;
-    if (role === "handle") {
+    if(role === 'handle') {
       const viewYRange = ui!.getEditor()!.getViewRanges().y;
       const clampedY = clampRange(next.y, viewYRange[0], viewYRange[1]);
       return { x: current[index].x, y: clampedY };
@@ -233,13 +220,13 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
 
   const syncCurveEditor = (curve: Curve, viewOptions?: CurvePanelViewOptions) => {
     const editor = ensureCurveEditor();
-    if (!editor) {
+    if(!editor) {
       return;
     }
     const isCedit = isCeditCurveType(curve.type);
     const controlPoints = isCedit ? resolveCeditPoints(curve, syncCeditHandles) : null;
-    const displayPoints = isCedit ? controlPoints ?? [] : ensureSorted(curve.points);
-    const editorRole = isCedit && showCeditControlPoints ? "cedit" : "anchor";
+    const displayPoints = isCedit ? (controlPoints ?? []) : ensureSorted(curve.points);
+    const editorRole = isCedit && showCeditControlPoints ? 'cedit' : 'anchor';
     const editorPoints = toEditorPoints(displayPoints, editorRole);
     const evaluator = createCurveEvaluator(curve, requireWasmApi());
     const editorOptions = viewOptions?.preserveView ? { preserveView: true } : undefined;
@@ -257,19 +244,17 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
     const controlPoints = isCedit ? resolveCeditPoints(curve, syncCeditHandles) : null;
     const displayPoints = isCedit
       ? showCeditControlPoints
-        ? controlPoints ?? []
+        ? (controlPoints ?? [])
         : extractOpenAnchors(controlPoints ?? [])
       : getCurveAnchors(curve, syncCeditHandles);
     const anchorPoints = isCedit ? extractOpenAnchors(controlPoints ?? []) : [];
     const rowMeta = displayPoints.map((_, index) => {
       const isHandle = isCedit && showCeditControlPoints && index % 3 !== 0;
       const anchorIndex = isCedit && showCeditControlPoints ? Math.floor(index / 3) : index;
-      const canRemove = isCedit && showCeditControlPoints
-        ? !isHandle &&
-          anchorPoints.length > 2 &&
-          anchorIndex > 0 &&
-          anchorIndex < anchorPoints.length - 1
-        : displayPoints.length > 2 && index > 0 && index < displayPoints.length - 1;
+      const canRemove =
+        isCedit && showCeditControlPoints
+          ? !isHandle && anchorPoints.length > 2 && anchorIndex > 0 && anchorIndex < anchorPoints.length - 1
+          : displayPoints.length > 2 && index > 0 && index < displayPoints.length - 1;
       return { isHandle, anchorIndex, canRemove };
     });
     return { displayPoints, rowMeta };
@@ -277,7 +262,7 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
 
   const getCurveTableRows = (): CurvePointTableRow[] => {
     const curve = options.getCurve();
-    if (!curve) {
+    if(!curve) {
       tableRowMeta = [];
       return [];
     }
@@ -285,7 +270,7 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
     tableRowMeta = state.rowMeta;
     return state.displayPoints.map((point, index) => {
       const meta = state.rowMeta[index];
-      const role: CurvePointRole = meta.isHandle ? "handle" : "anchor";
+      const role: CurvePointRole = meta.isHandle ? 'handle' : 'anchor';
       return {
         x: point.r,
         y: point.value,
@@ -304,40 +289,41 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
   ) => {
     void _viewRanges;
     const activeCurve = options.getCurve();
-    if (!activeCurve) {
+    if(!activeCurve) {
       return false;
     }
-    if (isCeditCurveType(activeCurve.type)) {
-      if (showCeditControlPoints) {
+    if(isCeditCurveType(activeCurve.type)) {
+      if(showCeditControlPoints) {
         const points = resolveCeditPoints(activeCurve, syncCeditHandles);
-        const editorPoints = toEditorPoints(points, "cedit");
+        const editorPoints = toEditorPoints(points, 'cedit');
         const current = editorPoints[index];
-        if (!current) {
+        if(!current) {
           return false;
         }
-        const constrained = constrainCurvePoint(
-          index,
-          { x: value, y: current.y },
-          editorPoints
-        );
+        const constrained = constrainCurvePoint(index, { x: value, y: current.y }, editorPoints);
         points[index].r = constrained.x;
         input.value = constrained.x.toString();
         activeCurve.points = syncCeditHandles(points);
       } else {
         const anchors = getCurveAnchors(activeCurve, syncCeditHandles);
         const nextAnchor = anchors[index];
-        if (!nextAnchor) {
+        if(!nextAnchor) {
           return false;
         }
-        updateCeditAnchor(activeCurve, index, {
-          r: clampPointRadius(anchors, index, value, xRange),
-          value: nextAnchor.value
-        }, syncCeditHandles);
+        updateCeditAnchor(
+          activeCurve,
+          index,
+          {
+            r: clampPointRadius(anchors, index, value, xRange),
+            value: nextAnchor.value
+          },
+          syncCeditHandles
+        );
       }
     } else {
       const anchors = getCurveAnchors(activeCurve, syncCeditHandles);
       const nextAnchor = anchors[index];
-      if (!nextAnchor) {
+      if(!nextAnchor) {
         return false;
       }
       anchors[index] = {
@@ -348,7 +334,7 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
     }
     syncCurveEditor(activeCurve, { preserveView: true });
     commit();
-    return !input.classList.contains("scrubbing");
+    return !input.classList.contains('scrubbing');
   };
 
   const handleTableYCommit = (
@@ -358,18 +344,18 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
     viewRanges: { x: [number, number]; y: [number, number] }
   ) => {
     const activeCurve = options.getCurve();
-    if (!activeCurve) {
+    if(!activeCurve) {
       return false;
     }
-    if (isCeditCurveType(activeCurve.type)) {
-      if (showCeditControlPoints) {
+    if(isCeditCurveType(activeCurve.type)) {
+      if(showCeditControlPoints) {
         const points = resolveCeditPoints(activeCurve, syncCeditHandles);
-        if (!points[index]) {
+        if(!points[index]) {
           return false;
         }
         const isHandle = tableRowMeta[index]?.isHandle ?? false;
         const nextValue = isHandle ? clampRange(value, viewRanges.y[0], viewRanges.y[1]) : value;
-        if (isHandle) {
+        if(isHandle) {
           input.value = nextValue.toString();
         }
         points[index].value = nextValue;
@@ -377,7 +363,7 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
       } else {
         const anchors = getCurveAnchors(activeCurve, syncCeditHandles);
         const nextAnchor = anchors[index];
-        if (!nextAnchor) {
+        if(!nextAnchor) {
           return false;
         }
         updateCeditAnchor(activeCurve, index, { r: nextAnchor.r, value }, syncCeditHandles);
@@ -385,7 +371,7 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
     } else {
       const anchors = getCurveAnchors(activeCurve, syncCeditHandles);
       const nextAnchor = anchors[index];
-      if (!nextAnchor) {
+      if(!nextAnchor) {
         return false;
       }
       anchors[index] = { r: nextAnchor.r, value };
@@ -393,22 +379,20 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
     }
     syncCurveEditor(activeCurve, { preserveView: true });
     commit();
-    return !input.classList.contains("scrubbing");
+    return !input.classList.contains('scrubbing');
   };
 
   const handleTableRemove = (index: number) => {
     const activeCurve = options.getCurve();
-    if (!activeCurve) {
+    if(!activeCurve) {
       return false;
     }
     const meta = tableRowMeta[index];
-    if (!meta?.canRemove) {
+    if(!meta?.canRemove) {
       return false;
     }
-    if (isCeditCurveType(activeCurve.type) && showCeditControlPoints) {
-      const anchors = extractOpenAnchors(
-        resolveCeditPoints(activeCurve, syncCeditHandles)
-      );
+    if(isCeditCurveType(activeCurve.type) && showCeditControlPoints) {
+      const anchors = extractOpenAnchors(resolveCeditPoints(activeCurve, syncCeditHandles));
       anchors.splice(meta.anchorIndex, 1);
       updateCurveFromAnchors(activeCurve, anchors);
     } else {
@@ -423,7 +407,7 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
 
   const renderCurveTable = (viewOptions?: CurvePanelViewOptions) => {
     const curve = options.getCurve();
-    if (!curve) {
+    if(!curve) {
       return;
     }
     syncCurveEditor(curve, viewOptions);
@@ -432,8 +416,7 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
 
   ui = createCurveEditorUi({
     getContainer: () => options.editorContainer,
-    getTypeSelect: () =>
-      document.getElementById("prop-curve-type") as HTMLSelectElement | null,
+    getTypeSelect: () => document.getElementById('prop-curve-type') as HTMLSelectElement | null,
     pointPanel: {
       labels: { x: labels.radius, y: labels.value },
       showPointIcons,
@@ -473,18 +456,18 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
 
   const addAnchor = () => {
     const curve = options.getCurve();
-    if (!curve) {
+    if(!curve) {
       return;
     }
     const anchors = getCurveAnchors(curve, syncCeditHandles);
-    if (anchors.length < 2) {
+    if(anchors.length < 2) {
       anchors.push({ r: xRange[0], value: 0 }, { r: xRange[1], value: 0 });
     } else {
       let insertIndex = 1;
       let maxGap = -1;
-      for (let i = 0; i < anchors.length - 1; i += 1) {
+      for(let i = 0; i < anchors.length - 1; i += 1) {
         const gap = anchors[i + 1].r - anchors[i].r;
-        if (gap > maxGap) {
+        if(gap > maxGap) {
           maxGap = gap;
           insertIndex = i + 1;
         }
@@ -500,19 +483,19 @@ export const createCurvePanel = (options: CurvePanelOptions): CurvePanel => {
     commit(true);
   };
 
-  const setCurveType = (nextType: Curve["type"]) => {
+  const setCurveType = (nextType: Curve['type']) => {
     const curve = options.getCurve();
-    if (!curve || nextType === curve.type) {
+    if(!curve || nextType === curve.type) {
       return false;
     }
-    if (isCeditCurveType(nextType)) {
-      if (!isCeditCurveType(curve.type)) {
+    if(isCeditCurveType(nextType)) {
+      if(!isCeditCurveType(curve.type)) {
         const next = approximateCurveAsCedit(curve);
         curve.points = next.points;
       }
       curve.type = nextType;
     } else {
-      if (isCeditCurveType(curve.type)) {
+      if(isCeditCurveType(curve.type)) {
         curve.points = extractOpenAnchors(curve.points);
       }
       curve.type = nextType;

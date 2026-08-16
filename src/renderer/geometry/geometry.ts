@@ -1,11 +1,20 @@
-import type { DisplayMode, ExternalGeometryData, GeometryAppearance, WvspGeometryData } from "../types.js";
-import type { GeometryType } from "./geometry-types.js";
-import type { AppState } from "../state.js";
-import type { createScene } from "../scene/scene.js";
-import { createGeometryState } from "./geometry-state.js";
-import { createGeometryMesh } from "./geometry-mesh-update.js";
-import { createGeometrySerialization } from "./geometry-serialization.js";
-import { cloneXformDefaults } from "./geometry-defaults.js";
+/**
+ * @file WebVSP geometry module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { DisplayMode, ExternalGeometryData, GeometryAppearance, WvspGeometryData } from '../types.js';
+import type { GeometryType } from './geometry-types.js';
+import type { AppState } from '../state.js';
+import type { createScene } from '../scene/scene.js';
+import { createGeometryState } from './geometry-state.js';
+import { createGeometryMesh } from './geometry-mesh-update.js';
+import { createGeometrySerialization } from './geometry-serialization.js';
+import { cloneXformDefaults } from './geometry-defaults.js';
+import type { WEBVSP_APP } from '../win-app.js';
 
 type Scene = ReturnType<typeof createScene>;
 
@@ -38,118 +47,118 @@ export const createGeometry = (state: AppState, scene: Scene) => {
 
   const meshUpdateHandlers: MeshUpdateHandler[] = [
     {
-      type: "wing",
+      type: 'wing',
       hasData: (entry) => !!entry.wing?.plan,
       update: (id, entry) => {
-        if (entry.wing?.plan) {
+        if(entry.wing?.plan) {
           meshApi.updateWingMesh(id, entry.wing.plan);
         }
       }
     },
     {
-      type: "fuselage",
+      type: 'fuselage',
       hasData: (entry) => !!entry.fuselage?.design,
       update: (id, entry) => {
-        if (entry.fuselage?.design) {
+        if(entry.fuselage?.design) {
           meshApi.updateFuselageMesh(id, entry.fuselage.design);
         }
       }
     },
     {
-      type: "box",
+      type: 'box',
       hasData: (entry) => !!entry.box?.design,
       update: (id, entry) => {
-        if (entry.box?.design) {
+        if(entry.box?.design) {
           meshApi.updateBoxMesh(id, entry.box.design);
         }
       }
     },
     {
-      type: "cone",
+      type: 'cone',
       hasData: (entry) => !!entry.cone?.design,
       update: (id, entry) => {
-        if (entry.cone?.design) {
+        if(entry.cone?.design) {
           meshApi.updateConeMesh(id, entry.cone.design);
         }
       }
     },
     {
-      type: "disk",
+      type: 'disk',
       hasData: (entry) => !!entry.disk?.design,
       update: (id, entry) => {
-        if (entry.disk?.design) {
+        if(entry.disk?.design) {
           meshApi.updateDiskMesh(id, entry.disk.design);
         }
       }
     },
     {
-      type: "ellipsoid",
+      type: 'ellipsoid',
       hasData: (entry) => !!entry.ellipsoid?.design,
       update: (id, entry) => {
-        if (entry.ellipsoid?.design) {
+        if(entry.ellipsoid?.design) {
           meshApi.updateEllipsoidMesh(id, entry.ellipsoid.design);
         }
       }
     },
     {
-      type: "pod",
+      type: 'pod',
       hasData: (entry) => !!entry.pod?.design,
       update: (id, entry) => {
-        if (entry.pod?.design) {
+        if(entry.pod?.design) {
           meshApi.updatePodMesh(id, entry.pod.design);
         }
       }
     },
     {
-      type: "bor",
+      type: 'bor',
       hasData: (entry) => !!entry.bor?.design && !!entry.bor?.xsecs,
       update: (id, entry) => {
-        if (entry.bor?.design && entry.bor.xsecs) {
+        if(entry.bor?.design && entry.bor.xsecs) {
           meshApi.updateBorMesh(id, entry.bor.design, entry.bor.xsecs);
         }
       }
     },
     {
-      type: "human",
+      type: 'human',
       hasData: (entry) => !!entry.human,
       update: (id, entry) => {
-        if (entry.human) {
+        if(entry.human) {
           meshApi.updateHumanMesh(id, entry.human.anthropometric, entry.human.pose);
         }
       }
     },
     {
-      type: "duct",
+      type: 'duct',
       hasData: (entry) => !!entry.duct?.design,
       update: (id, entry) => {
-        if (entry.duct?.design) {
+        if(entry.duct?.design) {
           meshApi.updateDuctMesh(id, entry.duct.design);
         }
       }
     },
     {
-      type: "prop",
+      type: 'prop',
       hasData: (entry) => !!entry.prop?.design && !!entry.prop?.curves && !!entry.prop?.sections,
       update: (id, entry) => {
-        if (entry.prop?.design && entry.prop.curves && entry.prop.sections && entry.prop.more) {
+        if(entry.prop?.design && entry.prop.curves && entry.prop.sections && entry.prop.more) {
           meshApi.updatePropMesh(id, entry.prop.design, entry.prop.curves, entry.prop.sections, entry.prop.more);
         }
       }
     },
     {
-      type: "image",
+      type: 'image',
       hasData: (entry) => !!entry.image,
       update: (id, entry) => {
-        if (entry.image) {
+        if(entry.image) {
           meshApi.updateImageMesh(id, entry.image);
         }
       }
     },
     {
-      type: "external",
+      type: 'external',
       hasData: (entry) => !!entry.external,
       update: (id, entry) => {
-        if (entry.external) {
+        if(entry.external) {
           meshApi.updateExternalMesh(id, entry.external);
         }
       }
@@ -172,10 +181,10 @@ export const createGeometry = (state: AppState, scene: Scene) => {
 
   const chordDivsHandlers: ChordDivsHandler[] = [
     {
-      type: "wing",
+      type: 'wing',
       get: (entry) => entry.wing?.plan?.chordDivs ?? null,
       set: (entry, value) => {
-        if (!entry.wing?.plan) {
+        if(!entry.wing?.plan) {
           return false;
         }
         entry.wing.plan.chordDivs = value;
@@ -183,10 +192,10 @@ export const createGeometry = (state: AppState, scene: Scene) => {
       }
     },
     {
-      type: "fuselage",
+      type: 'fuselage',
       get: (entry) => entry.fuselage?.design?.chordDivs ?? null,
       set: (entry, value) => {
-        if (!entry.fuselage?.design) {
+        if(!entry.fuselage?.design) {
           return false;
         }
         entry.fuselage.design.chordDivs = value;
@@ -194,10 +203,10 @@ export const createGeometry = (state: AppState, scene: Scene) => {
       }
     },
     {
-      type: "duct",
+      type: 'duct',
       get: (entry) => entry.duct?.design?.chordDivs ?? null,
       set: (entry, value) => {
-        if (!entry.duct?.design) {
+        if(!entry.duct?.design) {
           return false;
         }
         entry.duct.design.chordDivs = value;
@@ -205,10 +214,10 @@ export const createGeometry = (state: AppState, scene: Scene) => {
       }
     },
     {
-      type: "prop",
+      type: 'prop',
       get: (entry) => entry.prop?.design?.chordDivs ?? null,
       set: (entry, value) => {
-        if (!entry.prop?.design) {
+        if(!entry.prop?.design) {
           return false;
         }
         entry.prop.design.chordDivs = value;
@@ -217,9 +226,7 @@ export const createGeometry = (state: AppState, scene: Scene) => {
     }
   ];
 
-  const chordDivsByType = chordDivsHandlers.reduce<
-    Partial<Record<GeometryType, ChordDivsHandler>>
-  >((acc, handler) => {
+  const chordDivsByType = chordDivsHandlers.reduce<Partial<Record<GeometryType, ChordDivsHandler>>>((acc, handler) => {
     acc[handler.type] = handler;
     return acc;
   }, {});
@@ -227,7 +234,7 @@ export const createGeometry = (state: AppState, scene: Scene) => {
   const setAppearance = (id: string, appearance: GeometryAppearance) => {
     stateApi.ensureXform(id);
     const entry = stateApi.getGeometryEntry(id);
-    if (entry) {
+    if(entry) {
       entry.appearance = appearance;
     }
     scene.setGeometryAppearance(id, appearance);
@@ -235,7 +242,7 @@ export const createGeometry = (state: AppState, scene: Scene) => {
 
   const getChordDivisions = (id: string): number | null => {
     const entry = stateApi.getGeometryEntry(id);
-    if (!entry) {
+    if(!entry) {
       return null;
     }
     const handler = entry.type ? chordDivsByType[entry.type] : null;
@@ -244,12 +251,12 @@ export const createGeometry = (state: AppState, scene: Scene) => {
 
   const updateGeometryMesh = (id: string) => {
     const entry = stateApi.getGeometryEntry(id);
-    if (!entry) {
+    if(!entry) {
       return;
     }
     const handler = entry.type ? meshUpdateByType[entry.type] : null;
-    if (handler) {
-      if (handler.hasData(entry)) {
+    if(handler) {
+      if(handler.hasData(entry)) {
         handler.update(id, entry);
       }
     }
@@ -258,12 +265,12 @@ export const createGeometry = (state: AppState, scene: Scene) => {
   const setChordDivisions = (id: string, value: number) => {
     const nextValue = Math.max(4, Math.round(value));
     const entry = stateApi.getGeometryEntry(id);
-    if (!entry) {
+    if(!entry) {
       return;
     }
     const handler = entry.type ? chordDivsByType[entry.type] : null;
-    if (handler) {
-      if (handler.set(entry, nextValue)) {
+    if(handler) {
+      if(handler.set(entry, nextValue)) {
         updateGeometryMesh(id);
       }
     }
@@ -298,28 +305,33 @@ export const createGeometry = (state: AppState, scene: Scene) => {
 
   const setExternalGeometry = (id: string, payload: ExternalGeometryData) => {
     let entry = stateApi.getGeometryEntry(id);
-    if (!entry) {
+    if(!entry) {
       entry = {
-        type: "external",
+        type: 'external',
         external: payload,
         xform: cloneXformDefaults(),
         massProps: stateApi.normalizeMassProps(null)
       };
       state.geometryById.set(id, entry);
     } else {
-      entry.type = "external";
+      entry.type = 'external';
       entry.external = payload;
-      if (!entry.xform) {
+      if(!entry.xform) {
         entry.xform = cloneXformDefaults();
       }
     }
-    if (!entry.appearance) {
+    if(!entry.appearance) {
       entry.appearance = stateApi.normalizeAppearanceState(entry.appearance ?? null);
     }
     updateGeometryMesh(id);
   };
 
   return {
+    modules: {
+      state: stateApi,
+      mesh: meshApi,
+      serialization: serializationApi
+    },
     setDisplayMode,
     getGeometryEntry: stateApi.getGeometryEntry,
     getXform: stateApi.getXform,
@@ -373,3 +385,20 @@ export const createGeometry = (state: AppState, scene: Scene) => {
 
 export type Geometry = ReturnType<typeof createGeometry>;
 
+/**
+ * Geometry controller owned by the global application instance.
+ */
+export interface WEBVSP_GEOMETRY extends Geometry {}
+
+/**
+ * Class for WebVSP geometry control.
+ */
+export class WEBVSP_GEOMETRY {
+
+  readonly app: WEBVSP_APP;
+
+  constructor(app: WEBVSP_APP) {
+    this.app = app;
+    Object.assign(this, createGeometry(app.state, app.scene));
+  }
+}

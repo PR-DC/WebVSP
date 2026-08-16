@@ -1,7 +1,15 @@
-import * as THREE from "three";
-import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
-import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import type { GeometryRender } from "../types.js";
+/**
+ * @file WebVSP scene exporters module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import type { GeometryRender } from '../types.js';
 
 type ExporterDeps = {
   geomGroup: THREE.Group;
@@ -14,7 +22,7 @@ export const createSceneExporters = ({ geomGroup, renderByNode }: ExporterDeps) 
     geomGroup.updateMatrixWorld(true);
     renderByNode.forEach((render) => {
       const addMesh = (mesh: THREE.Mesh) => {
-        if (!mesh.visible) {
+        if(!mesh.visible) {
           return;
         }
         mesh.updateMatrixWorld(true);
@@ -26,7 +34,7 @@ export const createSceneExporters = ({ geomGroup, renderByNode }: ExporterDeps) 
       };
       addMesh(render.mesh);
       render.symmetry.forEach((obj) => {
-        if (obj instanceof THREE.Mesh) {
+        if(obj instanceof THREE.Mesh) {
           addMesh(obj);
         }
       });
@@ -39,13 +47,13 @@ export const createSceneExporters = ({ geomGroup, renderByNode }: ExporterDeps) 
     const exporter = new STLExporter();
     const group = buildExportGroup();
     const output = exporter.parse(group, { binary: true });
-    if (output instanceof ArrayBuffer) {
+    if(output instanceof ArrayBuffer) {
       return output;
     }
-    if (output instanceof DataView) {
+    if(output instanceof DataView) {
       return output.buffer;
     }
-    if (typeof output === "string") {
+    if(typeof output === 'string') {
       return new TextEncoder().encode(output).buffer;
     }
     return null;
@@ -67,6 +75,3 @@ export const createSceneExporters = ({ geomGroup, renderByNode }: ExporterDeps) 
 
   return { buildExportGroup, exportStlBinary, exportGlb };
 };
-
-
-

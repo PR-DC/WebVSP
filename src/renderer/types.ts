@@ -1,10 +1,18 @@
-import type * as THREE from "three";
-import type { GeometryState } from "./ui/geometry-browser-panel.js";
-import type { GeometryType } from "./geometry/geometry-types.js";
+/**
+ * @file WebVSP types module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
 
-export type DisplayMode = "solid" | "wireframe" | "shaded-wire";
-export type CameraMode = "perspective" | "orthographic";
-export type ThemeName = "dark" | "light";
+import type * as THREE from 'three';
+import type { GeometryState } from './ui/geometry-browser-panel.js';
+import type { GeometryType } from './geometry/geometry-types.js';
+
+export type DisplayMode = 'solid' | 'wireframe' | 'shaded-wire';
+export type CameraMode = 'perspective' | 'orthographic';
+export type ThemeName = 'dark' | 'light';
 
 export type ColorRgb = {
   r: number;
@@ -27,7 +35,7 @@ export type GeometryAppearance = {
   material: GeometryMaterial;
 };
 
-export type SixSeriesVariant = "standard" | "a";
+export type SixSeriesVariant = 'standard' | 'a';
 
 export type MassProps = {
   density: number;
@@ -53,7 +61,7 @@ export type SymmetryParams = {
   planarXY: boolean;
   planarXZ: boolean;
   planarYZ: boolean;
-  axialAxis: "none" | "x" | "y" | "z";
+  axialAxis: 'none' | 'x' | 'y' | 'z';
   axialCount: number;
 };
 
@@ -90,33 +98,33 @@ export type GeometryRender = {
   symmetry: THREE.Object3D[];
   wireColor?: string;
   materialParams?: GeometryMaterial;
-  materialMode?: "lit" | "unlit";
+  materialMode?: 'lit' | 'unlit';
   texture?: THREE.Texture | null;
   textureSrc?: string | null;
 };
 
 export type AirfoilType =
-  | "four_series"
-  | "four_digit_mod"
-  | "five_digit"
-  | "five_digit_mod"
-  | "six_series"
-  | "one_six_series"
-  | "sixteen_series"
-  | "biconvex"
-  | "wedge"
-  | "cst_airfoil"
-  | "vkt_airfoil"
-  | "point"
-  | "circle"
-  | "ellipse"
-  | "super_ellipse"
-  | "rounded_rectangle"
-  | "general_fuse"
-  | "file_fuse"
-  | "edit_curve"
-  | "ac25_773"
-  | "af_file";
+  | 'four_series'
+  | 'four_digit_mod'
+  | 'five_digit'
+  | 'five_digit_mod'
+  | 'six_series'
+  | 'one_six_series'
+  | 'sixteen_series'
+  | 'biconvex'
+  | 'wedge'
+  | 'cst_airfoil'
+  | 'vkt_airfoil'
+  | 'point'
+  | 'circle'
+  | 'ellipse'
+  | 'super_ellipse'
+  | 'rounded_rectangle'
+  | 'general_fuse'
+  | 'file_fuse'
+  | 'edit_curve'
+  | 'ac25_773'
+  | 'af_file';
 
 export type AirfoilParams = {
   type: AirfoilType;
@@ -157,17 +165,12 @@ export type AirfoilParams = {
   generalFuseLowerStrength?: number;
   editCurveType?: CurveType;
   editCurvePoints?: Array<{ x: number; z: number }> | null;
-  cockpitSide?: "left" | "right";
+  cockpitSide?: 'left' | 'right';
   fileName?: string | null;
   filePoints?: Array<{ x: number; z: number }> | null;
 };
 
-export type CrossSectionType =
-  | AirfoilType
-  | "general_fuse"
-  | "file_fuse"
-  | "edit_curve"
-  | "ac25_773";
+export type CrossSectionType = AirfoilType | 'general_fuse' | 'file_fuse' | 'edit_curve' | 'ac25_773';
 
 export type CrossSectionParams = {
   type: CrossSectionType;
@@ -210,7 +213,7 @@ export type CrossSectionParams = {
   generalFuseLowerStrength?: number;
   editCurveType?: CurveType;
   editCurvePoints?: Array<{ x: number; z: number }> | null;
-  cockpitSide?: "left" | "right";
+  cockpitSide?: 'left' | 'right';
   fileName?: string | null;
   filePoints?: Array<{ x: number; z: number }> | null;
 };
@@ -247,15 +250,15 @@ export type WingSection = {
 };
 
 export type WingSectionNumericKey =
-  | "span"
-  | "rootChord"
-  | "tipChord"
-  | "sweep"
-  | "sweepLoc"
-  | "secSweepLoc"
-  | "dihedral"
-  | "twist"
-  | "twistLoc";
+  | 'span'
+  | 'rootChord'
+  | 'tipChord'
+  | 'sweep'
+  | 'sweepLoc'
+  | 'secSweepLoc'
+  | 'dihedral'
+  | 'twist'
+  | 'twistLoc';
 
 export type WingSectionState = {
   sections: WingSection[];
@@ -304,10 +307,10 @@ export type BorDesignParams = {
   angle: number;
 };
 
-export type HumanLengthUnit = "mm" | "cm" | "m" | "in" | "ft" | "yd";
-export type HumanMassUnit = "g" | "kg" | "tonne" | "lbm" | "slug" | "lbfsec2in";
-export type HumanGender = "male" | "female";
-export type HumanPresetPose = "standing" | "sitting";
+export type HumanLengthUnit = 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'yd';
+export type HumanMassUnit = 'g' | 'kg' | 'tonne' | 'lbm' | 'slug' | 'lbfsec2in';
+export type HumanGender = 'male' | 'female';
+export type HumanPresetPose = 'standing' | 'sitting';
 
 export type HumanAnthropometricParams = {
   lengthUnit: HumanLengthUnit;
@@ -374,8 +377,8 @@ export type DuctDesignParams = {
   chordDivs: number;
 };
 
-export type PropMode = "blades" | "both" | "disk";
-export type CurveType = "linear" | "pchip" | "cedit" | "approx_cedit";
+export type PropMode = 'blades' | 'both' | 'disk';
+export type CurveType = 'linear' | 'pchip' | 'cedit' | 'approx_cedit';
 export type CurvePoint = {
   r: number;
   value: number;
@@ -506,7 +509,7 @@ export type ImageGeometryData = {
 };
 
 export type ExternalGeometryData = {
-  format: "stl" | "glb";
+  format: 'stl' | 'glb';
   fileName: string | null;
   positions: number[];
   indices: number[];
@@ -607,8 +610,8 @@ export type WasmApi = {
   generate_wing_mesh_with_sections: (
     airfoilTypes: Uint32Array,
     airfoilParams: Float32Array,
-      airfoilFilePoints: Float32Array,
-      airfoilFilePointCounts: Uint32Array,
+    airfoilFilePoints: Float32Array,
+    airfoilFilePointCounts: Uint32Array,
     airfoilCount: number,
     chordDivs: number,
     sectionParams: Float32Array,
@@ -617,9 +620,9 @@ export type WasmApi = {
   ) => { positions: Float32Array; indices: Uint32Array };
   generate_fuselage_mesh_with_sections: (
     xsecTypes: Uint32Array,
-      xsecShapeParams: Float32Array,
-      xsecFilePoints: Float32Array,
-      xsecFilePointCounts: Uint32Array,
+    xsecShapeParams: Float32Array,
+    xsecFilePoints: Float32Array,
+    xsecFilePointCounts: Uint32Array,
     xsecCount: number,
     chordDivs: number,
     xsecParams: Float32Array,
@@ -637,25 +640,19 @@ export type WasmApi = {
     breadth: number,
     height: number
   ) => { positions: Float32Array; indices: Uint32Array };
-  generate_cone_mesh: (
-    height: number,
-    diameter: number
-  ) => { positions: Float32Array; indices: Uint32Array };
+  generate_cone_mesh: (height: number, diameter: number) => { positions: Float32Array; indices: Uint32Array };
   generate_disk_mesh: (diameter: number) => { positions: Float32Array; indices: Uint32Array };
   generate_ellipsoid_mesh: (
     aRadius: number,
     bRadius: number,
     cRadius: number
   ) => { positions: Float32Array; indices: Uint32Array };
-  generate_pod_mesh: (
-    length: number,
-    fineRatio: number
-  ) => { positions: Float32Array; indices: Uint32Array };
+  generate_pod_mesh: (length: number, fineRatio: number) => { positions: Float32Array; indices: Uint32Array };
   generate_bor_mesh: (
     crossSectionType: number,
-      xsecShapeParams: Float32Array,
-      xsecFilePoints: Float32Array,
-      xsecFilePointCount: number,
+    xsecShapeParams: Float32Array,
+    xsecFilePoints: Float32Array,
+    xsecFilePointCount: number,
     chordDivs: number,
     width: number,
     height: number,
@@ -676,9 +673,9 @@ export type WasmApi = {
   generate_prop_mesh: (
     sectionTypes: Uint32Array,
     sectionParams: Float32Array,
-      sectionAirfoilParams: Float32Array,
-      sectionFilePoints: Float32Array,
-      sectionFilePointCounts: Uint32Array,
+    sectionAirfoilParams: Float32Array,
+    sectionFilePoints: Float32Array,
+    sectionFilePointCounts: Uint32Array,
     sectionCount: number,
     chordDivs: number,
     curveTypes: Uint32Array,
@@ -686,16 +683,8 @@ export type WasmApi = {
     curvePoints: Float32Array,
     propParams: Float32Array
   ) => { positions: Float32Array; indices: Uint32Array };
-  evaluate_curve_value: (
-    curveType: number,
-    points: Float32Array,
-    r: number
-  ) => number;
-  evaluate_curve_deriv: (
-    curveType: number,
-    points: Float32Array,
-    r: number
-  ) => number;
+  evaluate_curve_value: (curveType: number, points: Float32Array, r: number) => number;
+  evaluate_curve_deriv: (curveType: number, points: Float32Array, r: number) => number;
   generate_human_mesh: (
     anthropometric: Float32Array,
     pose: Float32Array

@@ -1,4 +1,12 @@
-import type { AppState } from "../state.js";
+/**
+ * @file WebVSP geometry mesh update module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { AppState } from '../state.js';
 import type {
   AirfoilParams,
   BoxDesignParams,
@@ -21,10 +29,10 @@ import type {
   ExternalGeometryData,
   WingParams,
   XSecState
-} from "../types.js";
-import type { createScene } from "../scene/scene.js";
-import { cloneAirfoilDefaults, cloneMassPropsDefaults } from "./geometry-defaults.js";
-import { applySkinningDefaults } from "./geometry-skinning.js";
+} from '../types.js';
+import type { createScene } from '../scene/scene.js';
+import { cloneAirfoilDefaults, cloneMassPropsDefaults } from './geometry-defaults.js';
+import { applySkinningDefaults } from './geometry-skinning.js';
 import {
   buildFuselageMeshFromSections,
   buildBoxMesh,
@@ -38,9 +46,9 @@ import {
   buildPropMesh,
   buildImagePlaneMesh,
   buildWingMeshFromSections
-} from "./geometry-mesh-builder.js";
-import { ensureHumanDataLoaded, isHumanDataReady } from "../human-data-loader.js";
-import { formatMassValue, getSymmetryCopies, getVolumeDecimals, roundToDecimals } from "../helpers.js";
+} from './geometry-mesh-builder.js';
+import { ensureHumanDataLoaded, isHumanDataReady } from '../human-data-loader.js';
+import { formatMassValue, getSymmetryCopies, getVolumeDecimals, roundToDecimals } from '../helpers.js';
 
 type Scene = ReturnType<typeof createScene>;
 
@@ -67,12 +75,12 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
     let volume = 0;
     let area = 0;
 
-    for (let t = 0; t < triCount; t += 1) {
+    for(let t = 0; t < triCount; t += 1) {
       const base = t * 3;
       const i0 = useIndices ? indices[base] : base;
       const i1 = useIndices ? indices[base + 1] : base + 1;
       const i2 = useIndices ? indices[base + 2] : base + 2;
-      if (i0 >= vertexCount || i1 >= vertexCount || i2 >= vertexCount) {
+      if(i0 >= vertexCount || i1 >= vertexCount || i2 >= vertexCount) {
         continue;
       }
       const a = i0 * 3;
@@ -106,36 +114,32 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
   };
 
   const updateMassOutputs = (massProps: MassProps) => {
-    const massOutput = document.getElementById("mass-output") as HTMLInputElement | null;
-    const volumeOutput = document.getElementById("mass-volume") as HTMLInputElement | null;
-    const areaOutput = document.getElementById("mass-area-output") as HTMLInputElement | null;
-    if (massOutput) {
+    const massOutput = document.getElementById('mass-output') as HTMLInputElement | null;
+    const volumeOutput = document.getElementById('mass-volume') as HTMLInputElement | null;
+    const areaOutput = document.getElementById('mass-area-output') as HTMLInputElement | null;
+    if(massOutput) {
       massOutput.value = formatMassValue(massProps.mass);
     }
-    if (volumeOutput) {
+    if(volumeOutput) {
       volumeOutput.value = formatMassValue(massProps.volume);
     }
-    if (areaOutput) {
+    if(areaOutput) {
       areaOutput.value = formatMassValue(massProps.area);
     }
   };
 
-  const updateMassProps = (
-    id: string,
-    positions: Float32Array,
-    indices: Uint32Array
-  ) => {
+  const updateMassProps = (id: string, positions: Float32Array, indices: Uint32Array) => {
     const entry = state.geometryById.get(id);
-    if (!entry) {
+    if(!entry) {
       return;
     }
-    if (entry.type === "image") {
+    if(entry.type === 'image') {
       entry.massProps = cloneMassPropsDefaults();
       return;
     }
     const massProps = entry.massProps ?? cloneMassPropsDefaults();
     const { volume: rawVolume, area: rawArea } = computeMeshStats(positions, indices);
-    const scale = Number.isFinite(entry.xform?.scale) ? entry.xform?.scale ?? 1 : 1;
+    const scale = Number.isFinite(entry.xform?.scale) ? (entry.xform?.scale ?? 1) : 1;
     const scaleArea = rawArea * scale * scale;
     const scaleVolume = rawVolume * scale * scale * scale;
     const symmCopies = getSymmetryCopies(entry.xform?.symmetry);
@@ -148,42 +152,37 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
     massProps.pointMass = pointMass;
     massProps.area = scaleArea * symmCopies;
     massProps.volume = scaleVolume * symmCopies;
-    const baseMass = massProps.shell
-      ? massProps.area * massProps.massArea
-      : massProps.volume * massProps.density;
+    const baseMass = massProps.shell ? massProps.area * massProps.massArea : massProps.volume * massProps.density;
     massProps.mass = baseMass + pointMass;
     entry.massProps = massProps;
-    if (state.activeGeometryId === id) {
+    if(state.activeGeometryId === id) {
       updateMassOutputs(massProps);
     }
   };
 
-  const buildSectionRows = (
-    positions: Float32Array,
-    spanDivsPerSection: number[]
-  ): Float32Array[] => {
+  const buildSectionRows = (positions: Float32Array, spanDivsPerSection: number[]): Float32Array[] => {
     const safeDivs = spanDivsPerSection.length
       ? spanDivsPerSection.map((value) => Math.max(1, Math.round(value)))
       : [1];
     const totalRows = safeDivs.reduce((sum, value) => sum + value, 0) + 1;
     const rowStride = positions.length / totalRows;
-    if (!Number.isFinite(rowStride) || rowStride <= 0 || rowStride % 3 !== 0) {
+    if(!Number.isFinite(rowStride) || rowStride <= 0 || rowStride % 3 !== 0) {
       return [];
     }
     const pointsPerRow = rowStride / 3;
-    if (!Number.isInteger(pointsPerRow)) {
+    if(!Number.isInteger(pointsPerRow)) {
       return [];
     }
     const rows: Float32Array[] = [];
     let rowIndex = 0;
-    for (let i = 0; i <= safeDivs.length; i += 1) {
+    for(let i = 0; i <= safeDivs.length; i += 1) {
       const start = rowIndex * rowStride;
       const end = start + rowStride;
-      if (end > positions.length) {
+      if(end > positions.length) {
         break;
       }
       rows.push(positions.slice(start, end));
-      if (i < safeDivs.length) {
+      if(i < safeDivs.length) {
         rowIndex += safeDivs[i];
       }
     }
@@ -196,33 +195,30 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
     bladeCount: number,
     includeDisk: boolean
   ): Float32Array[] => {
-    if (bladeCount <= 1) {
+    if(bladeCount <= 1) {
       return buildSectionRows(positions, spanDivsPerSection);
     }
     // build_disk_mesh uses 32 radial segments, which yields 34 vertices.
     const diskVertexCount = includeDisk ? 34 : 0;
     const diskFloatCount = diskVertexCount * 3;
     const bladeFloatCount = positions.length - diskFloatCount;
-    if (bladeFloatCount <= 0 || bladeFloatCount % bladeCount !== 0) {
+    if(bladeFloatCount <= 0 || bladeFloatCount % bladeCount !== 0) {
       return buildSectionRows(positions, spanDivsPerSection);
     }
     const perBladeFloatCount = bladeFloatCount / bladeCount;
-    if (perBladeFloatCount % 3 !== 0) {
+    if(perBladeFloatCount % 3 !== 0) {
       return buildSectionRows(positions, spanDivsPerSection);
     }
     const bladePositions = positions.slice(0, perBladeFloatCount);
     return buildSectionRows(bladePositions, spanDivsPerSection);
   };
 
-  const buildLineRowsFromIndices = (
-    positions: Float32Array,
-    indices: Uint32Array
-  ): Float32Array[] => {
+  const buildLineRowsFromIndices = (positions: Float32Array, indices: Uint32Array): Float32Array[] => {
     const rows: Float32Array[] = [];
-    for (let i = 0; i + 1 < indices.length; i += 2) {
+    for(let i = 0; i + 1 < indices.length; i += 2) {
       const a = indices[i] * 3;
       const b = indices[i + 1] * 3;
-      if (a + 2 >= positions.length || b + 2 >= positions.length) {
+      if(a + 2 >= positions.length || b + 2 >= positions.length) {
         continue;
       }
       rows.push(
@@ -239,20 +235,17 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
     return rows;
   };
 
-  const buildSkinningGuideRows = (
-    guides: Float32Array,
-    sectionCount: number
-  ): Float32Array[] => {
+  const buildSkinningGuideRows = (guides: Float32Array, sectionCount: number): Float32Array[] => {
     const sideCount = 4;
-    if (sectionCount <= 0 || guides.length < sideCount * 3) {
+    if(sectionCount <= 0 || guides.length < sideCount * 3) {
       return [];
     }
     const totalRows = guides.length / (sideCount * 3);
-    if (!Number.isFinite(totalRows) || totalRows % 1 !== 0) {
+    if(!Number.isFinite(totalRows) || totalRows % 1 !== 0) {
       return [];
     }
     const rows: Float32Array[] = [];
-    for (let side = 0; side < sideCount; side += 1) {
+    for(let side = 0; side < sideCount; side += 1) {
       const start = side * totalRows * 3;
       const end = start + totalRows * 3;
       rows.push(guides.slice(start, end));
@@ -260,22 +253,17 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
     return rows;
   };
 
-  const updateAnthroVolumeOutput = (
-    volume: number,
-    unit: HumanAnthropometricParams["lengthUnit"]
-  ) => {
-    const output = document.getElementById("anthro-volume") as HTMLInputElement | null;
-    if (!output) {
+  const updateAnthroVolumeOutput = (volume: number, unit: HumanAnthropometricParams['lengthUnit']) => {
+    const output = document.getElementById('anthro-volume') as HTMLInputElement | null;
+    if(!output) {
       return;
     }
-    output.value = Number.isFinite(volume)
-      ? roundToDecimals(volume, getVolumeDecimals(unit)).toString()
-      : "-";
+    output.value = Number.isFinite(volume) ? roundToDecimals(volume, getVolumeDecimals(unit)).toString() : '-';
   };
 
   const applyXformToRender = (id: string) => {
     const params = state.geometryById.get(id)?.xform;
-    if (!params) {
+    if(!params) {
       return;
     }
     scene.applyXformToRender(id, params);
@@ -283,7 +271,7 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
 
   const applyGeometryAppearance = (id: string) => {
     const appearance = state.geometryById.get(id)?.appearance;
-    if (appearance) {
+    if(appearance) {
       scene.setGeometryAppearance(id, appearance);
     }
   };
@@ -291,20 +279,20 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
   const finalizeMeshUpdate = (id: string, positions: Float32Array, indices: Uint32Array) => {
     updateMassProps(id, positions, indices);
     applyXformToRender(id);
-    if (state.activeGeometryId === id) {
+    if(state.activeGeometryId === id) {
       scene.setSelection(id);
     }
     scene.updateStatsMesh();
   };
 
-  type WasmApiRef = NonNullable<AppState["wasmApi"]>;
+  type WasmApiRef = NonNullable<AppState['wasmApi']>;
   const updateWasmMesh = <T>(
     id: string,
     params: T,
     build: (wasmApi: WasmApiRef, params: T) => { positions: Float32Array; indices: Uint32Array }
   ) => {
     const wasmApi = state.wasmApi;
-    if (!wasmApi) {
+    if(!wasmApi) {
       return;
     }
     const meshData = build(wasmApi, params);
@@ -315,7 +303,7 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
 
   const updateWingMesh = (id: string, params: WingParams) => {
     const wasmApi = state.wasmApi;
-    if (!wasmApi) {
+    if(!wasmApi) {
       return;
     }
 
@@ -328,11 +316,11 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
     params.sharpTE = rootParams.sharpTE ?? true;
 
     const sectionState = stateApi.getWingSectionState(id);
-    if (!sectionState) {
+    if(!sectionState) {
       return;
     }
     let meshData: { positions: Float32Array; indices: Uint32Array };
-    if (sectionState.sections.length === 1) {
+    if(sectionState.sections.length === 1) {
       const only = sectionState.sections[0];
       params.span = only.span;
       params.rootChord = only.rootChord;
@@ -356,27 +344,23 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
 
   const updateFuselageMesh = (id: string, design: FuselageDesignParams) => {
     const wasmApi = state.wasmApi;
-    if (!wasmApi) {
+    if(!wasmApi) {
       return;
     }
     const xsecState = stateApi.getFuselageXSecState(id);
-    if (!xsecState || xsecState.sections.length < 2) {
+    if(!xsecState || xsecState.sections.length < 2) {
       return;
     }
     const meshData = buildFuselageMeshFromSections(wasmApi, design, xsecState);
-    if (meshData.skinDefaults) {
+    if(meshData.skinDefaults) {
       applySkinningDefaults(xsecState, meshData.skinDefaults);
     }
     scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
     applyGeometryAppearance(id);
-    const spanDivsPerSection = xsecState.sections
-      .slice(0, -1)
-      .map((section) => section.sectUTess);
+    const spanDivsPerSection = xsecState.sections.slice(0, -1).map((section) => section.sectUTess);
     const rows = buildSectionRows(meshData.positions, spanDivsPerSection);
     scene.updateSectionWires(id, rows);
-    const guideRows = meshData.skinGuides
-      ? buildSkinningGuideRows(meshData.skinGuides, xsecState.sections.length)
-      : [];
+    const guideRows = meshData.skinGuides ? buildSkinningGuideRows(meshData.skinGuides, xsecState.sections.length) : [];
     scene.updateSkinningGuides(id, guideRows);
     finalizeMeshUpdate(id, meshData.positions, meshData.indices);
   };
@@ -384,15 +368,9 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
   const updateImageMesh = (id: string, params: ImageGeometryData) => {
     const meshData = buildImagePlaneMesh(params);
     const appearance = state.geometryById.get(id)?.appearance;
-    scene.updateGeometryMesh(
-      id,
-      meshData.positions,
-      meshData.indices,
-      undefined,
-      appearance,
-      meshData.uvs,
-      { materialMode: "unlit" }
-    );
+    scene.updateGeometryMesh(id, meshData.positions, meshData.indices, undefined, appearance, meshData.uvs, {
+      materialMode: 'unlit'
+    });
     scene.setGeometryTexture(id, params.src);
     finalizeMeshUpdate(id, meshData.positions, meshData.indices);
   };
@@ -418,35 +396,28 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
   };
 
   const updateBorMesh = (id: string, design: BorDesignParams, xsecs: XSecState) => {
-    if (!xsecs.sections.length) {
+    if(!xsecs.sections.length) {
       return;
     }
     updateWasmMesh(id, design, (wasmApi, params) => buildBorMesh(wasmApi, params, xsecs));
   };
 
-  const updateHumanMesh = (
-    id: string,
-    anthropometric: HumanAnthropometricParams,
-    pose: HumanPoseParams
-  ) => {
+  const updateHumanMesh = (id: string, anthropometric: HumanAnthropometricParams, pose: HumanPoseParams) => {
     const wasmApi = state.wasmApi;
-    if (!wasmApi) {
+    if(!wasmApi) {
       return;
     }
     const runUpdate = () => {
       const meshData = buildHumanMesh(wasmApi, anthropometric, pose);
       scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
-      if (Number.isFinite(meshData.volume)) {
+      if(Number.isFinite(meshData.volume)) {
         anthropometric.volume = meshData.volume;
       }
-      if (state.activeGeometryId === id) {
+      if(state.activeGeometryId === id) {
         updateAnthroVolumeOutput(meshData.volume, anthropometric.lengthUnit);
       }
-      if (meshData.skeletonPositions && meshData.skeletonIndices) {
-        const guideRows = buildLineRowsFromIndices(
-          meshData.skeletonPositions,
-          meshData.skeletonIndices
-        );
+      if(meshData.skeletonPositions && meshData.skeletonIndices) {
+        const guideRows = buildLineRowsFromIndices(meshData.skeletonPositions, meshData.skeletonIndices);
         scene.updateSkinningGuides(id, guideRows);
         scene.setSkinningGuidesVisible(id, anthropometric.showSkeleton);
       }
@@ -454,14 +425,14 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
       finalizeMeshUpdate(id, meshData.positions, meshData.indices);
     };
 
-    if (isHumanDataReady()) {
+    if(isHumanDataReady()) {
       runUpdate();
       return;
     }
     ensureHumanDataLoaded(wasmApi)
       .then(runUpdate)
       .catch(() => {
-        console.error("Unable to load human data for mesh generation");
+        console.error('Unable to load human data for mesh generation');
       });
   };
 
@@ -472,14 +443,12 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
   const updateExternalMesh = (id: string, params: ExternalGeometryData) => {
     const positions = params.positions ?? [];
     const indices = params.indices ?? [];
-    if (positions.length === 0) {
+    if(positions.length === 0) {
       return;
     }
     const vertexCount = Math.floor(positions.length / 3);
     const resolvedIndices =
-      indices.length > 0
-        ? new Uint32Array(indices)
-        : Uint32Array.from({ length: vertexCount }, (_, index) => index);
+      indices.length > 0 ? new Uint32Array(indices) : Uint32Array.from({ length: vertexCount }, (_, index) => index);
     const resolvedPositions = new Float32Array(positions);
     scene.updateGeometryMesh(id, resolvedPositions, resolvedIndices);
     applyGeometryAppearance(id);
@@ -494,24 +463,16 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
     more: PropMoreParams
   ) => {
     const wasmApi = state.wasmApi;
-    if (!wasmApi) {
+    if(!wasmApi) {
       return;
     }
     const bladeCount = Math.max(1, Math.round(design.numBlades));
-    const meshData = buildPropMesh(
-      wasmApi,
-      design,
-      curves,
-      sections,
-      more
-    );
+    const meshData = buildPropMesh(wasmApi, design, curves, sections, more);
     scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
     applyGeometryAppearance(id);
-    const spanDivsPerSection = sections.sections
-      .slice(0, -1)
-      .map((section) => section.sectUTess);
-    const includeBlades = design.propMode !== "disk";
-    const includeDisk = design.propMode === "both";
+    const spanDivsPerSection = sections.sections.slice(0, -1).map((section) => section.sectUTess);
+    const includeBlades = design.propMode !== 'disk';
+    const includeDisk = design.propMode === 'both';
     const rows = includeBlades
       ? buildPropSectionRows(meshData.positions, spanDivsPerSection, bladeCount, includeDisk)
       : [];
@@ -536,5 +497,3 @@ export const createGeometryMesh = (state: AppState, scene: Scene, stateApi: Stat
     updateExternalMesh
   };
 };
-
-

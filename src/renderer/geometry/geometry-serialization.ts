@@ -1,4 +1,12 @@
-import type { AppState } from "../state.js";
+/**
+ * @file WebVSP geometry serialization module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { AppState } from '../state.js';
 import type {
   AirfoilsState,
   BoxDesignParams,
@@ -23,14 +31,10 @@ import type {
   WingParams,
   XSecState,
   PropSectionState
-} from "../types.js";
-import {
-  getEffectiveDisplayMode,
-  type GeometryNode,
-  type GeometryState
-} from "../ui/geometry-browser-panel.js";
-import type { createScene } from "../scene/scene.js";
-import type { GeometryType } from "./geometry-types.js";
+} from '../types.js';
+import { getEffectiveDisplayMode, type GeometryNode, type GeometryState } from '../ui/geometry-browser-panel.js';
+import type { createScene } from '../scene/scene.js';
+import type { GeometryType } from './geometry-types.js';
 import {
   cloneWingPlanDefaults,
   cloneBoxDesignDefaults,
@@ -49,9 +53,9 @@ import {
   setNextXSecId,
   setNextSectionId,
   setNextPropSectionId
-} from "./geometry-defaults.js";
-import { getMaxPropSectionId, getMaxSectionId, getMaxXSecId } from "./geometry-sections.js";
-import { normalizeAppearance } from "./geometry-appearance.js";
+} from './geometry-defaults.js';
+import { getMaxPropSectionId, getMaxSectionId, getMaxXSecId } from './geometry-sections.js';
+import { normalizeAppearance } from './geometry-appearance.js';
 
 type Scene = ReturnType<typeof createScene>;
 
@@ -70,14 +74,10 @@ type SerializationDeps = {
   normalizeBoxDesignParams: (incoming?: BoxDesignParams | null) => BoxDesignParams;
   normalizeConeDesignParams: (incoming?: ConeDesignParams | null) => ConeDesignParams;
   normalizeDiskDesignParams: (incoming?: DiskDesignParams | null) => DiskDesignParams;
-  normalizeEllipsoidDesignParams: (
-    incoming?: EllipsoidDesignParams | null
-  ) => EllipsoidDesignParams;
+  normalizeEllipsoidDesignParams: (incoming?: EllipsoidDesignParams | null) => EllipsoidDesignParams;
   normalizePodDesignParams: (incoming?: PodDesignParams | null) => PodDesignParams;
   normalizeBorDesignParams: (incoming?: BorDesignParams | null) => BorDesignParams;
-  normalizeHumanAnthropometricParams: (
-    incoming?: HumanAnthropometricParams | null
-  ) => HumanAnthropometricParams;
+  normalizeHumanAnthropometricParams: (incoming?: HumanAnthropometricParams | null) => HumanAnthropometricParams;
   normalizeHumanPoseParams: (incoming?: HumanPoseParams | null) => HumanPoseParams;
   normalizeDuctDesignParams: (incoming?: DuctDesignParams | null) => DuctDesignParams;
   normalizeBorXSecState: (incoming?: XSecState | null) => XSecState;
@@ -85,7 +85,7 @@ type SerializationDeps = {
   normalizePropCurves: (incoming?: PropCurves | null) => PropCurves;
   normalizePropSectionState: (incoming?: PropSectionState | null) => PropSectionState;
   normalizePropMoreParams: (incoming?: PropMoreParams | null) => PropMoreParams;
-  normalizeExternalParams: (incoming?: WvspGeometryData["external"] | null) => WvspGeometryData["external"];
+  normalizeExternalParams: (incoming?: WvspGeometryData['external'] | null) => WvspGeometryData['external'];
   normalizeMassProps: (incoming?: MassProps | null) => MassProps;
   setDisplayMode: (mode: DisplayMode) => void;
 };
@@ -98,12 +98,8 @@ type TreeApi = {
 
 const cloneJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-export const createGeometrySerialization = (
-  state: AppState,
-  scene: Scene,
-  deps: SerializationDeps
-) => {
-  type ResolvedXform = NonNullable<WvspGeometryData["xform"]>;
+export const createGeometrySerialization = (state: AppState, scene: Scene, deps: SerializationDeps) => {
+  type ResolvedXform = NonNullable<WvspGeometryData['xform']>;
 
   type BuildContext = {
     node: GeometryNode;
@@ -125,17 +121,14 @@ export const createGeometrySerialization = (
     apply: (context: ApplyContext) => void;
   };
 
-  const getXformDefaults = (type: GeometryType) =>
-    type === "wing" ? cloneWingXformDefaults() : cloneXformDefaults();
+  const getXformDefaults = (type: GeometryType) => (type === 'wing' ? cloneWingXformDefaults() : cloneXformDefaults());
 
   const geometryHandlers: Partial<Record<GeometryType, GeometryHandler>> = {
     wing: {
       build: ({ node, entry, base, geometries }) => {
         const plan = entry.wing?.plan ?? cloneWingPlanDefaults();
         const sections = entry.wing?.sections ?? createSectionState(plan);
-        const airfoils =
-          entry.wing?.airfoils ??
-          deps.normalizeWingAirfoilsState(plan, sections, null);
+        const airfoils = entry.wing?.airfoils ?? deps.normalizeWingAirfoilsState(plan, sections, null);
         entry.wing = {
           plan,
           sections,
@@ -153,13 +146,9 @@ export const createGeometrySerialization = (
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const plan = geometryData?.wing?.plan ?? cloneWingPlanDefaults();
         const sections = geometryData?.wing?.sections ?? createSectionState(plan);
-        const airfoils = deps.normalizeWingAirfoilsState(
-          plan,
-          sections,
-          geometryData?.wing?.airfoils ?? null
-        );
+        const airfoils = deps.normalizeWingAirfoilsState(plan, sections, geometryData?.wing?.airfoils ?? null);
         state.geometryById.set(node.id, {
-          type: "wing",
+          type: 'wing',
           wing: {
             plan,
             sections,
@@ -174,9 +163,7 @@ export const createGeometrySerialization = (
     fuselage: {
       build: ({ node, entry, base, geometries }) => {
         const design = entry.fuselage?.design ?? cloneFuselageDesignDefaults();
-        const xsecs = deps.normalizeFuselageXSecState(
-          entry.fuselage?.xsecs ?? createFuselageXSecState()
-        );
+        const xsecs = deps.normalizeFuselageXSecState(entry.fuselage?.xsecs ?? createFuselageXSecState());
         entry.fuselage = { design, xsecs };
         geometries[node.id] = {
           ...base,
@@ -188,11 +175,9 @@ export const createGeometrySerialization = (
       },
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const design = geometryData?.fuselage?.design ?? cloneFuselageDesignDefaults();
-        const xsecs = deps.normalizeFuselageXSecState(
-          geometryData?.fuselage?.xsecs ?? createFuselageXSecState()
-        );
+        const xsecs = deps.normalizeFuselageXSecState(geometryData?.fuselage?.xsecs ?? createFuselageXSecState());
         state.geometryById.set(node.id, {
-          type: "fuselage",
+          type: 'fuselage',
           fuselage: { design, xsecs },
           massProps,
           xform,
@@ -214,7 +199,7 @@ export const createGeometrySerialization = (
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const design = deps.normalizeBoxDesignParams(geometryData?.box?.design ?? null);
         state.geometryById.set(node.id, {
-          type: "box",
+          type: 'box',
           box: { design },
           massProps,
           xform,
@@ -236,7 +221,7 @@ export const createGeometrySerialization = (
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const design = deps.normalizeConeDesignParams(geometryData?.cone?.design ?? null);
         state.geometryById.set(node.id, {
-          type: "cone",
+          type: 'cone',
           cone: { design },
           massProps,
           xform,
@@ -258,7 +243,7 @@ export const createGeometrySerialization = (
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const design = deps.normalizeDiskDesignParams(geometryData?.disk?.design ?? null);
         state.geometryById.set(node.id, {
-          type: "disk",
+          type: 'disk',
           disk: { design },
           massProps,
           xform,
@@ -278,11 +263,9 @@ export const createGeometrySerialization = (
         };
       },
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const design = deps.normalizeEllipsoidDesignParams(
-          geometryData?.ellipsoid?.design ?? null
-        );
+        const design = deps.normalizeEllipsoidDesignParams(geometryData?.ellipsoid?.design ?? null);
         state.geometryById.set(node.id, {
-          type: "ellipsoid",
+          type: 'ellipsoid',
           ellipsoid: { design },
           massProps,
           xform,
@@ -304,7 +287,7 @@ export const createGeometrySerialization = (
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const design = deps.normalizePodDesignParams(geometryData?.pod?.design ?? null);
         state.geometryById.set(node.id, {
-          type: "pod",
+          type: 'pod',
           pod: { design },
           massProps,
           xform,
@@ -327,11 +310,9 @@ export const createGeometrySerialization = (
       },
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const design = deps.normalizeBorDesignParams(geometryData?.bor?.design ?? null);
-        const xsecs = deps.normalizeBorXSecState(
-          geometryData?.bor?.xsecs ?? createBorXSecState()
-        );
+        const xsecs = deps.normalizeBorXSecState(geometryData?.bor?.xsecs ?? createBorXSecState());
         state.geometryById.set(node.id, {
-          type: "bor",
+          type: 'bor',
           bor: { design, xsecs },
           massProps,
           xform,
@@ -341,9 +322,7 @@ export const createGeometrySerialization = (
     },
     human: {
       build: ({ node, entry, base, geometries }) => {
-        const anthropometric = deps.normalizeHumanAnthropometricParams(
-          entry.human?.anthropometric ?? null
-        );
+        const anthropometric = deps.normalizeHumanAnthropometricParams(entry.human?.anthropometric ?? null);
         const pose = deps.normalizeHumanPoseParams(entry.human?.pose ?? null);
         entry.human = { anthropometric, pose };
         geometries[node.id] = {
@@ -355,12 +334,10 @@ export const createGeometrySerialization = (
         };
       },
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const anthropometric = deps.normalizeHumanAnthropometricParams(
-          geometryData?.human?.anthropometric ?? null
-        );
+        const anthropometric = deps.normalizeHumanAnthropometricParams(geometryData?.human?.anthropometric ?? null);
         const pose = deps.normalizeHumanPoseParams(geometryData?.human?.pose ?? null);
         state.geometryById.set(node.id, {
-          type: "human",
+          type: 'human',
           human: { anthropometric, pose },
           massProps,
           xform,
@@ -382,7 +359,7 @@ export const createGeometrySerialization = (
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const design = deps.normalizeDuctDesignParams(geometryData?.duct?.design ?? null);
         state.geometryById.set(node.id, {
-          type: "duct",
+          type: 'duct',
           duct: { design },
           massProps,
           xform,
@@ -413,7 +390,7 @@ export const createGeometrySerialization = (
         const sections = deps.normalizePropSectionState(geometryData?.prop?.sections ?? null);
         const more = deps.normalizePropMoreParams(geometryData?.prop?.more ?? null);
         state.geometryById.set(node.id, {
-          type: "prop",
+          type: 'prop',
           prop: { design, curves, sections, more },
           massProps,
           xform,
@@ -433,7 +410,7 @@ export const createGeometrySerialization = (
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const image = deps.normalizeImageParams(geometryData?.image ?? null);
         state.geometryById.set(node.id, {
-          type: "image",
+          type: 'image',
           image,
           massProps,
           xform,
@@ -453,7 +430,7 @@ export const createGeometrySerialization = (
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
         const external = deps.normalizeExternalParams(geometryData?.external ?? null);
         state.geometryById.set(node.id, {
-          type: "external",
+          type: 'external',
           external,
           massProps,
           xform,
@@ -463,24 +440,20 @@ export const createGeometrySerialization = (
     }
   };
 
-  const buildWvspData = (
-    tree: GeometryState,
-    collectGeometryNodes: (root: GeometryNode) => GeometryNode[]
-  ) => {
+  const buildWvspData = (tree: GeometryState, collectGeometryNodes: (root: GeometryNode) => GeometryNode[]) => {
     const geometryNodes = collectGeometryNodes(tree.root);
     const geometries: Record<string, WvspGeometryData> = {};
     geometryNodes.forEach((node) => {
       const entry = state.geometryById.get(node.id);
-      if (!entry) {
+      if(!entry) {
         return;
       }
-      const xform =
-        entry.xform ?? getXformDefaults(node.type);
-      if (!entry.xform) {
+      const xform = entry.xform ?? getXformDefaults(node.type);
+      if(!entry.xform) {
         entry.xform = xform;
       }
       const appearance = entry.appearance ?? normalizeAppearance();
-      if (!entry.appearance) {
+      if(!entry.appearance) {
         entry.appearance = appearance;
       }
       const massProps = deps.normalizeMassProps(entry.massProps ?? null);
@@ -492,7 +465,7 @@ export const createGeometrySerialization = (
         massProps: cloneJson(massProps)
       };
       const handler = geometryHandlers[node.type];
-      if (!handler) {
+      if(!handler) {
         return;
       }
       handler.build({ node, entry, base, geometries });
@@ -519,13 +492,12 @@ export const createGeometrySerialization = (
     const geometryNodes = collectGeometryNodes(data.tree.root);
     geometryNodes.forEach((node) => {
       const geometryData = data.geometries[node.id];
-      const xform =
-        geometryData?.xform ?? getXformDefaults(node.type);
+      const xform = geometryData?.xform ?? getXformDefaults(node.type);
       const appearance = deps.normalizeAppearanceState(geometryData?.appearance ?? null);
       const massProps = deps.normalizeMassProps(geometryData?.massProps ?? null);
 
       const handler = geometryHandlers[node.type];
-      if (handler) {
+      if(handler) {
         handler.apply({ node, geometryData, xform, appearance, massProps });
       }
 
@@ -533,7 +505,7 @@ export const createGeometrySerialization = (
       deps.applyXformToRender(node.id);
       scene.setGeometryLabel(node.id, node.label);
       const effective = getEffectiveDisplayMode(node.id, state.displayMode);
-      scene.setGeometryDisplayMode(node.id, effective, node.displayMode === "inherit");
+      scene.setGeometryDisplayMode(node.id, effective, node.displayMode === 'inherit');
     });
 
     const sectionRecord = Object.fromEntries(state.geometryById.entries());
@@ -542,12 +514,8 @@ export const createGeometrySerialization = (
 
     const xsecRecord = Object.fromEntries(state.geometryById.entries());
     setNextXSecId(getMaxXSecId(xsecRecord) + 1);
-    treeApi.selectGeometryNode(data.tree.selectedId || "root");
+    treeApi.selectGeometryNode(data.tree.selectedId || 'root');
   };
 
   return { buildWvspData, applyWvspData };
 };
-
-
-
-

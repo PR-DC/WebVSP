@@ -1,5 +1,13 @@
-import * as THREE from "three";
-import type { GeometryRender } from "../types.js";
+/**
+ * @file WebVSP scene visibility module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import type { GeometryRender } from '../types.js';
 
 type VisibilityOptions = {
   renderByNode: Map<string, GeometryRender>;
@@ -14,11 +22,11 @@ export const createSceneVisibility = (options: VisibilityOptions) => {
   const getVisibleMeshes = () => {
     const meshes: THREE.Mesh[] = [];
     renderByNode.forEach((render) => {
-      if (render.mesh.visible) {
+      if(render.mesh.visible) {
         meshes.push(render.mesh);
       }
       render.symmetry.forEach((obj) => {
-        if (obj instanceof THREE.Mesh && obj.visible) {
+        if(obj instanceof THREE.Mesh && obj.visible) {
           meshes.push(obj);
         }
       });
@@ -31,7 +39,7 @@ export const createSceneVisibility = (options: VisibilityOptions) => {
     const addBounds = (obj: THREE.Object3D) => {
       obj.updateMatrixWorld(true);
       const objBox = new THREE.Box3().setFromObject(obj);
-      if (objBox.isEmpty()) {
+      if(objBox.isEmpty()) {
         return;
       }
       box.union(objBox);
@@ -39,14 +47,14 @@ export const createSceneVisibility = (options: VisibilityOptions) => {
     const meshes = getVisibleMeshes();
     meshes.forEach(addBounds);
     const gridObject = resolveGrid();
-    if (gridObject && gridObject.visible) {
+    if(gridObject && gridObject.visible) {
       addBounds(gridObject);
     }
     const originObject = resolveOrigin();
-    if (originObject && originObject.visible) {
+    if(originObject && originObject.visible) {
       addBounds(originObject);
     }
-    if (box.isEmpty()) {
+    if(box.isEmpty()) {
       return null;
     }
     return box;
@@ -54,14 +62,14 @@ export const createSceneVisibility = (options: VisibilityOptions) => {
 
   const setGridVisible = (visible: boolean) => {
     const gridObject = resolveGrid();
-    if (gridObject) {
+    if(gridObject) {
       gridObject.visible = visible;
     }
   };
 
   const setOriginVisible = (visible: boolean) => {
     const originObject = resolveOrigin();
-    if (originObject) {
+    if(originObject) {
       originObject.visible = visible;
     }
   };

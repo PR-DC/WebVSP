@@ -1,8 +1,16 @@
-import * as THREE from "three";
-import { Line2 } from "three/examples/jsm/lines/Line2.js";
-import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
-import type { ThemeName, GeometryRender } from "../types.js";
+/**
+ * @file WebVSP scene active section module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import { Line2 } from 'three/examples/jsm/lines/Line2.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
+import type { ThemeName, GeometryRender } from '../types.js';
 
 export const createSceneActiveSection = () => {
   const materials = {
@@ -34,14 +42,14 @@ export const createSceneActiveSection = () => {
   };
 
   const updateTheme = (theme: ThemeName) => {
-    if (theme === "light") {
-      materials.base.color.set("#4b5a6b");
+    if(theme === 'light') {
+      materials.base.color.set('#4b5a6b');
     } else {
-      materials.base.color.set("#9fb1c4");
+      materials.base.color.set('#9fb1c4');
     }
   };
 
-  type RenderLineKey = "sectionWires" | "skinGuides";
+  type RenderLineKey = 'sectionWires' | 'skinGuides';
   const clearLineGroup = (render: GeometryRender, key: RenderLineKey) => {
     const lines = render[key] ?? [];
     lines.forEach((lineObj) => {
@@ -54,9 +62,9 @@ export const createSceneActiveSection = () => {
 
   const updateSectionWires = (render: GeometryRender, rows: Float32Array[]) => {
     render.sectionRows = rows;
-    clearLineGroup(render, "sectionWires");
+    clearLineGroup(render, 'sectionWires');
     rows.forEach((row) => {
-      if (row.length < 6) {
+      if(row.length < 6) {
         return;
       }
       const data = Array.from(row);
@@ -73,9 +81,9 @@ export const createSceneActiveSection = () => {
 
   const updateSkinningGuides = (render: GeometryRender, guides: Float32Array[]) => {
     render.skinGuideRows = guides;
-    clearLineGroup(render, "skinGuides");
+    clearLineGroup(render, 'skinGuides');
     guides.forEach((row) => {
-      if (row.length < 6) {
+      if(row.length < 6) {
         return;
       }
       const data = Array.from(row);
@@ -95,7 +103,7 @@ export const createSceneActiveSection = () => {
 
   const setSkinningGuidesVisible = (render: GeometryRender, enabled: boolean) => {
     render.skinGuidesEnabled = enabled;
-    if (!render.skinGuides) {
+    if(!render.skinGuides) {
       return;
     }
     render.skinGuides.forEach((lineObj) => {
@@ -104,25 +112,21 @@ export const createSceneActiveSection = () => {
     });
   };
 
-  const updateSectionBox = (
-    render: GeometryRender,
-    activeIndex: number | null,
-    enabled: boolean
-  ) => {
-    if (!render.sectionRows || render.sectionRows.length < 2) {
-      if (render.sectionBox) {
+  const updateSectionBox = (render: GeometryRender, activeIndex: number | null, enabled: boolean) => {
+    if(!render.sectionRows || render.sectionRows.length < 2) {
+      if(render.sectionBox) {
         render.sectionBox.visible = false;
       }
       return;
     }
-    if (activeIndex === null || activeIndex < 0 || activeIndex >= render.sectionRows.length - 1) {
-      if (render.sectionBox) {
+    if(activeIndex === null || activeIndex < 0 || activeIndex >= render.sectionRows.length - 1) {
+      if(render.sectionBox) {
         render.sectionBox.visible = false;
       }
       return;
     }
-    if (!enabled) {
-      if (render.sectionBox) {
+    if(!enabled) {
+      if(render.sectionBox) {
         render.sectionBox.visible = false;
       }
       return;
@@ -133,23 +137,23 @@ export const createSceneActiveSection = () => {
     const min = new THREE.Vector3(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
     const max = new THREE.Vector3(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY);
     const updateBounds = (row: Float32Array) => {
-      for (let i = 0; i < row.length; i += 3) {
+      for(let i = 0; i < row.length; i += 3) {
         const x = row[i];
         const y = row[i + 1];
         const z = row[i + 2];
-        if (x < min.x) min.x = x;
-        if (y < min.y) min.y = y;
-        if (z < min.z) min.z = z;
-        if (x > max.x) max.x = x;
-        if (y > max.y) max.y = y;
-        if (z > max.z) max.z = z;
+        if(x < min.x) min.x = x;
+        if(y < min.y) min.y = y;
+        if(z < min.z) min.z = z;
+        if(x > max.x) max.x = x;
+        if(y > max.y) max.y = y;
+        if(z > max.z) max.z = z;
       }
     };
     updateBounds(rowA);
     updateBounds(rowB);
 
-    if (!Number.isFinite(min.x) || !Number.isFinite(max.x)) {
-      if (render.sectionBox) {
+    if(!Number.isFinite(min.x) || !Number.isFinite(max.x)) {
+      if(render.sectionBox) {
         render.sectionBox.visible = false;
       }
       return;
@@ -161,17 +165,13 @@ export const createSceneActiveSection = () => {
       Math.max(epsilon, max.y - min.y),
       Math.max(epsilon, max.z - min.z)
     );
-    const center = new THREE.Vector3(
-      (min.x + max.x) * 0.5,
-      (min.y + max.y) * 0.5,
-      (min.z + max.z) * 0.5
-    );
+    const center = new THREE.Vector3((min.x + max.x) * 0.5, (min.y + max.y) * 0.5, (min.z + max.z) * 0.5);
     const boxGeom = new THREE.BoxGeometry(size.x, size.y, size.z);
     boxGeom.translate(center.x, center.y, center.z);
     const edges = new THREE.EdgesGeometry(boxGeom);
     boxGeom.dispose();
 
-    if (!render.sectionBox) {
+    if(!render.sectionBox) {
       render.sectionBox = new THREE.LineSegments(edges, boxMaterial);
       render.sectionBox.renderOrder = 20;
       render.sectionBox.userData.nodeId = render.mesh.userData.nodeId;
@@ -186,7 +186,7 @@ export const createSceneActiveSection = () => {
 
   const setActiveSection = (render: GeometryRender, activeIndex: number | null, enabled: boolean) => {
     render.activeSectionIndex = activeIndex;
-    if (!render.sectionWires) {
+    if(!render.sectionWires) {
       return;
     }
     render.sectionWires.forEach((lineObj, index) => {
@@ -205,14 +205,14 @@ export const createSceneActiveSection = () => {
     baseMatrices: THREE.Matrix4[],
     addToScene: (obj: THREE.Object3D) => void
   ) => {
-    if (!render.sectionWires || render.sectionWires.length === 0) {
+    if(!render.sectionWires || render.sectionWires.length === 0) {
       return [];
     }
     const clones: THREE.Object3D[] = [];
     render.sectionWires.forEach((lineObj, index) => {
       const line = lineObj as Line2;
       const baseMatrix = baseMatrices[index];
-      if (!baseMatrix) {
+      if(!baseMatrix) {
         return;
       }
       const clone = new Line2(line.geometry, line.material);

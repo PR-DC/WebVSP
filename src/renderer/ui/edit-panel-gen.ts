@@ -1,14 +1,22 @@
-import type { AppState } from "../state.js";
-import type { Geometry } from "../geometry/geometry.js";
-import type { createScene } from "../scene/scene.js";
-import type { GeometryAppearance, GeometryMaterial, MassProps } from "../types.js";
+/**
+ * @file WebVSP edit panel gen module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { AppState } from '../state.js';
+import type { Geometry } from '../geometry/geometry.js';
+import type { createScene } from '../scene/scene.js';
+import type { GeometryAppearance, GeometryMaterial, MassProps } from '../types.js';
 import {
   getEffectiveDisplayMode,
   getGeometryNode,
   getGeometryNodes,
   updateGeometryLabel
-} from "./geometry-browser-panel.js";
-import type { DisplayModeSetting, GeometryNode } from "./geometry-browser-panel.js";
+} from './geometry-browser-panel.js';
+import type { DisplayModeSetting, GeometryNode } from './geometry-browser-panel.js';
 import {
   bindNumberInputCommit,
   bindRangePair,
@@ -19,10 +27,10 @@ import {
   normalizeHex,
   rgbToHex,
   setRangePairValue
-} from "../helpers.js";
-import { MATERIAL_DATABASE, cloneMaterial, findMaterialPreset } from "../geometry/geometry-materials.js";
-import { normalizeAppearance } from "../geometry/geometry-appearance.js";
-import { emitHistorySchedule } from "../history.js";
+} from '../helpers.js';
+import { MATERIAL_DATABASE, cloneMaterial, findMaterialPreset } from '../geometry/geometry-materials.js';
+import { normalizeAppearance } from '../geometry/geometry-appearance.js';
+import { emitHistorySchedule } from '../history.js';
 
 type Scene = ReturnType<typeof createScene>;
 
@@ -41,7 +49,7 @@ type ColorControl = {
   setEnabled: (enabled: boolean) => void;
 };
 
-const customMaterialName = "Custom";
+const customMaterialName = 'Custom';
 
 const resolvePickr = () => (window as unknown as { Pickr?: any }).Pickr ?? null;
 
@@ -53,7 +61,7 @@ const createColorControl = (
 ): ColorControl | null => {
   const input = document.getElementById(inputId) as HTMLInputElement | null;
   const swatch = document.getElementById(swatchId) as HTMLElement | null;
-  if (!input || !swatch) {
+  if(!input || !swatch) {
     return null;
   }
 
@@ -62,18 +70,17 @@ const createColorControl = (
     const normalized = normalizeHex(hex, fallback);
     input.value = normalized;
     swatch.style.background = normalized;
-    swatch.style.setProperty("--pcr-color", normalized);
-    if (pickrButtonEl) {
+    swatch.style.setProperty('--pcr-color', normalized);
+    if(pickrButtonEl) {
       pickrButtonEl.style.background = normalized;
-      pickrButtonEl.style.setProperty("--pcr-color", normalized);
+      pickrButtonEl.style.setProperty('--pcr-color', normalized);
     } else {
-      const pickrButton =
-        swatch.matches(".pcr-button")
-          ? swatch
-          : (swatch.querySelector(".pcr-button") as HTMLElement | null);
-      if (pickrButton) {
+      const pickrButton = swatch.matches('.pcr-button')
+        ? swatch
+        : (swatch.querySelector('.pcr-button') as HTMLElement | null);
+      if(pickrButton) {
         pickrButton.style.background = normalized;
-        pickrButton.style.setProperty("--pcr-color", normalized);
+        pickrButton.style.setProperty('--pcr-color', normalized);
       }
     }
     return normalized;
@@ -81,26 +88,26 @@ const createColorControl = (
 
   const applyValue = (hex: string, fromPickr = false) => {
     const normalized = updateUi(hex);
-    if (!fromPickr) {
+    if(!fromPickr) {
       pickr?.setColor?.(normalized, true);
     }
     onChange(normalized);
     emitHistorySchedule();
   };
 
-  input.addEventListener("change", () => {
+  input.addEventListener('change', () => {
     applyValue(input.value);
   });
-  input.addEventListener("input", () => {
+  input.addEventListener('input', () => {
     applyValue(input.value);
   });
 
   let pickr: PickrInstance | null = null;
   const Pickr = resolvePickr();
-  if (Pickr) {
+  if(Pickr) {
     pickr = Pickr.create({
       el: swatch,
-      theme: "nano",
+      theme: 'nano',
       default: normalizeHex(input.value, fallback),
       components: {
         preview: true,
@@ -113,9 +120,9 @@ const createColorControl = (
         }
       }
     });
-    if (pickr) {
+    if(pickr) {
       pickrButtonEl = pickr.getRoot?.().button ?? null;
-      pickr.on("change", (color: { toHEXA: () => { toString: () => string } }) => {
+      pickr.on('change', (color: { toHEXA: () => { toString: () => string } }) => {
         applyValue(color.toHEXA().toString(), true);
       });
     }
@@ -128,17 +135,17 @@ const createColorControl = (
     },
     setEnabled: (enabled: boolean) => {
       input.disabled = !enabled;
-      if (enabled) {
-        swatch.removeAttribute("data-disabled");
+      if(enabled) {
+        swatch.removeAttribute('data-disabled');
       } else {
-        swatch.setAttribute("data-disabled", "true");
+        swatch.setAttribute('data-disabled', 'true');
       }
     }
   };
 };
 
 const syncMaterialSelect = (select: HTMLSelectElement | null, name: string) => {
-  if (!select) {
+  if(!select) {
     return;
   }
   const hasOption = Array.from(select.options).some((option) => option.value === name);
@@ -148,76 +155,76 @@ const syncMaterialSelect = (select: HTMLSelectElement | null, name: string) => {
 export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: Scene) => {
   let layoutUiRef: LayoutUi | null = null;
   let suppressMaterialChange = false;
-  const nameInput = document.getElementById("gen-name") as HTMLInputElement | null;
-  const displaySelect = document.getElementById("display-mode") as HTMLSelectElement | null;
-  const materialSelect = document.getElementById("material-select") as HTMLSelectElement | null;
-  const tessChordRange = document.getElementById("gen-tess-chord-range") as HTMLInputElement | null;
-  const tessChordInput = document.getElementById("gen-tess-chord") as HTMLInputElement | null;
-  const alphaRange = document.getElementById("mat-alpha-range") as HTMLInputElement | null;
-  const alphaInput = document.getElementById("mat-alpha") as HTMLInputElement | null;
-  const shininessRange = document.getElementById("mat-shininess-range") as HTMLInputElement | null;
-  const shininessInput = document.getElementById("mat-shininess") as HTMLInputElement | null;
-  const massDensityInput = document.getElementById("mass-density") as HTMLInputElement | null;
-  const massPriorityInput = document.getElementById("mass-priority") as HTMLInputElement | null;
-  const massAreaInput = document.getElementById("mass-area") as HTMLInputElement | null;
-  const massShellInput = document.getElementById("mass-shell") as HTMLInputElement | null;
-  const massPointInput = document.getElementById("mass-point") as HTMLInputElement | null;
-  const massPointRange = document.getElementById("mass-point-range") as HTMLInputElement | null;
-  const massCgXInput = document.getElementById("mass-cg-x") as HTMLInputElement | null;
-  const massCgXRange = document.getElementById("mass-cg-x-range") as HTMLInputElement | null;
-  const massCgYInput = document.getElementById("mass-cg-y") as HTMLInputElement | null;
-  const massCgYRange = document.getElementById("mass-cg-y-range") as HTMLInputElement | null;
-  const massCgZInput = document.getElementById("mass-cg-z") as HTMLInputElement | null;
-  const massCgZRange = document.getElementById("mass-cg-z-range") as HTMLInputElement | null;
-  const massIxxInput = document.getElementById("mass-ixx") as HTMLInputElement | null;
-  const massIxxRange = document.getElementById("mass-ixx-range") as HTMLInputElement | null;
-  const massIyyInput = document.getElementById("mass-iyy") as HTMLInputElement | null;
-  const massIyyRange = document.getElementById("mass-iyy-range") as HTMLInputElement | null;
-  const massIzzInput = document.getElementById("mass-izz") as HTMLInputElement | null;
-  const massIzzRange = document.getElementById("mass-izz-range") as HTMLInputElement | null;
-  const massIxyInput = document.getElementById("mass-ixy") as HTMLInputElement | null;
-  const massIxyRange = document.getElementById("mass-ixy-range") as HTMLInputElement | null;
-  const massIxzInput = document.getElementById("mass-ixz") as HTMLInputElement | null;
-  const massIxzRange = document.getElementById("mass-ixz-range") as HTMLInputElement | null;
-  const massIyzInput = document.getElementById("mass-iyz") as HTMLInputElement | null;
-  const massIyzRange = document.getElementById("mass-iyz-range") as HTMLInputElement | null;
-  const massOutput = document.getElementById("mass-output") as HTMLInputElement | null;
-  const massVolumeOutput = document.getElementById("mass-volume") as HTMLInputElement | null;
-  const massAreaOutput = document.getElementById("mass-area-output") as HTMLInputElement | null;
+  const nameInput = document.getElementById('gen-name') as HTMLInputElement | null;
+  const displaySelect = document.getElementById('display-mode') as HTMLSelectElement | null;
+  const materialSelect = document.getElementById('material-select') as HTMLSelectElement | null;
+  const tessChordRange = document.getElementById('gen-tess-chord-range') as HTMLInputElement | null;
+  const tessChordInput = document.getElementById('gen-tess-chord') as HTMLInputElement | null;
+  const alphaRange = document.getElementById('mat-alpha-range') as HTMLInputElement | null;
+  const alphaInput = document.getElementById('mat-alpha') as HTMLInputElement | null;
+  const shininessRange = document.getElementById('mat-shininess-range') as HTMLInputElement | null;
+  const shininessInput = document.getElementById('mat-shininess') as HTMLInputElement | null;
+  const massDensityInput = document.getElementById('mass-density') as HTMLInputElement | null;
+  const massPriorityInput = document.getElementById('mass-priority') as HTMLInputElement | null;
+  const massAreaInput = document.getElementById('mass-area') as HTMLInputElement | null;
+  const massShellInput = document.getElementById('mass-shell') as HTMLInputElement | null;
+  const massPointInput = document.getElementById('mass-point') as HTMLInputElement | null;
+  const massPointRange = document.getElementById('mass-point-range') as HTMLInputElement | null;
+  const massCgXInput = document.getElementById('mass-cg-x') as HTMLInputElement | null;
+  const massCgXRange = document.getElementById('mass-cg-x-range') as HTMLInputElement | null;
+  const massCgYInput = document.getElementById('mass-cg-y') as HTMLInputElement | null;
+  const massCgYRange = document.getElementById('mass-cg-y-range') as HTMLInputElement | null;
+  const massCgZInput = document.getElementById('mass-cg-z') as HTMLInputElement | null;
+  const massCgZRange = document.getElementById('mass-cg-z-range') as HTMLInputElement | null;
+  const massIxxInput = document.getElementById('mass-ixx') as HTMLInputElement | null;
+  const massIxxRange = document.getElementById('mass-ixx-range') as HTMLInputElement | null;
+  const massIyyInput = document.getElementById('mass-iyy') as HTMLInputElement | null;
+  const massIyyRange = document.getElementById('mass-iyy-range') as HTMLInputElement | null;
+  const massIzzInput = document.getElementById('mass-izz') as HTMLInputElement | null;
+  const massIzzRange = document.getElementById('mass-izz-range') as HTMLInputElement | null;
+  const massIxyInput = document.getElementById('mass-ixy') as HTMLInputElement | null;
+  const massIxyRange = document.getElementById('mass-ixy-range') as HTMLInputElement | null;
+  const massIxzInput = document.getElementById('mass-ixz') as HTMLInputElement | null;
+  const massIxzRange = document.getElementById('mass-ixz-range') as HTMLInputElement | null;
+  const massIyzInput = document.getElementById('mass-iyz') as HTMLInputElement | null;
+  const massIyzRange = document.getElementById('mass-iyz-range') as HTMLInputElement | null;
+  const massOutput = document.getElementById('mass-output') as HTMLInputElement | null;
+  const massVolumeOutput = document.getElementById('mass-volume') as HTMLInputElement | null;
+  const massAreaOutput = document.getElementById('mass-area-output') as HTMLInputElement | null;
 
   const wireColorControl = createColorControl(
-    "gen-wire-color",
-    "gen-wire-color-swatch",
+    'gen-wire-color',
+    'gen-wire-color-swatch',
     (hex) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const appearance = geometry.getAppearance(state.activeGeometryId);
-      if (!appearance) {
+      if(!appearance) {
         return;
       }
       appearance.wireColor = hex;
       geometry.setAppearance(state.activeGeometryId, appearance);
     },
-    "#4f9dff"
+    '#4f9dff'
   );
 
   const ambientControl = createColorControl(
-    "mat-ambient",
-    "mat-ambient-swatch",
+    'mat-ambient',
+    'mat-ambient-swatch',
     (hex) => {
-      if (suppressMaterialChange) {
+      if(suppressMaterialChange) {
         return;
       }
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const appearance = geometry.getAppearance(state.activeGeometryId);
-      if (!appearance) {
+      if(!appearance) {
         return;
       }
       const rgb = hexToRgb(hex);
-      if (!rgb) {
+      if(!rgb) {
         return;
       }
       appearance.material.ambient = rgb;
@@ -225,25 +232,25 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       geometry.setAppearance(state.activeGeometryId, appearance);
       syncMaterialSelect(materialSelect, appearance.material.name);
     },
-    "#1f1f1f"
+    '#1f1f1f'
   );
 
   const diffuseControl = createColorControl(
-    "mat-diffuse",
-    "mat-diffuse-swatch",
+    'mat-diffuse',
+    'mat-diffuse-swatch',
     (hex) => {
-      if (suppressMaterialChange) {
+      if(suppressMaterialChange) {
         return;
       }
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const appearance = geometry.getAppearance(state.activeGeometryId);
-      if (!appearance) {
+      if(!appearance) {
         return;
       }
       const rgb = hexToRgb(hex);
-      if (!rgb) {
+      if(!rgb) {
         return;
       }
       appearance.material.diffuse = rgb;
@@ -251,25 +258,25 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       geometry.setAppearance(state.activeGeometryId, appearance);
       syncMaterialSelect(materialSelect, appearance.material.name);
     },
-    "#cccccc"
+    '#cccccc'
   );
 
   const specularControl = createColorControl(
-    "mat-specular",
-    "mat-specular-swatch",
+    'mat-specular',
+    'mat-specular-swatch',
     (hex) => {
-      if (suppressMaterialChange) {
+      if(suppressMaterialChange) {
         return;
       }
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const appearance = geometry.getAppearance(state.activeGeometryId);
-      if (!appearance) {
+      if(!appearance) {
         return;
       }
       const rgb = hexToRgb(hex);
-      if (!rgb) {
+      if(!rgb) {
         return;
       }
       appearance.material.specular = rgb;
@@ -277,25 +284,25 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       geometry.setAppearance(state.activeGeometryId, appearance);
       syncMaterialSelect(materialSelect, appearance.material.name);
     },
-    "#111111"
+    '#111111'
   );
 
   const emissiveControl = createColorControl(
-    "mat-emissive",
-    "mat-emissive-swatch",
+    'mat-emissive',
+    'mat-emissive-swatch',
     (hex) => {
-      if (suppressMaterialChange) {
+      if(suppressMaterialChange) {
         return;
       }
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const appearance = geometry.getAppearance(state.activeGeometryId);
-      if (!appearance) {
+      if(!appearance) {
         return;
       }
       const rgb = hexToRgb(hex);
-      if (!rgb) {
+      if(!rgb) {
         return;
       }
       appearance.material.emissive = rgb;
@@ -303,7 +310,7 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       geometry.setAppearance(state.activeGeometryId, appearance);
       syncMaterialSelect(materialSelect, appearance.material.name);
     },
-    "#000000"
+    '#000000'
   );
 
   const setWireControlsEnabled = (enabled: boolean) => {
@@ -315,100 +322,100 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     diffuseControl?.setEnabled(enabled);
     specularControl?.setEnabled(enabled);
     emissiveControl?.setEnabled(enabled);
-    if (materialSelect) {
+    if(materialSelect) {
       materialSelect.disabled = !enabled;
     }
   };
 
   const setAlphaControlsEnabled = (enabled: boolean) => {
-    if (alphaRange) {
+    if(alphaRange) {
       alphaRange.disabled = !enabled;
     }
-    if (alphaInput) {
+    if(alphaInput) {
       alphaInput.disabled = !enabled;
     }
   };
 
   const setShininessControlsEnabled = (enabled: boolean) => {
-    if (shininessRange) {
+    if(shininessRange) {
       shininessRange.disabled = !enabled;
     }
-    if (shininessInput) {
+    if(shininessInput) {
       shininessInput.disabled = !enabled;
     }
   };
 
   const setMassControlsEnabled = (enabled: boolean) => {
-    if (massDensityInput) {
+    if(massDensityInput) {
       massDensityInput.disabled = !enabled;
     }
-    if (massPriorityInput) {
+    if(massPriorityInput) {
       massPriorityInput.disabled = !enabled;
     }
-    if (massAreaInput) {
+    if(massAreaInput) {
       massAreaInput.disabled = !enabled;
     }
-    if (massShellInput) {
+    if(massShellInput) {
       massShellInput.disabled = !enabled;
     }
-    if (massPointInput) {
+    if(massPointInput) {
       massPointInput.disabled = !enabled;
     }
-    if (massPointRange) {
+    if(massPointRange) {
       massPointRange.disabled = !enabled;
     }
-    if (massCgXInput) {
+    if(massCgXInput) {
       massCgXInput.disabled = !enabled;
     }
-    if (massCgXRange) {
+    if(massCgXRange) {
       massCgXRange.disabled = !enabled;
     }
-    if (massCgYInput) {
+    if(massCgYInput) {
       massCgYInput.disabled = !enabled;
     }
-    if (massCgYRange) {
+    if(massCgYRange) {
       massCgYRange.disabled = !enabled;
     }
-    if (massCgZInput) {
+    if(massCgZInput) {
       massCgZInput.disabled = !enabled;
     }
-    if (massCgZRange) {
+    if(massCgZRange) {
       massCgZRange.disabled = !enabled;
     }
-    if (massIxxInput) {
+    if(massIxxInput) {
       massIxxInput.disabled = !enabled;
     }
-    if (massIxxRange) {
+    if(massIxxRange) {
       massIxxRange.disabled = !enabled;
     }
-    if (massIyyInput) {
+    if(massIyyInput) {
       massIyyInput.disabled = !enabled;
     }
-    if (massIyyRange) {
+    if(massIyyRange) {
       massIyyRange.disabled = !enabled;
     }
-    if (massIzzInput) {
+    if(massIzzInput) {
       massIzzInput.disabled = !enabled;
     }
-    if (massIzzRange) {
+    if(massIzzRange) {
       massIzzRange.disabled = !enabled;
     }
-    if (massIxyInput) {
+    if(massIxyInput) {
       massIxyInput.disabled = !enabled;
     }
-    if (massIxyRange) {
+    if(massIxyRange) {
       massIxyRange.disabled = !enabled;
     }
-    if (massIxzInput) {
+    if(massIxzInput) {
       massIxzInput.disabled = !enabled;
     }
-    if (massIxzRange) {
+    if(massIxzRange) {
       massIxzRange.disabled = !enabled;
     }
-    if (massIyzInput) {
+    if(massIyzInput) {
       massIyzInput.disabled = !enabled;
     }
-    if (massIyzRange) {
+    if(massIyzRange) {
       massIyzRange.disabled = !enabled;
     }
   };
@@ -448,105 +455,105 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
   };
 
   const updateMassOutputs = (massProps: MassProps | null) => {
-    if (massOutput) {
-      massOutput.value = massProps ? formatMassValue(massProps.mass) : "-";
+    if(massOutput) {
+      massOutput.value = massProps ? formatMassValue(massProps.mass) : '-';
     }
-    if (massVolumeOutput) {
-      massVolumeOutput.value = massProps ? formatMassValue(massProps.volume) : "-";
+    if(massVolumeOutput) {
+      massVolumeOutput.value = massProps ? formatMassValue(massProps.volume) : '-';
     }
-    if (massAreaOutput) {
-      massAreaOutput.value = massProps ? formatMassValue(massProps.area) : "-";
+    if(massAreaOutput) {
+      massAreaOutput.value = massProps ? formatMassValue(massProps.area) : '-';
     }
   };
 
   const applyMassInputs = (massProps: MassProps | null) => {
-    if (!massProps) {
-      if (massDensityInput) {
-        massDensityInput.value = "";
+    if(!massProps) {
+      if(massDensityInput) {
+        massDensityInput.value = '';
       }
-      if (massPriorityInput) {
-        massPriorityInput.value = "";
+      if(massPriorityInput) {
+        massPriorityInput.value = '';
       }
-      if (massAreaInput) {
-        massAreaInput.value = "";
+      if(massAreaInput) {
+        massAreaInput.value = '';
       }
-      if (massShellInput) {
+      if(massShellInput) {
         massShellInput.checked = false;
       }
-      if (massPointInput) {
-        massPointInput.value = "";
+      if(massPointInput) {
+        massPointInput.value = '';
       }
-      if (massPointRange) {
-        massPointRange.value = "0";
+      if(massPointRange) {
+        massPointRange.value = '0';
       }
-      if (massCgXInput) {
-        massCgXInput.value = "";
+      if(massCgXInput) {
+        massCgXInput.value = '';
       }
-      if (massCgXRange) {
-        massCgXRange.value = "0";
+      if(massCgXRange) {
+        massCgXRange.value = '0';
       }
-      if (massCgYInput) {
-        massCgYInput.value = "";
+      if(massCgYInput) {
+        massCgYInput.value = '';
       }
-      if (massCgYRange) {
-        massCgYRange.value = "0";
+      if(massCgYRange) {
+        massCgYRange.value = '0';
       }
-      if (massCgZInput) {
-        massCgZInput.value = "";
+      if(massCgZInput) {
+        massCgZInput.value = '';
       }
-      if (massCgZRange) {
-        massCgZRange.value = "0";
+      if(massCgZRange) {
+        massCgZRange.value = '0';
       }
-      if (massIxxInput) {
-        massIxxInput.value = "";
+      if(massIxxInput) {
+        massIxxInput.value = '';
       }
-      if (massIxxRange) {
-        massIxxRange.value = "0";
+      if(massIxxRange) {
+        massIxxRange.value = '0';
       }
-      if (massIyyInput) {
-        massIyyInput.value = "";
+      if(massIyyInput) {
+        massIyyInput.value = '';
       }
-      if (massIyyRange) {
-        massIyyRange.value = "0";
+      if(massIyyRange) {
+        massIyyRange.value = '0';
       }
-      if (massIzzInput) {
-        massIzzInput.value = "";
+      if(massIzzInput) {
+        massIzzInput.value = '';
       }
-      if (massIzzRange) {
-        massIzzRange.value = "0";
+      if(massIzzRange) {
+        massIzzRange.value = '0';
       }
-      if (massIxyInput) {
-        massIxyInput.value = "";
+      if(massIxyInput) {
+        massIxyInput.value = '';
       }
-      if (massIxyRange) {
-        massIxyRange.value = "0";
+      if(massIxyRange) {
+        massIxyRange.value = '0';
       }
-      if (massIxzInput) {
-        massIxzInput.value = "";
+      if(massIxzInput) {
+        massIxzInput.value = '';
       }
-      if (massIxzRange) {
-        massIxzRange.value = "0";
+      if(massIxzRange) {
+        massIxzRange.value = '0';
       }
-      if (massIyzInput) {
-        massIyzInput.value = "";
+      if(massIyzInput) {
+        massIyzInput.value = '';
       }
-      if (massIyzRange) {
-        massIyzRange.value = "0";
+      if(massIyzRange) {
+        massIyzRange.value = '0';
       }
       updateMassOutputs(null);
       return;
     }
     recomputeMassProps(massProps);
-    if (massDensityInput) {
+    if(massDensityInput) {
       massDensityInput.value = massProps.density.toString();
     }
-    if (massPriorityInput) {
+    if(massPriorityInput) {
       massPriorityInput.value = massProps.priority.toString();
     }
-    if (massAreaInput) {
+    if(massAreaInput) {
       massAreaInput.value = massProps.massArea.toString();
     }
-    if (massShellInput) {
+    if(massShellInput) {
       massShellInput.checked = massProps.shell;
     }
     setRangePairValue(massPointRange, massPointInput, massProps.pointMass);
@@ -584,39 +591,36 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
   };
 
   const applyGenInputs = (node: GeometryNode | null, appearance: GeometryAppearance | null) => {
-    if (nameInput) {
-      nameInput.value = node?.label ?? "";
+    if(nameInput) {
+      nameInput.value = node?.label ?? '';
     }
-    if (displaySelect) {
-      displaySelect.value = node?.displayMode ?? "inherit";
+    if(displaySelect) {
+      displaySelect.value = node?.displayMode ?? 'inherit';
     }
-    const chordDivsValue =
-      state.activeGeometryId != null
-        ? geometry.getChordDivisions(state.activeGeometryId)
-        : null;
+    const chordDivsValue = state.activeGeometryId != null ? geometry.getChordDivisions(state.activeGeometryId) : null;
     const enableTess = chordDivsValue !== null;
-    if (tessChordRange) {
+    if(tessChordRange) {
       tessChordRange.disabled = !enableTess;
     }
-    if (tessChordInput) {
+    if(tessChordInput) {
       tessChordInput.disabled = !enableTess;
     }
-    if (enableTess && tessChordRange && tessChordInput && chordDivsValue !== null) {
+    if(enableTess && tessChordRange && tessChordInput && chordDivsValue !== null) {
       tessChordRange.value = chordDivsValue.toString();
       tessChordInput.value = chordDivsValue.toString();
     }
-    const enableAppearance = node?.type !== "vehicle";
-    const isImage = node?.type === "image";
+    const enableAppearance = node?.type !== 'vehicle';
+    const isImage = node?.type === 'image';
     setWireControlsEnabled(enableAppearance);
     setMaterialControlsEnabled(enableAppearance && !isImage);
     setShininessControlsEnabled(enableAppearance && !isImage);
     setAlphaControlsEnabled(enableAppearance);
-    if (enableAppearance) {
+    if(enableAppearance) {
       applyAppearanceInputs(appearance);
     }
-    const enableMass = node?.type !== "vehicle" && !isImage;
+    const enableMass = node?.type !== 'vehicle' && !isImage;
     setMassControlsEnabled(enableMass);
-    if (enableMass && state.activeGeometryId) {
+    if(enableMass && state.activeGeometryId) {
       applyMassInputs(geometry.getMassProps(state.activeGeometryId));
     } else {
       applyMassInputs(null);
@@ -625,64 +629,64 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
 
   const attachGenHandlers = (layoutUi: LayoutUi) => {
     layoutUiRef = layoutUi;
-    if (nameInput) {
-      nameInput.addEventListener("input", () => {
-        const nextLabel = nameInput.value || "Wing Editor";
+    if(nameInput) {
+      nameInput.addEventListener('input', () => {
+        const nextLabel = nameInput.value || 'Wing Editor';
         layoutUiRef?.updateEditorTitle(nextLabel);
-        if (state.activeNodeId) {
-          updateGeometryLabel(state.activeNodeId, nextLabel || "Geom");
+        if(state.activeNodeId) {
+          updateGeometryLabel(state.activeNodeId, nextLabel || 'Geom');
         }
       });
     }
 
-    if (displaySelect) {
-      displaySelect.addEventListener("change", () => {
-        if (!state.activeNodeId) {
+    if(displaySelect) {
+      displaySelect.addEventListener('change', () => {
+        if(!state.activeNodeId) {
           return;
         }
         const node = getGeometryNode(state.activeNodeId);
-        if (!node) {
+        if(!node) {
           return;
         }
         const value = displaySelect.value as DisplayModeSetting;
         node.displayMode = value;
-        if (node.type === "vehicle") {
-          if (value !== "inherit") {
+        if(node.type === 'vehicle') {
+          if(value !== 'inherit') {
             state.displayMode = value;
           }
           getGeometryNodes().forEach((geom) => {
             const effective = getEffectiveDisplayMode(geom.id, state.displayMode);
-            scene.setGeometryDisplayMode(geom.id, effective, geom.displayMode === "inherit");
+            scene.setGeometryDisplayMode(geom.id, effective, geom.displayMode === 'inherit');
           });
           return;
         }
         const effective = getEffectiveDisplayMode(node.id, state.displayMode);
-        scene.setGeometryDisplayMode(node.id, effective, node.displayMode === "inherit");
+        scene.setGeometryDisplayMode(node.id, effective, node.displayMode === 'inherit');
       });
     }
 
-    if (materialSelect) {
-      materialSelect.innerHTML = "";
-      const customOption = document.createElement("option");
+    if(materialSelect) {
+      materialSelect.innerHTML = '';
+      const customOption = document.createElement('option');
       customOption.value = customMaterialName;
       customOption.textContent = customMaterialName;
       materialSelect.appendChild(customOption);
       MATERIAL_DATABASE.forEach((preset: GeometryMaterial) => {
-        const option = document.createElement("option");
+        const option = document.createElement('option');
         option.value = preset.name;
         option.textContent = preset.name;
         materialSelect.appendChild(option);
       });
-      materialSelect.addEventListener("change", () => {
-        if (!state.activeGeometryId) {
+      materialSelect.addEventListener('change', () => {
+        if(!state.activeGeometryId) {
           return;
         }
         const appearance = geometry.getAppearance(state.activeGeometryId);
-        if (!appearance) {
+        if(!appearance) {
           return;
         }
         const preset = findMaterialPreset(materialSelect.value);
-        if (preset) {
+        if(preset) {
           appearance.material = cloneMaterial(preset);
           geometry.setAppearance(state.activeGeometryId, appearance);
           applyMaterialInputs(appearance.material);
@@ -695,7 +699,7 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     }
 
     bindRangePair(tessChordRange, tessChordInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       geometry.setChordDivisions(state.activeGeometryId, value);
@@ -705,11 +709,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       alphaRange,
       alphaInput,
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const appearance = geometry.getAppearance(state.activeGeometryId);
-        if (!appearance) {
+        if(!appearance) {
           return;
         }
         appearance.material.alpha = clamp01(value);
@@ -724,11 +728,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       shininessRange,
       shininessInput,
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const appearance = geometry.getAppearance(state.activeGeometryId);
-        if (!appearance) {
+        if(!appearance) {
           return;
         }
         appearance.material.shininess = clampNonNegative(value);
@@ -740,11 +744,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     );
 
     bindNumberInputCommit(massDensityInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.density = value;
@@ -752,11 +756,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     });
 
     bindNumberInputCommit(massPriorityInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.priority = Math.max(0, Math.round(value));
@@ -764,23 +768,23 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     });
 
     bindNumberInputCommit(massAreaInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.massArea = value;
       applyMassInputs(massProps);
     });
 
-    massShellInput?.addEventListener("change", () => {
-      if (!state.activeGeometryId) {
+    massShellInput?.addEventListener('change', () => {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.shell = !!massShellInput?.checked;
@@ -791,11 +795,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       massPointRange,
       massPointInput,
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const massProps = geometry.getMassProps(state.activeGeometryId);
-        if (!massProps) {
+        if(!massProps) {
           return;
         }
         massProps.pointMass = clampNonNegative(value);
@@ -805,11 +809,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     );
 
     bindRangePair(massCgXRange, massCgXInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.cgX = value;
@@ -817,11 +821,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     });
 
     bindRangePair(massCgYRange, massCgYInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.cgY = value;
@@ -829,11 +833,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     });
 
     bindRangePair(massCgZRange, massCgZInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.cgZ = value;
@@ -844,11 +848,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       massIxxRange,
       massIxxInput,
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const massProps = geometry.getMassProps(state.activeGeometryId);
-        if (!massProps) {
+        if(!massProps) {
           return;
         }
         massProps.ixx = clampNonNegative(value);
@@ -861,11 +865,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       massIyyRange,
       massIyyInput,
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const massProps = geometry.getMassProps(state.activeGeometryId);
-        if (!massProps) {
+        if(!massProps) {
           return;
         }
         massProps.iyy = clampNonNegative(value);
@@ -878,11 +882,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
       massIzzRange,
       massIzzInput,
       (value) => {
-        if (!state.activeGeometryId) {
+        if(!state.activeGeometryId) {
           return;
         }
         const massProps = geometry.getMassProps(state.activeGeometryId);
-        if (!massProps) {
+        if(!massProps) {
           return;
         }
         massProps.izz = clampNonNegative(value);
@@ -892,11 +896,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     );
 
     bindRangePair(massIxyRange, massIxyInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.ixy = value;
@@ -904,11 +908,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     });
 
     bindRangePair(massIxzRange, massIxzInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.ixz = value;
@@ -916,11 +920,11 @@ export const createEditPanelGen = (state: AppState, geometry: Geometry, scene: S
     });
 
     bindRangePair(massIyzRange, massIyzInput, (value) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const massProps = geometry.getMassProps(state.activeGeometryId);
-      if (!massProps) {
+      if(!massProps) {
         return;
       }
       massProps.iyz = value;

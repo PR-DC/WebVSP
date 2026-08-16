@@ -1,4 +1,12 @@
-import type { AppState } from "../state.js";
+/**
+ * @file WebVSP geometry state module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { AppState } from '../state.js';
 import type {
   AirfoilParams,
   AirfoilsState,
@@ -30,9 +38,9 @@ import type {
   XSecState,
   WvspGeometryData,
   XFormParams
-} from "../types.js";
-import type { GeometryType } from "./geometry-types.js";
-import type { createScene } from "../scene/scene.js";
+} from '../types.js';
+import type { GeometryType } from './geometry-types.js';
+import type { createScene } from '../scene/scene.js';
 import {
   allocateXSecId,
   cloneAirfoilDefaults,
@@ -65,24 +73,23 @@ import {
   createPropSectionState,
   createSeedAirfoilParams,
   createSkinningParams
-} from "./geometry-defaults.js";
-import { createDefaultAppearance, normalizeAppearance } from "./geometry-appearance.js";
-import { clampNonNegativeOr, clampPositiveOr, clampRangeOr, getActiveItem } from "../helpers.js";
+} from './geometry-defaults.js';
+import { createDefaultAppearance, normalizeAppearance } from './geometry-appearance.js';
+import { clampNonNegativeOr, clampPositiveOr, clampRangeOr, getActiveItem } from '../helpers.js';
 
 type Scene = ReturnType<typeof createScene>;
 
 export const createGeometryState = (state: AppState, scene: Scene) => {
   const createXformDefaultsForEntry = (entry: WvspGeometryData): XFormParams =>
-    entry.type === "wing" ? cloneWingXformDefaults() : cloneXformDefaults();
+    entry.type === 'wing' ? cloneWingXformDefaults() : cloneXformDefaults();
 
-  const normalizeFinite = (value: number, fallback: number) =>
-    Number.isFinite(value) ? value : fallback;
+  const normalizeFinite = (value: number, fallback: number) => (Number.isFinite(value) ? value : fallback);
   const normalizePriority = (value: number, fallback: number) =>
     Number.isFinite(value) ? Math.max(0, Math.round(value)) : fallback;
 
   const normalizeMassProps = (incoming?: MassProps | null): MassProps => {
     const defaults = cloneMassPropsDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     return {
@@ -108,10 +115,10 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const getGeometryEntry = (id: string): WvspGeometryData | null => {
     const entry = state.geometryById.get(id);
-    if (!entry) {
+    if(!entry) {
       return null;
     }
-    if (!entry.xform) {
+    if(!entry.xform) {
       entry.xform = createXformDefaultsForEntry(entry);
     }
     entry.massProps = normalizeMassProps(entry.massProps ?? null);
@@ -120,15 +127,15 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const ensureGeometryEntry = (id: string, type?: GeometryType): WvspGeometryData => {
     const existing = getGeometryEntry(id);
-    if (existing) {
-      if (type) {
+    if(existing) {
+      if(type) {
         existing.type = type;
       }
       return existing;
     }
     const created: WvspGeometryData = {
       type,
-      xform: type === "wing" ? cloneWingXformDefaults() : cloneXformDefaults(),
+      xform: type === 'wing' ? cloneWingXformDefaults() : cloneXformDefaults(),
       massProps: cloneMassPropsDefaults()
     };
     state.geometryById.set(id, created);
@@ -136,7 +143,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   };
 
   const ensureEntryXform = (entry: WvspGeometryData): XFormParams => {
-    if (!entry.xform) {
+    if(!entry.xform) {
       entry.xform = createXformDefaultsForEntry(entry);
     }
     return entry.xform;
@@ -144,7 +151,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const entryInitializers: Partial<Record<GeometryType, (entry: WvspGeometryData) => void>> = {
     wing: (entry) => {
-      if (!entry.wing) {
+      if(!entry.wing) {
         const plan = cloneWingPlanDefaults();
         const sections = createSectionState(plan);
         const seed = createSeedAirfoilParams(plan);
@@ -158,13 +165,13 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
           }
         };
       } else {
-        if (!entry.wing.plan) {
+        if(!entry.wing.plan) {
           entry.wing.plan = cloneWingPlanDefaults();
         }
-        if (!entry.wing.sections) {
+        if(!entry.wing.sections) {
           entry.wing.sections = createSectionState(entry.wing.plan);
         }
-        if (!entry.wing.airfoils) {
+        if(!entry.wing.airfoils) {
           const seed = createSeedAirfoilParams(entry.wing.plan);
           const desiredCount = Math.max(1, entry.wing.sections.sections.length) + 1;
           entry.wing.airfoils = {
@@ -175,94 +182,94 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
       }
     },
     fuselage: (entry) => {
-      if (!entry.fuselage) {
+      if(!entry.fuselage) {
         entry.fuselage = {
           design: cloneFuselageDesignDefaults(),
           xsecs: createFuselageXSecState()
         };
       } else {
-        if (!entry.fuselage.design) {
+        if(!entry.fuselage.design) {
           entry.fuselage.design = cloneFuselageDesignDefaults();
         }
-        if (!entry.fuselage.xsecs) {
+        if(!entry.fuselage.xsecs) {
           entry.fuselage.xsecs = createFuselageXSecState();
         }
       }
     },
     box: (entry) => {
-      if (!entry.box) {
+      if(!entry.box) {
         entry.box = { design: cloneBoxDesignDefaults() };
-      } else if (!entry.box.design) {
+      } else if(!entry.box.design) {
         entry.box.design = cloneBoxDesignDefaults();
       }
     },
     cone: (entry) => {
-      if (!entry.cone) {
+      if(!entry.cone) {
         entry.cone = { design: cloneConeDesignDefaults() };
-      } else if (!entry.cone.design) {
+      } else if(!entry.cone.design) {
         entry.cone.design = cloneConeDesignDefaults();
       }
     },
     disk: (entry) => {
-      if (!entry.disk) {
+      if(!entry.disk) {
         entry.disk = { design: cloneDiskDesignDefaults() };
-      } else if (!entry.disk.design) {
+      } else if(!entry.disk.design) {
         entry.disk.design = cloneDiskDesignDefaults();
       }
     },
     ellipsoid: (entry) => {
-      if (!entry.ellipsoid) {
+      if(!entry.ellipsoid) {
         entry.ellipsoid = { design: cloneEllipsoidDesignDefaults() };
-      } else if (!entry.ellipsoid.design) {
+      } else if(!entry.ellipsoid.design) {
         entry.ellipsoid.design = cloneEllipsoidDesignDefaults();
       }
     },
     pod: (entry) => {
-      if (!entry.pod) {
+      if(!entry.pod) {
         entry.pod = { design: clonePodDesignDefaults() };
-      } else if (!entry.pod.design) {
+      } else if(!entry.pod.design) {
         entry.pod.design = clonePodDesignDefaults();
       }
     },
     bor: (entry) => {
-      if (!entry.bor) {
+      if(!entry.bor) {
         entry.bor = {
           design: cloneBorDesignDefaults(),
           xsecs: createBorXSecState()
         };
       } else {
-        if (!entry.bor.design) {
+        if(!entry.bor.design) {
           entry.bor.design = cloneBorDesignDefaults();
         }
-        if (!entry.bor.xsecs) {
+        if(!entry.bor.xsecs) {
           entry.bor.xsecs = createBorXSecState();
         }
       }
     },
     human: (entry) => {
-      if (!entry.human) {
+      if(!entry.human) {
         entry.human = {
           anthropometric: cloneHumanAnthropometricDefaults(),
           pose: cloneHumanPoseDefaults()
         };
       } else {
-        if (!entry.human.anthropometric) {
+        if(!entry.human.anthropometric) {
           entry.human.anthropometric = cloneHumanAnthropometricDefaults();
         }
-        if (!entry.human.pose) {
+        if(!entry.human.pose) {
           entry.human.pose = cloneHumanPoseDefaults();
         }
       }
     },
     duct: (entry) => {
-      if (!entry.duct) {
+      if(!entry.duct) {
         entry.duct = { design: cloneDuctDesignDefaults() };
-      } else if (!entry.duct.design) {
+      } else if(!entry.duct.design) {
         entry.duct.design = cloneDuctDesignDefaults();
       }
     },
     prop: (entry) => {
-      if (!entry.prop) {
+      if(!entry.prop) {
         entry.prop = {
           design: clonePropDesignDefaults(),
           curves: clonePropCurvesDefaults(),
@@ -270,22 +277,22 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
           more: clonePropMoreDefaults()
         };
       } else {
-        if (!entry.prop.design) {
+        if(!entry.prop.design) {
           entry.prop.design = clonePropDesignDefaults();
         }
-        if (!entry.prop.curves) {
+        if(!entry.prop.curves) {
           entry.prop.curves = clonePropCurvesDefaults();
         }
-        if (!entry.prop.sections) {
+        if(!entry.prop.sections) {
           entry.prop.sections = createPropSectionState();
         }
-        if (!entry.prop.more) {
+        if(!entry.prop.more) {
           entry.prop.more = clonePropMoreDefaults();
         }
       }
     },
     image: (entry) => {
-      if (!entry.image) {
+      if(!entry.image) {
         entry.image = cloneImageDefaults();
       }
     },
@@ -300,36 +307,32 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     return entry;
   };
 
-  const getEntryForType = (
-    id: string,
-    type: GeometryType,
-    options?: { ensure?: boolean }
-  ): WvspGeometryData | null => {
+  const getEntryForType = (id: string, type: GeometryType, options?: { ensure?: boolean }): WvspGeometryData | null => {
     const entry = state.geometryById.get(id);
-    if (entry?.type && entry.type !== type) {
+    if(entry?.type && entry.type !== type) {
       return null;
     }
-    if (options?.ensure === false) {
+    if(options?.ensure === false) {
       return entry ?? null;
     }
     return ensureEntryForType(id, type);
   };
 
   const ensureExternalEntry = (id: string, payload?: ExternalGeometryData): WvspGeometryData => {
-    const entry = ensureEntryForType(id, "external");
-    if (payload) {
+    const entry = ensureEntryForType(id, 'external');
+    if(payload) {
       entry.external = payload;
     }
     return entry;
   };
 
   const getWingSectionState = (id: string): WingSectionState | null => {
-    const wingEntry = getEntryForType(id, "wing");
+    const wingEntry = getEntryForType(id, 'wing');
     const wing = wingEntry?.wing;
-    if (!wing) {
+    if(!wing) {
       return null;
     }
-    if (!wing.sections) {
+    if(!wing.sections) {
       wing.sections = createSectionState(wing.plan ?? cloneWingPlanDefaults());
     }
     return wing.sections;
@@ -342,30 +345,30 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   };
 
   const getWingAirfoilsState = (id: string): AirfoilsState | null => {
-    const wingEntry = getEntryForType(id, "wing");
+    const wingEntry = getEntryForType(id, 'wing');
     const wing = wingEntry?.wing;
     const params = wing?.plan;
-    if (!params) {
+    if(!params) {
       return null;
     }
     const desiredCount = getAirfoilCountForWing(id);
     const existing = wing?.airfoils;
-    if (!existing) {
+    if(!existing) {
       const seed = createSeedAirfoilParams(params);
       const sections = Array.from({ length: desiredCount }, () => cloneAirfoilParams(seed));
       const created: AirfoilsState = { sections, activeIndex: 0 };
-      if (wing) {
+      if(wing) {
         wing.airfoils = created;
       }
       return created;
     }
 
-    if (existing.sections.length < desiredCount) {
+    if(existing.sections.length < desiredCount) {
       const last = existing.sections[existing.sections.length - 1] ?? createSeedAirfoilParams(params);
-      while (existing.sections.length < desiredCount) {
+      while(existing.sections.length < desiredCount) {
         existing.sections.push(cloneAirfoilParams(last));
       }
-    } else if (existing.sections.length > desiredCount) {
+    } else if(existing.sections.length > desiredCount) {
       existing.sections = existing.sections.slice(0, desiredCount);
     }
 
@@ -374,92 +377,88 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   };
 
   const getFuselageDesignParams = (id: string): FuselageDesignParams | null => {
-    const entry = getEntryForType(id, "fuselage");
+    const entry = getEntryForType(id, 'fuselage');
     return entry?.fuselage?.design ?? null;
   };
 
   const getBoxDesignParams = (id: string): BoxDesignParams | null => {
-    const entry = getEntryForType(id, "box");
+    const entry = getEntryForType(id, 'box');
     return entry?.box?.design ?? null;
   };
 
   const getConeDesignParams = (id: string): ConeDesignParams | null => {
-    const entry = getEntryForType(id, "cone");
+    const entry = getEntryForType(id, 'cone');
     return entry?.cone?.design ?? null;
   };
 
   const getDiskDesignParams = (id: string): DiskDesignParams | null => {
-    const entry = getEntryForType(id, "disk");
+    const entry = getEntryForType(id, 'disk');
     return entry?.disk?.design ?? null;
   };
 
   const getEllipsoidDesignParams = (id: string): EllipsoidDesignParams | null => {
-    const entry = getEntryForType(id, "ellipsoid");
+    const entry = getEntryForType(id, 'ellipsoid');
     return entry?.ellipsoid?.design ?? null;
   };
 
   const getPodDesignParams = (id: string): PodDesignParams | null => {
-    const entry = getEntryForType(id, "pod");
+    const entry = getEntryForType(id, 'pod');
     return entry?.pod?.design ?? null;
   };
 
   const getBorDesignParams = (id: string): BorDesignParams | null => {
-    const entry = getEntryForType(id, "bor");
+    const entry = getEntryForType(id, 'bor');
     return entry?.bor?.design ?? null;
   };
 
   const getHumanAnthropometricParams = (id: string): HumanAnthropometricParams | null => {
-    const entry = getEntryForType(id, "human");
+    const entry = getEntryForType(id, 'human');
     return entry?.human?.anthropometric ?? null;
   };
 
   const getHumanPoseParams = (id: string): HumanPoseParams | null => {
-    const entry = getEntryForType(id, "human");
+    const entry = getEntryForType(id, 'human');
     return entry?.human?.pose ?? null;
   };
 
   const getDuctDesignParams = (id: string): DuctDesignParams | null => {
-    const entry = getEntryForType(id, "duct");
+    const entry = getEntryForType(id, 'duct');
     return entry?.duct?.design ?? null;
   };
 
   const getPropDesignParams = (id: string): PropDesignParams | null => {
-    const entry = getEntryForType(id, "prop");
+    const entry = getEntryForType(id, 'prop');
     return entry?.prop?.design ?? null;
   };
 
   const getPropCurves = (id: string): PropCurves | null => {
-    const entry = getEntryForType(id, "prop");
+    const entry = getEntryForType(id, 'prop');
     return entry?.prop?.curves ?? null;
   };
 
   const getPropSectionState = (id: string): PropSectionState | null => {
-    const entry = getEntryForType(id, "prop");
+    const entry = getEntryForType(id, 'prop');
     return entry?.prop?.sections ?? null;
   };
 
   const getPropMoreParams = (id: string): PropMoreParams | null => {
-    const entry = getEntryForType(id, "prop");
+    const entry = getEntryForType(id, 'prop');
     return entry?.prop?.more ?? null;
   };
 
   const getFuselageXSecState = (id: string): XSecState | null => {
-    const entry = getEntryForType(id, "fuselage");
+    const entry = getEntryForType(id, 'fuselage');
     return entry?.fuselage?.xsecs ?? null;
   };
 
   const getBorXSecState = (id: string): XSecState | null => {
-    const entry = getEntryForType(id, "bor");
+    const entry = getEntryForType(id, 'bor');
     return entry?.bor?.xsecs ?? null;
   };
 
   const getActiveXSec = (stateRef: XSecState): XSec => getActiveItem(stateRef);
 
-  const normalizeXSec = (
-    source: XSec,
-    fallbackName: string,
-    fallbackId?: string
-  ): XSec => {
+  const normalizeXSec = (source: XSec, fallbackName: string, fallbackId?: string): XSec => {
     const resolvedId = source.id || fallbackId || allocateXSecId().id;
     const clampOffset = (value: number) => Math.min(1, Math.max(-1, value));
     const yLoc = Number.isFinite(source.yLoc) ? clampOffset(source.yLoc) : 0;
@@ -473,9 +472,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     const normalizeControl = (control: SkinControl, fallback: SkinControl): SkinControl => ({
       angle: Number.isFinite(control.angle) ? control.angle : fallback.angle,
       slew: Number.isFinite(control.slew) ? control.slew : fallback.slew,
-      strength: Number.isFinite(control.strength)
-        ? Math.max(0, control.strength)
-        : fallback.strength,
+      strength: Number.isFinite(control.strength) ? Math.max(0, control.strength) : fallback.strength,
       curvature: Number.isFinite(control.curvature) ? control.curvature : fallback.curvature,
       angleSet: !!control.angleSet,
       slewSet: !!control.slewSet,
@@ -496,9 +493,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
       }
     });
     const fallbackSkin = createSkinningParams();
-    const sourceSkin = source.skinning
-      ? cloneSkinningParams(source.skinning)
-      : cloneSkinningParams(fallbackSkin);
+    const sourceSkin = source.skinning ? cloneSkinningParams(source.skinning) : cloneSkinningParams(fallbackSkin);
     const skinning: SkinningParams = {
       allSym: !!sourceSkin.allSym,
       tbSym: !!sourceSkin.tbSym,
@@ -521,7 +516,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   };
 
   const normalizeFuselageXSecState = (incoming?: XSecState | null): XSecState => {
-    if (!incoming || incoming.sections.length < 2) {
+    if(!incoming || incoming.sections.length < 2) {
       return createFuselageXSecState();
     }
 
@@ -530,10 +525,10 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
       normalizeXSec(section, section.name || `XSec ${index + 1}`, section.id)
     );
 
-    if (sections.length >= 2) {
+    if(sections.length >= 2) {
       sections[0].xLoc = 0;
       sections[sections.length - 1].xLoc = 1;
-      for (let i = 1; i < sections.length - 1; i += 1) {
+      for(let i = 1; i < sections.length - 1; i += 1) {
         const prev = sections[i - 1].xLoc;
         const next = sections[i + 1].xLoc;
         const clamped = Math.min(Math.max(sections[i].xLoc, prev), next);
@@ -541,24 +536,21 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
       }
     }
 
-    const activeIndex = Math.min(
-      Math.max(incoming.activeIndex ?? 0, 0),
-      Math.max(0, sections.length - 1)
-    );
+    const activeIndex = Math.min(Math.max(incoming.activeIndex ?? 0, 0), Math.max(0, sections.length - 1));
     const clipboard = incoming.clipboard
-      ? normalizeXSec(incoming.clipboard, incoming.clipboard.name || "XSec", incoming.clipboard.id)
+      ? normalizeXSec(incoming.clipboard, incoming.clipboard.name || 'XSec', incoming.clipboard.id)
       : null;
 
     return { sections, activeIndex, clipboard };
   };
 
   const normalizeBorXSecState = (incoming?: XSecState | null): XSecState => {
-    if (!incoming || incoming.sections.length === 0) {
+    if(!incoming || incoming.sections.length === 0) {
       return createBorXSecState();
     }
     const cloned = cloneXSecState(incoming);
     const base = cloned.sections[0] ?? createBorXSecState().sections[0];
-    const normalized = normalizeXSec(base, base.name || "XSec 1", base.id);
+    const normalized = normalizeXSec(base, base.name || 'XSec 1', base.id);
     cloned.sections = [normalized];
     cloned.activeIndex = 0;
     cloned.clipboard = null;
@@ -570,34 +562,34 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     index: number,
     minSections: number
   ) => {
-    if (!stateRef || stateRef.sections.length <= minSections) {
+    if(!stateRef || stateRef.sections.length <= minSections) {
       return;
     }
     const removeAt = Math.min(Math.max(index, 0), stateRef.sections.length - 1);
     stateRef.sections.splice(removeAt, 1);
-    if (removeAt < stateRef.activeIndex) {
+    if(removeAt < stateRef.activeIndex) {
       stateRef.activeIndex -= 1;
-    } else if (removeAt === stateRef.activeIndex && stateRef.activeIndex > 0) {
+    } else if(removeAt === stateRef.activeIndex && stateRef.activeIndex > 0) {
       stateRef.activeIndex -= 1;
     }
   };
 
   const insertFuselageXSec = (geomId: string, index: number, sourceIndex: number) => {
     const stateRef = getFuselageXSecState(geomId);
-    if (!stateRef) {
+    if(!stateRef) {
       return;
     }
     const insertAt = Math.min(Math.max(index, 0), stateRef.sections.length);
     const sourceAt = Math.min(Math.max(sourceIndex, 0), stateRef.sections.length - 1);
     const source = stateRef.sections[sourceAt] ?? createFuselageXSecState().sections[0];
-    const cloned = normalizeXSec(source, source.name || "XSec");
+    const cloned = normalizeXSec(source, source.name || 'XSec');
     const nextId = allocateXSecId().id;
     stateRef.sections.splice(insertAt, 0, {
       ...cloned,
       id: nextId,
       name: cloned.name
     });
-    if (insertAt <= stateRef.activeIndex) {
+    if(insertAt <= stateRef.activeIndex) {
       stateRef.activeIndex += 1;
     }
   };
@@ -607,23 +599,19 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   };
 
   const getImageParams = (id: string): ImageGeometryData | null => {
-    const entry = getEntryForType(id, "image");
+    const entry = getEntryForType(id, 'image');
     return entry?.image ?? null;
   };
 
   const normalizeImageParams = (incoming?: ImageGeometryData | null): ImageGeometryData => {
     const defaults = cloneImageDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     const width = Number.isFinite(incoming.width) ? Math.max(0.1, incoming.width) : defaults.width;
-    const height = Number.isFinite(incoming.height)
-      ? Math.max(0.1, incoming.height)
-      : defaults.height;
+    const height = Number.isFinite(incoming.height) ? Math.max(0.1, incoming.height) : defaults.height;
     const aspectCandidate =
-      typeof incoming.imageAspect === "number" &&
-      Number.isFinite(incoming.imageAspect) &&
-      incoming.imageAspect > 0
+      typeof incoming.imageAspect === 'number' && Number.isFinite(incoming.imageAspect) && incoming.imageAspect > 0
         ? incoming.imageAspect
         : height > 0
           ? width / height
@@ -633,14 +621,14 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
       fileName: incoming.fileName ?? null,
       width,
       height,
-      keepAspect: typeof incoming.keepAspect === "boolean" ? incoming.keepAspect : defaults.keepAspect,
+      keepAspect: typeof incoming.keepAspect === 'boolean' ? incoming.keepAspect : defaults.keepAspect,
       imageAspect: aspectCandidate ?? null
     };
   };
 
   const normalizeBoxDesignParams = (incoming?: BoxDesignParams | null): BoxDesignParams => {
     const defaults = cloneBoxDesignDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     return {
@@ -652,7 +640,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const normalizeConeDesignParams = (incoming?: ConeDesignParams | null): ConeDesignParams => {
     const defaults = cloneConeDesignDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     return {
@@ -663,7 +651,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const normalizeDiskDesignParams = (incoming?: DiskDesignParams | null): DiskDesignParams => {
     const defaults = cloneDiskDesignDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     return {
@@ -671,11 +659,9 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     };
   };
 
-  const normalizeEllipsoidDesignParams = (
-    incoming?: EllipsoidDesignParams | null
-  ): EllipsoidDesignParams => {
+  const normalizeEllipsoidDesignParams = (incoming?: EllipsoidDesignParams | null): EllipsoidDesignParams => {
     const defaults = cloneEllipsoidDesignDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     return {
@@ -687,7 +673,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const normalizePodDesignParams = (incoming?: PodDesignParams | null): PodDesignParams => {
     const defaults = clonePodDesignDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     const fineRatio = Number.isFinite(incoming.fineRatio) ? incoming.fineRatio : defaults.fineRatio;
@@ -699,7 +685,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const normalizeBorDesignParams = (incoming?: BorDesignParams | null): BorDesignParams => {
     const defaults = cloneBorDesignDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     const angle = Number.isFinite(incoming.angle) ? incoming.angle : defaults.angle;
@@ -709,15 +695,8 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     };
   };
 
-  const humanLengthUnits: HumanAnthropometricParams["lengthUnit"][] = [
-    "mm",
-    "cm",
-    "m",
-    "in",
-    "ft",
-    "yd"
-  ];
-  const lengthUnitToMm: Record<HumanAnthropometricParams["lengthUnit"], number> = {
+  const humanLengthUnits: HumanAnthropometricParams['lengthUnit'][] = ['mm', 'cm', 'm', 'in', 'ft', 'yd'];
+  const lengthUnitToMm: Record<HumanAnthropometricParams['lengthUnit'], number> = {
     mm: 1,
     cm: 10,
     m: 1000,
@@ -727,37 +706,26 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   };
   const convertLength = (
     value: number,
-    from: HumanAnthropometricParams["lengthUnit"],
-    to: HumanAnthropometricParams["lengthUnit"]
+    from: HumanAnthropometricParams['lengthUnit'],
+    to: HumanAnthropometricParams['lengthUnit']
   ) => value * (lengthUnitToMm[from] / lengthUnitToMm[to]);
-  const humanMassUnits: HumanAnthropometricParams["massUnit"][] = [
-    "g",
-    "kg",
-    "tonne",
-    "lbm",
-    "slug",
-    "lbfsec2in"
-  ];
-  const humanGenders: HumanAnthropometricParams["gender"][] = ["male", "female"];
-  const humanPresets: HumanPoseParams["presetPose"][] = ["standing", "sitting"];
+  const humanMassUnits: HumanAnthropometricParams['massUnit'][] = ['g', 'kg', 'tonne', 'lbm', 'slug', 'lbfsec2in'];
+  const humanGenders: HumanAnthropometricParams['gender'][] = ['male', 'female'];
+  const humanPresets: HumanPoseParams['presetPose'][] = ['standing', 'sitting'];
 
   const normalizeHumanAnthropometricParams = (
     incoming?: HumanAnthropometricParams | null
   ): HumanAnthropometricParams => {
     const defaults = cloneHumanAnthropometricDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
-    const lengthUnit = humanLengthUnits.includes(incoming.lengthUnit)
-      ? incoming.lengthUnit
-      : defaults.lengthUnit;
-    const massUnit = humanMassUnits.includes(incoming.massUnit)
-      ? incoming.massUnit
-      : defaults.massUnit;
+    const lengthUnit = humanLengthUnits.includes(incoming.lengthUnit) ? incoming.lengthUnit : defaults.lengthUnit;
+    const massUnit = humanMassUnits.includes(incoming.massUnit) ? incoming.massUnit : defaults.massUnit;
     const gender = humanGenders.includes(incoming.gender) ? incoming.gender : defaults.gender;
-    const statureDefault = convertLength(1755, "mm", lengthUnit);
-    const statureMin = convertLength(1500, "mm", lengthUnit);
-    const statureMax = convertLength(2000, "mm", lengthUnit);
+    const statureDefault = convertLength(1755, 'mm', lengthUnit);
+    const statureMin = convertLength(1500, 'mm', lengthUnit);
+    const statureMax = convertLength(2000, 'mm', lengthUnit);
     return {
       lengthUnit,
       massUnit,
@@ -777,12 +745,10 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const normalizeHumanPoseParams = (incoming?: HumanPoseParams | null): HumanPoseParams => {
     const defaults = cloneHumanPoseDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
-    const presetPose = humanPresets.includes(incoming.presetPose)
-      ? incoming.presetPose
-      : defaults.presetPose;
+    const presetPose = humanPresets.includes(incoming.presetPose) ? incoming.presetPose : defaults.presetPose;
     const rlSym = !!incoming.rlSym;
     const normalized: HumanPoseParams = {
       presetPose,
@@ -812,7 +778,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
       nod: clampRangeOr(incoming.nod, -40, 50, defaults.nod),
       rotateHead: clampRangeOr(incoming.rotateHead, -80, 80, defaults.rotateHead)
     };
-    if (rlSym) {
+    if(rlSym) {
       normalized.wristLt = normalized.wristRt;
       normalized.forearmLt = normalized.forearmRt;
       normalized.elbowLt = normalized.elbowRt;
@@ -827,11 +793,9 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     return normalized;
   };
 
-  const normalizeDuctDesignParams = (
-    incoming?: DuctDesignParams | null
-  ): DuctDesignParams => {
+  const normalizeDuctDesignParams = (incoming?: DuctDesignParams | null): DuctDesignParams => {
     const defaults = cloneDuctDesignDefaults();
-    if (!incoming) {
+    if(!incoming) {
       return defaults;
     }
     const spine = incoming.spine ?? defaults.spine;
@@ -841,12 +805,8 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
     const airfoil = incoming.airfoil ?? defaults.airfoil;
     const chord = clampPositiveOr(airfoil.chord, defaults.airfoil.chord);
-    const thickness = Number.isFinite(airfoil.thickness)
-      ? Math.max(0, airfoil.thickness)
-      : defaults.airfoil.thickness;
-    const camber = Number.isFinite(airfoil.camber)
-      ? airfoil.camber
-      : defaults.airfoil.camber;
+    const thickness = Number.isFinite(airfoil.thickness) ? Math.max(0, airfoil.thickness) : defaults.airfoil.thickness;
+    const camber = Number.isFinite(airfoil.camber) ? airfoil.camber : defaults.airfoil.camber;
     const camberLoc = Number.isFinite(airfoil.camberLoc)
       ? Math.min(1, Math.max(0, airfoil.camberLoc))
       : defaults.airfoil.camberLoc;
@@ -863,66 +823,64 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   };
 
   const requireFinite = (value: number, label: string) => {
-    if (!Number.isFinite(value)) {
+    if(!Number.isFinite(value)) {
       throw new Error(`Invalid prop ${label}`);
     }
     return value;
   };
   const requireRange = (value: number, min: number, max: number, label: string) => {
     const finite = requireFinite(value, label);
-    if (finite < min || finite > max) {
+    if(finite < min || finite > max) {
       throw new Error(`Prop ${label} out of range`);
     }
     return finite;
   };
   const requireMin = (value: number, min: number, label: string) => {
     const finite = requireFinite(value, label);
-    if (finite < min) {
+    if(finite < min) {
       throw new Error(`Prop ${label} below ${min}`);
     }
     return finite;
   };
   const requireInteger = (value: number, label: string) => {
     const finite = requireFinite(value, label);
-    if (!Number.isInteger(finite)) {
+    if(!Number.isInteger(finite)) {
       throw new Error(`Invalid prop ${label}`);
     }
     return finite;
   };
   const requireBoolean = (value: boolean, label: string) => {
-    if (typeof value !== "boolean") {
+    if(typeof value !== 'boolean') {
       throw new Error(`Invalid prop ${label}`);
     }
     return value;
   };
 
-  const normalizePropDesignParams = (
-    incoming?: PropDesignParams | null
-  ): PropDesignParams => {
-    if (!incoming) {
-      throw new Error("Missing prop design params");
+  const normalizePropDesignParams = (incoming?: PropDesignParams | null): PropDesignParams => {
+    if(!incoming) {
+      throw new Error('Missing prop design params');
     }
-    const requirePropMode = (value: PropDesignParams["propMode"]) => {
-      if (value !== "disk" && value !== "both" && value !== "blades") {
-        throw new Error("Invalid prop mode");
+    const requirePropMode = (value: PropDesignParams['propMode']) => {
+      if(value !== 'disk' && value !== 'both' && value !== 'blades') {
+        throw new Error('Invalid prop mode');
       }
       return value;
     };
-    const diameter = requireMin(incoming.diameter, 0.1, "diameter");
-    const numBlades = requireMin(Math.round(requireFinite(incoming.numBlades, "numBlades")), 1, "numBlades");
-    const rotate = requireFinite(incoming.rotate, "rotate");
-    const beta34 = requireFinite(incoming.beta34, "beta34");
-    const feather = requireFinite(incoming.feather, "feather");
-    const useBeta34 = requireBoolean(incoming.useBeta34, "useBeta34");
-    const precone = requireFinite(incoming.precone, "precone");
-    const construct = requireRange(incoming.construct, 0, 1, "construct");
-    const featherAxis = requireFinite(incoming.featherAxis, "featherAxis");
-    const featherOffset = requireFinite(incoming.featherOffset, "featherOffset");
-    const reverse = requireBoolean(incoming.reverse, "reverse");
-    const cylindricalSections = requireBoolean(incoming.cylindricalSections, "cylindricalSections");
+    const diameter = requireMin(incoming.diameter, 0.1, 'diameter');
+    const numBlades = requireMin(Math.round(requireFinite(incoming.numBlades, 'numBlades')), 1, 'numBlades');
+    const rotate = requireFinite(incoming.rotate, 'rotate');
+    const beta34 = requireFinite(incoming.beta34, 'beta34');
+    const feather = requireFinite(incoming.feather, 'feather');
+    const useBeta34 = requireBoolean(incoming.useBeta34, 'useBeta34');
+    const precone = requireFinite(incoming.precone, 'precone');
+    const construct = requireRange(incoming.construct, 0, 1, 'construct');
+    const featherAxis = requireFinite(incoming.featherAxis, 'featherAxis');
+    const featherOffset = requireFinite(incoming.featherOffset, 'featherOffset');
+    const reverse = requireBoolean(incoming.reverse, 'reverse');
+    const cylindricalSections = requireBoolean(incoming.cylindricalSections, 'cylindricalSections');
     const propMode = requirePropMode(incoming.propMode);
-    const afLimit = requireRange(incoming.afLimit, 0, 1, "afLimit");
-    const chordDivs = requireMin(Math.round(requireFinite(incoming.chordDivs, "chordDivs")), 4, "chordDivs");
+    const afLimit = requireRange(incoming.afLimit, 0, 1, 'afLimit');
+    const chordDivs = requireMin(Math.round(requireFinite(incoming.chordDivs, 'chordDivs')), 4, 'chordDivs');
     return {
       diameter,
       numBlades,
@@ -942,20 +900,13 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     };
   };
 
-  const normalizePropCurve = (
-    incoming: PropCurves["chord"] | undefined
-  ): PropCurves["chord"] => {
-    if (!incoming || !Array.isArray(incoming.points) || incoming.points.length < 2) {
-      throw new Error("Prop curve requires at least 2 points");
+  const normalizePropCurve = (incoming: PropCurves['chord'] | undefined): PropCurves['chord'] => {
+    if(!incoming || !Array.isArray(incoming.points) || incoming.points.length < 2) {
+      throw new Error('Prop curve requires at least 2 points');
     }
     const type = incoming.type;
-    if (
-      type !== "linear" &&
-      type !== "pchip" &&
-      type !== "cedit" &&
-      type !== "approx_cedit"
-    ) {
-      throw new Error("Invalid prop curve type");
+    if(type !== 'linear' && type !== 'pchip' && type !== 'cedit' && type !== 'approx_cedit') {
+      throw new Error('Invalid prop curve type');
     }
     const points = incoming.points
       .map((point, index) => ({
@@ -963,17 +914,15 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
         value: requireFinite(point.value, `curve.value[${index}]`)
       }))
       .sort((a, b) => a.r - b.r);
-    if (points.length < 2) {
-      throw new Error("Prop curve requires at least 2 points");
+    if(points.length < 2) {
+      throw new Error('Prop curve requires at least 2 points');
     }
     return { type, points };
   };
 
-  const normalizePropCurves = (
-    incoming?: PropCurves | null
-  ): PropCurves => {
-    if (!incoming) {
-      throw new Error("Missing prop curves");
+  const normalizePropCurves = (incoming?: PropCurves | null): PropCurves => {
+    if(!incoming) {
+      throw new Error('Missing prop curves');
     }
     return {
       chord: normalizePropCurve(incoming.chord),
@@ -989,20 +938,20 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   };
 
   const normalizePropSection = (source: PropSection): PropSection => {
-    if (!source.id) {
-      throw new Error("Missing prop section id");
+    if(!source.id) {
+      throw new Error('Missing prop section id');
     }
-    if (typeof source.name !== "string") {
-      throw new Error("Missing prop section name");
+    if(typeof source.name !== 'string') {
+      throw new Error('Missing prop section name');
     }
-    if (!source.airfoil) {
-      throw new Error("Missing prop section airfoil");
+    if(!source.airfoil) {
+      throw new Error('Missing prop section airfoil');
     }
-    if (!source.transform) {
-      throw new Error("Missing prop section transform");
+    if(!source.transform) {
+      throw new Error('Missing prop section transform');
     }
-    const radiusFrac = requireRange(source.radiusFrac, 0, 1, "section.radiusFrac");
-    const sectUTess = requireMin(requireInteger(source.sectUTess, "section.sectUTess"), 1, "section.sectUTess");
+    const radiusFrac = requireRange(source.radiusFrac, 0, 1, 'section.radiusFrac');
+    const sectUTess = requireMin(requireInteger(source.sectUTess, 'section.sectUTess'), 1, 'section.sectUTess');
     const airfoil = cloneAirfoilParams(source.airfoil);
     const transform = source.transform;
     return {
@@ -1012,63 +961,57 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
       sectUTess,
       airfoil,
       transform: {
-        deltaX: requireFinite(transform.deltaX, "section.transform.deltaX"),
-        deltaY: requireFinite(transform.deltaY, "section.transform.deltaY"),
-        theta: requireFinite(transform.theta, "section.transform.theta"),
-        scale: requireMin(transform.scale, 0.01, "section.transform.scale"),
-        shiftLE: requireFinite(transform.shiftLE, "section.transform.shiftLE")
+        deltaX: requireFinite(transform.deltaX, 'section.transform.deltaX'),
+        deltaY: requireFinite(transform.deltaY, 'section.transform.deltaY'),
+        theta: requireFinite(transform.theta, 'section.transform.theta'),
+        scale: requireMin(transform.scale, 0.01, 'section.transform.scale'),
+        shiftLE: requireFinite(transform.shiftLE, 'section.transform.shiftLE')
       }
     };
   };
 
-  const normalizePropSectionState = (
-    incoming?: PropSectionState | null
-  ): PropSectionState => {
-    if (!incoming || !Array.isArray(incoming.sections) || incoming.sections.length < 2) {
-      throw new Error("Prop section state requires at least 2 sections");
+  const normalizePropSectionState = (incoming?: PropSectionState | null): PropSectionState => {
+    if(!incoming || !Array.isArray(incoming.sections) || incoming.sections.length < 2) {
+      throw new Error('Prop section state requires at least 2 sections');
     }
     const sections = incoming.sections.map((section) => normalizePropSection(section));
-    for (let i = 1; i < sections.length; i += 1) {
-      if (sections[i].radiusFrac < sections[i - 1].radiusFrac) {
-        throw new Error("Prop sections must be sorted by radius");
+    for(let i = 1; i < sections.length; i += 1) {
+      if(sections[i].radiusFrac < sections[i - 1].radiusFrac) {
+        throw new Error('Prop sections must be sorted by radius');
       }
     }
-    const activeIndex = requireInteger(incoming.activeIndex, "section.activeIndex");
-    if (activeIndex < 0 || activeIndex >= sections.length) {
-      throw new Error("Prop section activeIndex out of range");
+    const activeIndex = requireInteger(incoming.activeIndex, 'section.activeIndex');
+    if(activeIndex < 0 || activeIndex >= sections.length) {
+      throw new Error('Prop section activeIndex out of range');
     }
-    const clipboard = incoming.clipboard
-      ? normalizePropSection(incoming.clipboard)
-      : null;
+    const clipboard = incoming.clipboard ? normalizePropSection(incoming.clipboard) : null;
     return { sections, activeIndex, clipboard };
   };
 
   const normalizePropMoreParams = (incoming?: PropMoreParams | null): PropMoreParams => {
-    if (!incoming) {
-      throw new Error("Missing prop more params");
+    if(!incoming) {
+      throw new Error('Missing prop more params');
     }
     return {
-      foldAngle: requireFinite(incoming.foldAngle, "more.foldAngle"),
-      radFoldAxis: requireRange(incoming.radFoldAxis, 0, 1, "more.radFoldAxis"),
-      axialFoldAxis: requireRange(incoming.axialFoldAxis, -1, 1, "more.axialFoldAxis"),
-      offsetFoldAxis: requireRange(incoming.offsetFoldAxis, -1, 1, "more.offsetFoldAxis"),
-      azimuthFoldDir: requireRange(incoming.azimuthFoldDir, -90, 90, "more.azimuthFoldDir"),
-      elevationFoldDir: requireRange(incoming.elevationFoldDir, -90, 90, "more.elevationFoldDir")
+      foldAngle: requireFinite(incoming.foldAngle, 'more.foldAngle'),
+      radFoldAxis: requireRange(incoming.radFoldAxis, 0, 1, 'more.radFoldAxis'),
+      axialFoldAxis: requireRange(incoming.axialFoldAxis, -1, 1, 'more.axialFoldAxis'),
+      offsetFoldAxis: requireRange(incoming.offsetFoldAxis, -1, 1, 'more.offsetFoldAxis'),
+      azimuthFoldDir: requireRange(incoming.azimuthFoldDir, -90, 90, 'more.azimuthFoldDir'),
+      elevationFoldDir: requireRange(incoming.elevationFoldDir, -90, 90, 'more.elevationFoldDir')
     };
   };
 
   const getExternalParams = (id: string): ExternalGeometryData | null => {
-    const entry = getEntryForType(id, "external", { ensure: false });
+    const entry = getEntryForType(id, 'external', { ensure: false });
     return entry?.external ?? null;
   };
 
-  const normalizeExternalParams = (
-    incoming?: ExternalGeometryData | null
-  ): ExternalGeometryData => {
-    if (!incoming) {
-      return { format: "stl", fileName: null, positions: [], indices: [] };
+  const normalizeExternalParams = (incoming?: ExternalGeometryData | null): ExternalGeometryData => {
+    if(!incoming) {
+      return { format: 'stl', fileName: null, positions: [], indices: [] };
     }
-    const format = incoming.format === "glb" ? "glb" : "stl";
+    const format = incoming.format === 'glb' ? 'glb' : 'stl';
     const positions = Array.isArray(incoming.positions) ? incoming.positions : [];
     const indices = Array.isArray(incoming.indices) ? incoming.indices : [];
     return {
@@ -1084,7 +1027,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const getAppearance = (id: string): GeometryAppearance | null => {
     const entry = ensureGeometryEntry(id);
-    if (entry.appearance) {
+    if(entry.appearance) {
       return entry.appearance;
     }
     const created = createDefaultAppearance();
@@ -1108,15 +1051,15 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   ): AirfoilsState => {
     const desiredCount = Math.max(1, sectionState.sections.length) + 1;
     let sections = (incoming?.sections ?? []).map((section) => cloneAirfoilParams(section));
-    if (sections.length === 0) {
+    if(sections.length === 0) {
       const seed = createSeedAirfoilParams(params);
       sections = Array.from({ length: desiredCount }, () => cloneAirfoilParams(seed));
-    } else if (sections.length < desiredCount) {
+    } else if(sections.length < desiredCount) {
       const last = sections[sections.length - 1] ?? createSeedAirfoilParams(params);
-      while (sections.length < desiredCount) {
+      while(sections.length < desiredCount) {
         sections.push(cloneAirfoilParams(last));
       }
-    } else if (sections.length > desiredCount) {
+    } else if(sections.length > desiredCount) {
       sections = sections.slice(0, desiredCount);
     }
 
@@ -1126,14 +1069,14 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
 
   const insertWingAirfoil = (geomId: string, index: number, sourceIndex: number) => {
     const stateRef = getWingAirfoilsState(geomId);
-    if (!stateRef) {
+    if(!stateRef) {
       return;
     }
     const insertAt = Math.min(Math.max(index, 0), stateRef.sections.length);
     const sourceAt = Math.min(Math.max(sourceIndex, 0), stateRef.sections.length - 1);
     const source = stateRef.sections[sourceAt] ?? cloneAirfoilDefaults();
     stateRef.sections.splice(insertAt, 0, cloneAirfoilParams(source));
-    if (insertAt <= stateRef.activeIndex) {
+    if(insertAt <= stateRef.activeIndex) {
       stateRef.activeIndex += 1;
     }
   };
@@ -1145,7 +1088,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
   const removeGeometry = (id: string) => {
     scene.removeGeometry(id);
     state.geometryById.delete(id);
-    if (state.activeGeometryId === id) {
+    if(state.activeGeometryId === id) {
       state.activeGeometryId = null;
       scene.setSelection(null);
       state.lastSectionIndex = null;
@@ -1218,7 +1161,7 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     ensureExternalEntry,
     getXform: (id: string) => {
       const entry = getGeometryEntry(id);
-      if (!entry) {
+      if(!entry) {
         return null;
       }
       return ensureEntryXform(entry);
@@ -1228,7 +1171,3 @@ export const createGeometryState = (state: AppState, scene: Scene) => {
     clearAllGeometry
   };
 };
-
-
-
-

@@ -1,19 +1,21 @@
-import type { AppState } from "../state.js";
-import type { Geometry } from "../geometry/geometry.js";
-import type { GeometryType } from "../geometry/geometry-types.js";
-import {
-  bindRangePair,
-  clampNonNegative,
-  clampPositive,
-  clampRange,
-  setRangePairValue
-} from "../helpers.js";
+/**
+ * @file WebVSP edit panel design module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { AppState } from '../state.js';
+import type { Geometry } from '../geometry/geometry.js';
+import type { GeometryType } from '../geometry/geometry-types.js';
+import { bindRangePair, clampNonNegative, clampPositive, clampRange, setRangePairValue } from '../helpers.js';
 
 export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
   const setGroupVisibility = (type: GeometryType | null) => {
-    const groups = Array.from(document.querySelectorAll<HTMLElement>(".design-group"));
+    const groups = Array.from(document.querySelectorAll<HTMLElement>('.design-group'));
     groups.forEach((group) => {
-      group.classList.toggle("active", group.dataset.design === type);
+      group.classList.toggle('active', group.dataset.design === type);
     });
   };
 
@@ -35,12 +37,12 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
 
   const designSpecs: Partial<Record<GeometryType, DesignSpec>> = {
     fuselage: {
-      type: "fuselage",
+      type: 'fuselage',
       getParams: (geomId) => geometry.getFuselageDesignParams(geomId),
       fields: [
         {
-          rangeId: "design-length-range",
-          inputId: "design-length",
+          rangeId: 'design-length-range',
+          inputId: 'design-length',
           getValue: (design) => design.length,
           setValue: (design, value) => {
             design.length = clampPositive(value);
@@ -50,12 +52,12 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
       ]
     },
     box: {
-      type: "box",
+      type: 'box',
       getParams: (geomId) => geometry.getBoxDesignParams(geomId),
       fields: [
         {
-          rangeId: "design-box-length-range",
-          inputId: "design-box-length",
+          rangeId: 'design-box-length-range',
+          inputId: 'design-box-length',
           getValue: (design) => design.length,
           setValue: (design, value) => {
             design.length = clampPositive(value);
@@ -63,8 +65,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "design-box-breadth-range",
-          inputId: "design-box-breadth",
+          rangeId: 'design-box-breadth-range',
+          inputId: 'design-box-breadth',
           getValue: (design) => design.breadth,
           setValue: (design, value) => {
             design.breadth = clampPositive(value);
@@ -72,8 +74,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "design-box-height-range",
-          inputId: "design-box-height",
+          rangeId: 'design-box-height-range',
+          inputId: 'design-box-height',
           getValue: (design) => design.height,
           setValue: (design, value) => {
             design.height = clampPositive(value);
@@ -83,12 +85,12 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
       ]
     },
     cone: {
-      type: "cone",
+      type: 'cone',
       getParams: (geomId) => geometry.getConeDesignParams(geomId),
       fields: [
         {
-          rangeId: "design-cone-height-range",
-          inputId: "design-cone-height",
+          rangeId: 'design-cone-height-range',
+          inputId: 'design-cone-height',
           getValue: (design) => design.height,
           setValue: (design, value) => {
             design.height = clampPositive(value);
@@ -96,8 +98,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "design-cone-diameter-range",
-          inputId: "design-cone-diameter",
+          rangeId: 'design-cone-diameter-range',
+          inputId: 'design-cone-diameter',
           getValue: (design) => design.diameter,
           setValue: (design, value) => {
             design.diameter = clampPositive(value);
@@ -107,12 +109,12 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
       ]
     },
     disk: {
-      type: "disk",
+      type: 'disk',
       getParams: (geomId) => geometry.getDiskDesignParams(geomId),
       fields: [
         {
-          rangeId: "design-disk-diameter-range",
-          inputId: "design-disk-diameter",
+          rangeId: 'design-disk-diameter-range',
+          inputId: 'design-disk-diameter',
           getValue: (design) => design.diameter,
           setValue: (design, value) => {
             design.diameter = clampPositive(value);
@@ -122,12 +124,12 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
       ]
     },
     ellipsoid: {
-      type: "ellipsoid",
+      type: 'ellipsoid',
       getParams: (geomId) => geometry.getEllipsoidDesignParams(geomId),
       fields: [
         {
-          rangeId: "design-ellipsoid-a-range",
-          inputId: "design-ellipsoid-a",
+          rangeId: 'design-ellipsoid-a-range',
+          inputId: 'design-ellipsoid-a',
           getValue: (design) => design.aRadius,
           setValue: (design, value) => {
             design.aRadius = clampPositive(value);
@@ -135,8 +137,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "design-ellipsoid-b-range",
-          inputId: "design-ellipsoid-b",
+          rangeId: 'design-ellipsoid-b-range',
+          inputId: 'design-ellipsoid-b',
           getValue: (design) => design.bRadius,
           setValue: (design, value) => {
             design.bRadius = clampPositive(value);
@@ -144,8 +146,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "design-ellipsoid-c-range",
-          inputId: "design-ellipsoid-c",
+          rangeId: 'design-ellipsoid-c-range',
+          inputId: 'design-ellipsoid-c',
           getValue: (design) => design.cRadius,
           setValue: (design, value) => {
             design.cRadius = clampPositive(value);
@@ -155,12 +157,12 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
       ]
     },
     pod: {
-      type: "pod",
+      type: 'pod',
       getParams: (geomId) => geometry.getPodDesignParams(geomId),
       fields: [
         {
-          rangeId: "design-pod-length-range",
-          inputId: "design-pod-length",
+          rangeId: 'design-pod-length-range',
+          inputId: 'design-pod-length',
           getValue: (design) => design.length,
           setValue: (design, value) => {
             design.length = clampPositive(value);
@@ -168,8 +170,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "design-pod-fine-ratio-range",
-          inputId: "design-pod-fine-ratio",
+          rangeId: 'design-pod-fine-ratio-range',
+          inputId: 'design-pod-fine-ratio',
           getValue: (design) => design.fineRatio,
           setValue: (design, value) => {
             design.fineRatio = clampPositive(value, 1);
@@ -179,12 +181,12 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
       ]
     },
     bor: {
-      type: "bor",
+      type: 'bor',
       getParams: (geomId) => geometry.getBorDesignParams(geomId),
       fields: [
         {
-          rangeId: "design-bor-diameter-range",
-          inputId: "design-bor-diameter",
+          rangeId: 'design-bor-diameter-range',
+          inputId: 'design-bor-diameter',
           getValue: (design) => design.diameter,
           setValue: (design, value) => {
             design.diameter = clampPositive(value);
@@ -192,8 +194,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "design-bor-angle-range",
-          inputId: "design-bor-angle",
+          rangeId: 'design-bor-angle-range',
+          inputId: 'design-bor-angle',
           getValue: (design) => design.angle,
           setValue: (design, value) => {
             design.angle = clampRange(value, -180, 180);
@@ -203,12 +205,12 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
       ]
     },
     duct: {
-      type: "duct",
+      type: 'duct',
       getParams: (geomId) => geometry.getDuctDesignParams(geomId),
       fields: [
         {
-          rangeId: "duct-spine-width-range",
-          inputId: "duct-spine-width",
+          rangeId: 'duct-spine-width-range',
+          inputId: 'duct-spine-width',
           getValue: (design) => design.spine.width,
           setValue: (design, value) => {
             design.spine.width = clampPositive(value);
@@ -216,8 +218,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "duct-spine-height-range",
-          inputId: "duct-spine-height",
+          rangeId: 'duct-spine-height-range',
+          inputId: 'duct-spine-height',
           getValue: (design) => design.spine.height,
           setValue: (design, value) => {
             design.spine.height = clampPositive(value);
@@ -225,8 +227,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "duct-spine-shape-range",
-          inputId: "duct-spine-shape",
+          rangeId: 'duct-spine-shape-range',
+          inputId: 'duct-spine-shape',
           getValue: (design) => design.spine.shape,
           setValue: (design, value) => {
             design.spine.shape = clampRange(value, -1, 1);
@@ -234,8 +236,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: (value) => clampRange(value, -1, 1)
         },
         {
-          rangeId: "duct-airfoil-chord-range",
-          inputId: "duct-airfoil-chord",
+          rangeId: 'duct-airfoil-chord-range',
+          inputId: 'duct-airfoil-chord',
           getValue: (design) => design.airfoil.chord,
           setValue: (design, value) => {
             design.airfoil.chord = clampPositive(value);
@@ -243,8 +245,8 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampPositive
         },
         {
-          rangeId: "duct-airfoil-thickness-range",
-          inputId: "duct-airfoil-thickness",
+          rangeId: 'duct-airfoil-thickness-range',
+          inputId: 'duct-airfoil-thickness',
           getValue: (design) => design.airfoil.thickness,
           setValue: (design, value) => {
             design.airfoil.thickness = clampNonNegative(value);
@@ -252,16 +254,16 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
           clamp: clampNonNegative
         },
         {
-          rangeId: "duct-airfoil-camber-range",
-          inputId: "duct-airfoil-camber",
+          rangeId: 'duct-airfoil-camber-range',
+          inputId: 'duct-airfoil-camber',
           getValue: (design) => design.airfoil.camber,
           setValue: (design, value) => {
             design.airfoil.camber = value;
           }
         },
         {
-          rangeId: "duct-airfoil-camber-loc-range",
-          inputId: "duct-airfoil-camber-loc",
+          rangeId: 'duct-airfoil-camber-loc-range',
+          inputId: 'duct-airfoil-camber-loc',
           getValue: (design) => design.airfoil.camberLoc,
           setValue: (design, value) => {
             design.airfoil.camberLoc = value;
@@ -269,14 +271,14 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
         }
       ],
       applyExtras: (design) => {
-        const invertInput = document.getElementById("duct-airfoil-invert") as HTMLInputElement | null;
-        if (invertInput) {
+        const invertInput = document.getElementById('duct-airfoil-invert') as HTMLInputElement | null;
+        if(invertInput) {
           invertInput.checked = design.airfoil.invert;
         }
       },
       bindExtras: (apply) => {
-        const invertInput = document.getElementById("duct-airfoil-invert") as HTMLInputElement | null;
-        invertInput?.addEventListener("change", () => {
+        const invertInput = document.getElementById('duct-airfoil-invert') as HTMLInputElement | null;
+        invertInput?.addEventListener('change', () => {
           apply((design) => {
             design.airfoil.invert = invertInput.checked;
           });
@@ -287,15 +289,15 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
 
   const applyDesignInputs = (geomId: string | null, type: GeometryType | null) => {
     setGroupVisibility(type);
-    if (!geomId || !type) {
+    if(!geomId || !type) {
       return;
     }
     const spec = designSpecs[type];
-    if (!spec) {
+    if(!spec) {
       return;
     }
     const design = spec.getParams(geomId);
-    if (!design) {
+    if(!design) {
       return;
     }
     spec.fields.forEach((field) => {
@@ -306,15 +308,15 @@ export const createEditPanelDesign = (state: AppState, geometry: Geometry) => {
 
   const attachDesignHandlers = () => {
     const applyDesignChange = (spec: DesignSpec, update: (design: any) => void) => {
-      if (!state.activeGeometryId) {
+      if(!state.activeGeometryId) {
         return;
       }
       const entry = geometry.getGeometryEntry(state.activeGeometryId);
-      if (!entry || entry.type !== spec.type) {
+      if(!entry || entry.type !== spec.type) {
         return;
       }
       const design = spec.getParams(state.activeGeometryId);
-      if (!design) {
+      if(!design) {
         return;
       }
       update(design);

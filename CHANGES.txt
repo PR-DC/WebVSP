@@ -4,6 +4,15 @@ Web Vehicle Sketch Pad.
 --------------------
 
 --------------------
+Release v0.2.0, 16.08.2026.
+
+- Reworked the application around a global, inspectable app graph.
+- Added authenticated PRDC JSON IPC control for the Electron application.
+- Added external Electron GUI and application architecture regression tests.
+- Expanded geometry, editor, settings, view, file, history and AI control coverage.
+- Aligned TypeScript and JavaScript code and comments with FlightControl conventions.
+
+--------------------
 Release v0.1.0, 18.01.2026.
 
 - Initial release

@@ -1,5 +1,13 @@
-import type { Curve, CurvePoint, WasmApi } from "../types.js";
-import { CURVE_TYPE_IDS } from "./curve-constants.js";
+/**
+ * @file WebVSP curve utils module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { Curve, CurvePoint, WasmApi } from '../types.js';
+import { CURVE_TYPE_IDS } from './curve-constants.js';
 
 const EPS = 1.0e-6;
 
@@ -11,8 +19,7 @@ export type CurveEvaluator = {
   rMax: number;
 };
 
-export const isCeditCurveType = (type: Curve["type"]) =>
-  type === "cedit" || type === "approx_cedit";
+export const isCeditCurveType = (type: Curve['type']) => type === 'cedit' || type === 'approx_cedit';
 
 const sortPoints = (points: CurvePoint[]) =>
   points
@@ -33,37 +40,33 @@ const toFlatPoints = (points: CurvePoint[]) => {
 const computePchipSlopes = (points: CurvePoint[]) => {
   const n = points.length;
   const slopes = new Array(n).fill(0);
-  if (n < 2) {
+  if(n < 2) {
     return slopes;
   }
   const h: number[] = [];
   const delta: number[] = [];
-  for (let i = 0; i < n - 1; i += 1) {
+  for(let i = 0; i < n - 1; i += 1) {
     const span = points[i + 1].r - points[i].r;
     h.push(span);
     delta.push(Math.abs(span) > EPS ? (points[i + 1].value - points[i].value) / span : 0);
   }
-  if (n === 2) {
+  if(n === 2) {
     slopes[0] = delta[0];
     slopes[1] = delta[0];
     return slopes;
   }
   const endpointSlope = (h0: number, h1: number, d0: number, d1: number) => {
     let slope = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
-    if (Math.sign(slope) !== Math.sign(d0)) {
+    if(Math.sign(slope) !== Math.sign(d0)) {
       slope = 0;
-    } else if (Math.sign(d0) !== Math.sign(d1) && Math.abs(slope) > Math.abs(3 * d0)) {
+    } else if(Math.sign(d0) !== Math.sign(d1) && Math.abs(slope) > Math.abs(3 * d0)) {
       slope = 3 * d0;
     }
     return slope;
   };
   slopes[0] = endpointSlope(h[0], h[1], delta[0], delta[1]);
-  for (let i = 1; i < n - 1; i += 1) {
-    if (
-      delta[i - 1] === 0 ||
-      delta[i] === 0 ||
-      Math.sign(delta[i - 1]) !== Math.sign(delta[i])
-    ) {
+  for(let i = 1; i < n - 1; i += 1) {
+    if(delta[i - 1] === 0 || delta[i] === 0 || Math.sign(delta[i - 1]) !== Math.sign(delta[i])) {
       slopes[i] = 0;
     } else {
       const w1 = 2 * h[i] + h[i - 1];
@@ -77,16 +80,16 @@ const computePchipSlopes = (points: CurvePoint[]) => {
 
 export const buildCeditFromAnchors = (anchors: CurvePoint[]) => {
   const sorted = sortPoints(anchors);
-  if (sorted.length < 2) {
+  if(sorted.length < 2) {
     return sorted;
   }
   const slopes = computePchipSlopes(sorted);
   const out: CurvePoint[] = [];
-  for (let i = 0; i < sorted.length - 1; i += 1) {
+  for(let i = 0; i < sorted.length - 1; i += 1) {
     const a = sorted[i];
     const b = sorted[i + 1];
     const h = b.r - a.r;
-    if (Math.abs(h) < EPS) {
+    if(Math.abs(h) < EPS) {
       continue;
     }
     const m0 = slopes[i];
@@ -95,7 +98,7 @@ export const buildCeditFromAnchors = (anchors: CurvePoint[]) => {
     const p1 = { r: a.r + h / 3, value: a.value + (m0 * h) / 3 };
     const p2 = { r: b.r - h / 3, value: b.value - (m1 * h) / 3 };
     const p3 = { r: b.r, value: b.value };
-    if (i === 0) {
+    if(i === 0) {
       out.push(p0, p1, p2, p3);
     } else {
       out.push(p1, p2, p3);
@@ -108,22 +111,22 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 const clampCeditHandlePositions = (points: CurvePoint[]) => {
   const next = points.map((point) => ({ r: point.r, value: point.value }));
-  for (let i = 0; i + 3 < next.length; i += 3) {
+  for(let i = 0; i + 3 < next.length; i += 3) {
     const r0 = next[i].r;
     const r3 = next[i + 3].r;
     const min = r0 + EPS;
     const max = r3 - EPS;
-    if (max <= min) {
+    if(max <= min) {
       continue;
     }
     let r1 = clamp(next[i + 1].r, min, max);
     let r2 = clamp(next[i + 2].r, min, max);
-    if (r1 > r2 - EPS) {
+    if(r1 > r2 - EPS) {
       const mid = (min + max) * 0.5;
       r1 = Math.min(mid - EPS * 0.5, max - EPS);
       r2 = Math.max(mid + EPS * 0.5, min + EPS);
     }
-    if (r1 > r2 - EPS) {
+    if(r1 > r2 - EPS) {
       r1 = min;
       r2 = max;
     }
@@ -135,7 +138,7 @@ const clampCeditHandlePositions = (points: CurvePoint[]) => {
 
 export const ensureCeditPoints = (points: CurvePoint[]) => {
   const filtered = sortPoints(points);
-  if (filtered.length < 4 || (filtered.length - 1) % 3 !== 0) {
+  if(filtered.length < 4 || (filtered.length - 1) % 3 !== 0) {
     return buildCeditFromAnchors(filtered);
   }
   return clampCeditHandlePositions(filtered);
@@ -154,34 +157,30 @@ const buildCurveEvaluator = (curve: Curve, wasmApi: WasmApi): CurveEvaluator => 
 };
 
 export const extractCeditAnchors = (points: CurvePoint[]) => {
-  if (points.length < 4 || (points.length - 1) % 3 !== 0) {
+  if(points.length < 4 || (points.length - 1) % 3 !== 0) {
     return points.map((point) => ({ r: point.r, value: point.value }));
   }
   const anchors: CurvePoint[] = [];
-  for (let i = 0; i < points.length; i += 3) {
+  for(let i = 0; i < points.length; i += 3) {
     const point = points[i];
-    if (point) {
+    if(point) {
       anchors.push({ r: point.r, value: point.value });
     }
   }
-  if (anchors.length === 0 && points[0]) {
+  if(anchors.length === 0 && points[0]) {
     anchors.push({ r: points[0].r, value: points[0].value });
   }
   return anchors;
 };
 
 export const approximateCurveAsCedit = (curve: Curve) => {
-  const anchors = isCeditCurveType(curve.type)
-    ? extractCeditAnchors(curve.points)
-    : curve.points;
+  const anchors = isCeditCurveType(curve.type) ? extractCeditAnchors(curve.points) : curve.points;
   return {
-    type: "cedit",
+    type: 'cedit',
     points: buildCeditFromAnchors(anchors)
   } as Curve;
 };
 
-export const evaluateCurve = (curve: Curve, r: number, wasmApi: WasmApi) =>
-  buildCurveEvaluator(curve, wasmApi).eval(r);
+export const evaluateCurve = (curve: Curve, r: number, wasmApi: WasmApi) => buildCurveEvaluator(curve, wasmApi).eval(r);
 
-export const createCurveEvaluator = (curve: Curve, wasmApi: WasmApi) =>
-  buildCurveEvaluator(curve, wasmApi);
+export const createCurveEvaluator = (curve: Curve, wasmApi: WasmApi) => buildCurveEvaluator(curve, wasmApi);

@@ -1,5 +1,13 @@
-import * as THREE from "three";
-import type { ThemeName } from "../types.js";
+/**
+ * @file WebVSP scene grid module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import type { ThemeName } from '../types.js';
 
 type GridOptions = {
   scene: THREE.Scene;
@@ -14,7 +22,7 @@ export const createSceneGrid = ({ scene }: GridOptions) => {
       material.transparent = true;
       material.opacity = opacity;
     };
-    if (Array.isArray(gridMaterial)) {
+    if(Array.isArray(gridMaterial)) {
       gridMaterial.forEach(softenGrid);
     } else {
       softenGrid(gridMaterial);
@@ -35,14 +43,14 @@ export const createSceneGrid = ({ scene }: GridOptions) => {
 
   const updateTheme = (theme: ThemeName) => {
     const config =
-      theme === "light"
+      theme === 'light'
         ? { color1: 0x4f5b6b, color2: 0x8c98a6, opacity: 0.35, axesOpacity: 0.65 }
         : { color1: 0xbec7d1, color2: 0x8793a0, opacity: 0.6, axesOpacity: 1 };
     const nextGrid = createGrid(config.color1, config.color2, config.opacity);
     const isGridVisible = grid.visible;
     scene.remove(grid);
     grid.geometry.dispose();
-    if (Array.isArray(grid.material)) {
+    if(Array.isArray(grid.material)) {
       grid.material.forEach((material) => material.dispose());
     } else {
       grid.material.dispose();
@@ -68,4 +76,3 @@ export const createSceneGrid = ({ scene }: GridOptions) => {
 
   return { setGridVisible, setOriginVisible, updateTheme, getGridObject, getOriginObject };
 };
-

@@ -1,6 +1,6 @@
 {
   "name": "WebVSP",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Milos Petrasinovic <mpetrasinovic@prdc.rs>",
   "description": "Web Vehicle Sketch Pad",
   "license": "LGPL-3.0-or-later",
@@ -8,31 +8,37 @@
   "scripts": {
     "clean": "rimraf dist",
     "clean:web": "rimraf dist\\web",
+    "clean:release": "rimraf release",
     "build:main": "tsc -p tsconfig.main.json",
     "build:renderer": "node scripts/generate-info.mjs && tsc -p tsconfig.renderer.json",
     "build:renderer:web": "node scripts/generate-info.mjs && tsc -p tsconfig.renderer.json --outDir dist\\web",
     "copy:assets": "node scripts/copy-assets.mjs",
     "copy:assets:web": "node scripts/copy-web-assets.mjs",
     "check:translations": "node scripts/check-translations.mjs",
-    "build:wasm": "mkdir dist\\wasm-target 2>nul & set \"CARGO_TARGET_DIR=%cd%\\dist\\wasm-target\" & wasm-pack build rust --target web --out-dir ../dist/renderer/wasm",
-    "build:wasm:web": "mkdir dist\\wasm-target 2>nul & set \"CARGO_TARGET_DIR=%cd%\\dist\\wasm-target\" & wasm-pack build rust --target web --out-dir ../dist/web/wasm",
+    "build:test": "npm run clean && npm run build:main && npm run build:renderer && npm run copy:assets",
+    "test": "npm run build:test && node scripts/run-gui-tests.mjs",
+    "test:architecture": "npm run build:renderer && node scripts/prepare-tests.mjs && node --test tester/tests/*.test.js",
+    "test:packaged": "node scripts/run-packaged-tests.mjs release\\win-unpacked\\WebVSP.exe",
+    "build:wasm": "mkdir rust\\target\\wasm-pack 2>nul & set \"CARGO_TARGET_DIR=%cd%\\rust\\target\\wasm-pack\" & wasm-pack build rust --target web --out-dir ../dist/renderer/wasm",
+    "build:wasm:web": "mkdir rust\\target\\wasm-pack 2>nul & set \"CARGO_TARGET_DIR=%cd%\\rust\\target\\wasm-pack\" & wasm-pack build rust --target web --out-dir ../dist/web/wasm",
     "build": "npm run clean && npm run build:main && npm run build:renderer && npm run copy:assets && npm run build:wasm",
     "build:web": "npm run clean:web && npm run build:renderer:web && npm run copy:assets:web && npm run build:wasm:web",
     "dev": "npm run build && electron .",
-    "pack": "electron-builder --dir",
-    "dist": "electron-builder --win",
-    "dist:portable": "electron-builder --win portable",
+    "pack": "npm run clean:release && electron-builder --dir",
+    "dist": "npm run clean:release && electron-builder --win",
+    "dist:portable": "npm run clean:release && electron-builder --win portable",
     "start": "electron ."
   },
   "build": {
     "appId": "com.webvsp.app",
     "productName": "WebVSP",
-    "copyright": "Copyright 2026 WebVSP",
+    "copyright": "Copyright 2026 PR-DC",
     "directories": {
-      "output": "dist"
+      "output": "release"
     },
     "files": [
       "dist/**",
+      "!dist/wasm-target/**",
       "package.json",
       "icons/**"
     ],

@@ -1,8 +1,16 @@
-import { CST_DEFAULT_COEFFS } from "./airfoil-constants.js";
+/**
+ * @file WebVSP geometry airfoils module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import { CST_DEFAULT_COEFFS } from './airfoil-constants.js';
 
 export const toAirfoilArray = (points: Array<{ x: number; z: number }>) => {
   const array = new Float32Array(points.length * 2);
-  for (let i = 0; i < points.length; i += 1) {
+  for(let i = 0; i < points.length; i += 1) {
     const base = i * 2;
     array[base] = points[i].x;
     array[base + 1] = points[i].z;
@@ -11,25 +19,25 @@ export const toAirfoilArray = (points: Array<{ x: number; z: number }>) => {
 };
 
 const binomialCoeff = (n: number, k: number) => {
-  if (k > n) {
+  if(k > n) {
     return 0;
   }
   let result = 1;
-  for (let i = 0; i < k; i += 1) {
+  for(let i = 0; i < k; i += 1) {
     result *= (n - i) / (i + 1);
   }
   return result;
 };
 
 const cstClass = (x: number) => {
-  if (x <= 0 || x >= 1) {
+  if(x <= 0 || x >= 1) {
     return 0;
   }
   return Math.sqrt(x) * (1 - x);
 };
 
 const cstShape = (coeffs: number[], x: number) => {
-  if (!coeffs.length) {
+  if(!coeffs.length) {
     return 0;
   }
   const n = coeffs.length - 1;
@@ -42,7 +50,7 @@ const cstShape = (coeffs: number[], x: number) => {
 };
 
 const sanitizeCstCoeffs = (coeffs: number[] | null | undefined, fallback: number[]) => {
-  if (!Array.isArray(coeffs)) {
+  if(!Array.isArray(coeffs)) {
     return [...fallback];
   }
   const filtered = coeffs.filter((value) => Number.isFinite(value));
@@ -56,7 +64,7 @@ export const buildCstAirfoilPoints = (
 ) => {
   const count = Math.max(8, Math.round(chordDivs));
   const xVals: number[] = [];
-  for (let i = 0; i <= count; i += 1) {
+  for(let i = 0; i <= count; i += 1) {
     const beta = Math.PI * (i / count);
     xVals.push(0.5 * (1 - Math.cos(beta)));
   }
@@ -74,10 +82,10 @@ export const buildCstAirfoilPoints = (
   });
 
   const loopPts: Array<{ x: number; z: number }> = [];
-  for (let i = upperPts.length - 1; i >= 0; i -= 1) {
+  for(let i = upperPts.length - 1; i >= 0; i -= 1) {
     loopPts.push(upperPts[i]);
   }
-  for (let i = 1; i < lowerPts.length; i += 1) {
+  for(let i = 1; i < lowerPts.length; i += 1) {
     loopPts.push(lowerPts[i]);
   }
   return loopPts;
@@ -87,48 +95,48 @@ export const parseAirfoilFile = (text: string) => {
   const lines = text.split(/\r?\n/).map((line) => line.trim());
   const rawPoints: Array<{ x: number; z: number; integers: boolean }> = [];
   const numberRegex = /[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?/g;
-  for (const line of lines) {
-    if (!line || line.startsWith("#") || /[a-zA-Z]/.test(line)) {
+  for(const line of lines) {
+    if(!line || line.startsWith('#') || /[a-zA-Z]/.test(line)) {
       continue;
     }
     const matches = line.match(numberRegex);
-    if (!matches || matches.length < 2) {
+    if(!matches || matches.length < 2) {
       continue;
     }
     const x = Number.parseFloat(matches[0]);
     const z = Number.parseFloat(matches[1]);
-    if (Number.isNaN(x) || Number.isNaN(z)) {
+    if(Number.isNaN(x) || Number.isNaN(z)) {
       continue;
     }
     const integers = Number.isInteger(x) && Number.isInteger(z);
     rawPoints.push({ x, z, integers });
   }
 
-  if (rawPoints.length < 4) {
+  if(rawPoints.length < 4) {
     return [];
   }
 
   let points = rawPoints.map(({ x, z }) => ({ x, z }));
   const countHeader = rawPoints[0];
-  if (countHeader.integers && rawPoints.length > 2) {
+  if(countHeader.integers && rawPoints.length > 2) {
     const upperCount = Math.max(0, Math.floor(countHeader.x));
     const lowerCount = Math.max(0, Math.floor(countHeader.z));
     const total = upperCount + lowerCount;
-    if (total > 0 && rawPoints.length - 1 >= total) {
+    if(total > 0 && rawPoints.length - 1 >= total) {
       const body = rawPoints.slice(1, 1 + total).map(({ x, z }) => ({ x, z }));
       const upper = body.slice(0, upperCount);
       const lower = body.slice(upperCount);
-      if (upper.length > 1) {
+      if(upper.length > 1) {
         const upperStart = upper[0].x;
         const upperEnd = upper[upper.length - 1].x;
-        if (upperStart < upperEnd) {
+        if(upperStart < upperEnd) {
           upper.reverse();
         }
       }
-      if (lower.length > 1) {
+      if(lower.length > 1) {
         const lowerStart = lower[0].x;
         const lowerEnd = lower[lower.length - 1].x;
-        if (lowerStart > lowerEnd) {
+        if(lowerStart > lowerEnd) {
           lower.reverse();
         }
       }
@@ -137,9 +145,9 @@ export const parseAirfoilFile = (text: string) => {
   }
 
   const deduped: Array<{ x: number; z: number }> = [];
-  for (const point of points) {
+  for(const point of points) {
     const last = deduped[deduped.length - 1];
-    if (!last || Math.abs(last.x - point.x) > 1e-6 || Math.abs(last.z - point.z) > 1e-6) {
+    if(!last || Math.abs(last.x - point.x) > 1e-6 || Math.abs(last.z - point.z) > 1e-6) {
       deduped.push(point);
     }
   }
@@ -149,44 +157,42 @@ export const parseAirfoilFile = (text: string) => {
 export const parseFuseFile = (text: string) => {
   const lines = text.split(/\r?\n/);
   const trimmed = lines.map((line) => line.trim());
-  const headerIndex = trimmed.findIndex((line) => line && !line.startsWith("#"));
+  const headerIndex = trimmed.findIndex((line) => line && !line.startsWith('#'));
   let startIndex = headerIndex >= 0 ? headerIndex : 0;
-  if (headerIndex >= 0) {
+  if(headerIndex >= 0) {
     const header = trimmed[headerIndex];
-    if (header.includes("FUSE XSEC FILE")) {
+    if(header.includes('FUSE XSEC FILE')) {
       startIndex = headerIndex + 3;
-    } else if (header.includes("OPENVSP_XSEC_FILE_V1")) {
+    } else if(header.includes('OPENVSP_XSEC_FILE_V1')) {
       startIndex = headerIndex + 1;
     }
   }
 
   const numberRegex = /[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?/g;
   const rawPoints: Array<{ x: number; z: number }> = [];
-  for (let i = startIndex; i < trimmed.length; i += 1) {
+  for(let i = startIndex; i < trimmed.length; i += 1) {
     const line = trimmed[i];
-    if (!line || line.startsWith("#") || /[a-zA-Z]/.test(line)) {
+    if(!line || line.startsWith('#') || /[a-zA-Z]/.test(line)) {
       continue;
     }
     const matches = line.match(numberRegex);
-    if (!matches || matches.length < 2) {
+    if(!matches || matches.length < 2) {
       continue;
     }
     const x = Number.parseFloat(matches[0]);
     const z = Number.parseFloat(matches[1]);
-    if (!Number.isFinite(x) || !Number.isFinite(z)) {
+    if(!Number.isFinite(x) || !Number.isFinite(z)) {
       continue;
     }
     rawPoints.push({ x, z });
   }
 
   const deduped: Array<{ x: number; z: number }> = [];
-  for (const point of rawPoints) {
+  for(const point of rawPoints) {
     const last = deduped[deduped.length - 1];
-    if (!last || Math.abs(last.x - point.x) > 1e-6 || Math.abs(last.z - point.z) > 1e-6) {
+    if(!last || Math.abs(last.x - point.x) > 1e-6 || Math.abs(last.z - point.z) > 1e-6) {
       deduped.push(point);
     }
   }
   return deduped;
 };
-
-

@@ -1,5 +1,13 @@
-import * as THREE from "three";
-import { ViewHelper } from "three/examples/jsm/helpers/ViewHelper.js";
+/**
+ * @file WebVSP scene viewhelper module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import { ViewHelper } from 'three/examples/jsm/helpers/ViewHelper.js';
 
 type ViewHelperOptions = {
   renderer: THREE.WebGLRenderer;
@@ -8,21 +16,21 @@ type ViewHelperOptions = {
 
 export const createSceneViewHelper = ({ renderer, getCamera }: ViewHelperOptions) => {
   let viewHelper = new ViewHelper(getCamera(), renderer.domElement);
-  viewHelper.setLabels("X", "Y", "Z");
+  viewHelper.setLabels('X', 'Y', 'Z');
   let lastNegativeOpacity = 0.6;
 
   const makeViewHelperTexture = (hex: number) => {
-    const canvas = document.createElement("canvas");
+    const canvas = document.createElement('canvas');
     const size = 64;
     const radius = 14;
     canvas.width = size;
     canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
+    const ctx = canvas.getContext('2d');
+    if(!ctx) {
       return null;
     }
     ctx.clearRect(0, 0, size, size);
-    ctx.fillStyle = `#${hex.toString(16).padStart(6, "0")}`;
+    ctx.fillStyle = `#${hex.toString(16).padStart(6, '0')}`;
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, radius, 0, Math.PI * 2);
     ctx.closePath();
@@ -41,13 +49,13 @@ export const createSceneViewHelper = ({ renderer, getCamera }: ViewHelperOptions
     };
     viewHelper.children.forEach((child) => {
       const type = (child.userData as { type?: string }).type;
-      if (!type || !(type in negColors)) {
+      if(!type || !(type in negColors)) {
         return;
       }
       const sprite = child as THREE.Sprite;
       const baseMaterial = sprite.material as THREE.SpriteMaterial;
       const texture = makeViewHelperTexture(negColors[type]);
-      if (!texture) {
+      if(!texture) {
         return;
       }
       const material = baseMaterial.clone();
@@ -60,12 +68,12 @@ export const createSceneViewHelper = ({ renderer, getCamera }: ViewHelperOptions
 
   const setCamera = () => {
     const nextCamera = getCamera();
-    if ((viewHelper as unknown as { camera?: THREE.Camera }).camera === nextCamera) {
+    if((viewHelper as unknown as { camera?: THREE.Camera }).camera === nextCamera) {
       return;
     }
     (viewHelper as unknown as { dispose?: () => void }).dispose?.();
     viewHelper = new ViewHelper(nextCamera, renderer.domElement);
-    viewHelper.setLabels("X", "Y", "Z");
+    viewHelper.setLabels('X', 'Y', 'Z');
     setNegativeColors(lastNegativeOpacity);
   };
 
@@ -73,9 +81,9 @@ export const createSceneViewHelper = ({ renderer, getCamera }: ViewHelperOptions
   let viewHelperStartMs: number | null = null;
 
   const tick = (delta: number) => {
-    if (viewHelper.animating) {
+    if(viewHelper.animating) {
       viewHelper.update(delta);
-      if (viewHelperStartMs !== null && performance.now() - viewHelperStartMs > viewHelperStartMsMax) {
+      if(viewHelperStartMs !== null && performance.now() - viewHelperStartMs > viewHelperStartMsMax) {
         (viewHelper as unknown as { animating: boolean }).animating = false;
         viewHelperStartMs = null;
       }
@@ -90,8 +98,8 @@ export const createSceneViewHelper = ({ renderer, getCamera }: ViewHelperOptions
   };
 
   const registerInteraction = () => {
-    renderer.domElement.addEventListener("pointerup", (event) => {
-      if (viewHelper.handleClick(event)) {
+    renderer.domElement.addEventListener('pointerup', (event) => {
+      if(viewHelper.handleClick(event)) {
         viewHelperStartMs = performance.now();
       }
     });
@@ -99,4 +107,3 @@ export const createSceneViewHelper = ({ renderer, getCamera }: ViewHelperOptions
 
   return { setNegativeColors, setCamera, tick, render, registerInteraction, isAnimating: () => viewHelper.animating };
 };
-

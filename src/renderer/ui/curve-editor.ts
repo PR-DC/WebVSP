@@ -1,17 +1,25 @@
-import type { CurvePoint } from "../types.js";
-import { buildCeditFromAnchors, extractCeditAnchors as extractOpenCeditAnchors } from "../geometry/curve-utils.js";
-import { bindNumberInputCommit, clampRange } from "../helpers.js";
-import { t } from "../i18n.js";
+/**
+ * @file WebVSP curve editor module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { CurvePoint } from '../types.js';
+import { buildCeditFromAnchors, extractCeditAnchors as extractOpenCeditAnchors } from '../geometry/curve-utils.js';
+import { bindNumberInputCommit, clampRange } from '../helpers.js';
+import { t } from '../i18n.js';
 
 export type CurveEditorPoint = {
   x: number;
   y: number;
-  role?: "anchor" | "handle";
+  role?: 'anchor' | 'handle';
 };
 
 export type CurveEditorChange = {
   commit: boolean;
-  source: "drag" | "add" | "remove";
+  source: 'drag' | 'add' | 'remove';
   index?: number;
 };
 
@@ -46,7 +54,7 @@ export type CurveEditorOptions = {
   leftControls?: HTMLElement[];
   rightControls?: HTMLElement[];
   pointPanel?: CurveEditorPointPanelOptions;
-  drawMode?: "curve" | "polyline" | "cedit" | "pchip";
+  drawMode?: 'curve' | 'polyline' | 'cedit' | 'pchip';
   closed?: boolean;
   tooltipLabel?: (x: number, y: number) => string;
   constrainPoint?: (index: number, next: CurveEditorPoint, points: CurveEditorPoint[]) => CurveEditorPoint;
@@ -62,16 +70,9 @@ export type CurveEditor = {
   setCurveSampler: (sampler: ((x: number) => number) | null) => void;
   getViewRanges: () => { x: [number, number]; y: [number, number] };
   resetView: () => void;
-  setInteraction: (options: {
-    allowAdd?: boolean;
-    allowRemove?: boolean;
-    readOnly?: boolean;
-  }) => void;
-  setDrawMode: (mode: CurveEditorOptions["drawMode"]) => void;
-  setPointTable: (
-    rows: CurvePointTableRow[],
-    options?: Partial<Omit<CurvePointTableOptions, "container">>
-  ) => void;
+  setInteraction: (options: { allowAdd?: boolean; allowRemove?: boolean; readOnly?: boolean }) => void;
+  setDrawMode: (mode: CurveEditorOptions['drawMode']) => void;
+  setPointTable: (rows: CurvePointTableRow[], options?: Partial<Omit<CurvePointTableOptions, 'container'>>) => void;
   redraw: () => void;
   destroy: () => void;
 };
@@ -101,10 +102,7 @@ export type CurveEditorUiOptions = {
   getTypeSelect?: () => HTMLSelectElement | null;
   onContainer?: (container: HTMLElement) => void;
   pointPanel?: CurveEditorPointPanelOptions;
-  editorOptions?: Omit<
-    CurveEditorOptions,
-    "container" | "leftControls" | "pointPanel" | "onChange"
-  >;
+  editorOptions?: Omit<CurveEditorOptions, 'container' | 'leftControls' | 'pointPanel' | 'onChange'>;
   onChange?: (editor: CurveEditor, points: CurveEditorPoint[], change: CurveEditorChange) => void;
   table?: CurveEditorUiTableAdapter;
 };
@@ -116,7 +114,7 @@ export type CurveEditorUi = {
   resetView: () => void;
 };
 
-export type CurvePointRole = "anchor" | "handle";
+export type CurvePointRole = 'anchor' | 'handle';
 
 export type CurvePointTableRow = {
   x: number;
@@ -139,28 +137,26 @@ export type CurvePointTableOptions = {
   onScrubEnd?: () => void;
 };
 
-export type CurveEditorRoleMode = "anchor" | "cedit" | "none";
+export type CurveEditorRoleMode = 'anchor' | 'cedit' | 'none';
 
 export const toCurveEditorPoints = <T>(
   points: T[],
   getX: (point: T) => number,
   getY: (point: T) => number,
-  roleMode: CurveEditorRoleMode = "none"
+  roleMode: CurveEditorRoleMode = 'none'
 ): CurveEditorPoint[] =>
   points.map((point, index) => {
     let role: CurvePointRole | undefined;
-    if (roleMode === "cedit") {
-      role = index % 3 === 0 ? "anchor" : "handle";
-    } else if (roleMode === "anchor") {
-      role = "anchor";
+    if(roleMode === 'cedit') {
+      role = index % 3 === 0 ? 'anchor' : 'handle';
+    } else if(roleMode === 'anchor') {
+      role = 'anchor';
     }
     return { x: getX(point), y: getY(point), role };
   });
 
-export const fromCurveEditorPoints = <T>(
-  points: CurveEditorPoint[],
-  buildPoint: (x: number, y: number) => T
-): T[] => points.map((point) => buildPoint(point.x, point.y));
+export const fromCurveEditorPoints = <T>(points: CurveEditorPoint[], buildPoint: (x: number, y: number) => T): T[] =>
+  points.map((point) => buildPoint(point.x, point.y));
 
 export type CeditPointOptions = {
   closed?: boolean;
@@ -169,17 +165,10 @@ export type CeditPointOptions = {
 
 const CEDIT_EPS = 1.0e-6;
 
-const toCurvePoints = <T>(
-  points: T[],
-  getX: (point: T) => number,
-  getY: (point: T) => number
-): CurvePoint[] =>
+const toCurvePoints = <T>(points: T[], getX: (point: T) => number, getY: (point: T) => number): CurvePoint[] =>
   points.map((point) => ({ r: getX(point), value: getY(point) }));
 
-const fromCurvePoints = <T>(
-  points: CurvePoint[],
-  build: (x: number, y: number) => T
-): T[] =>
+const fromCurvePoints = <T>(points: CurvePoint[], build: (x: number, y: number) => T): T[] =>
   points.map((point) => build(point.r, point.value));
 
 export const buildCeditControlPoints = <T>(
@@ -190,11 +179,11 @@ export const buildCeditControlPoints = <T>(
   options?: CeditPointOptions
 ): T[] => {
   const closed = options?.closed ?? false;
-  if (!closed) {
+  if(!closed) {
     const curveAnchors = toCurvePoints(anchors, getX, getY);
     return fromCurvePoints(buildCeditFromAnchors(curveAnchors), build);
   }
-  if (anchors.length < 2) {
+  if(anchors.length < 2) {
     return anchors.map((point) => build(getX(point), getY(point)));
   }
   const anchorPoints = anchors.map((point) => ({ x: getX(point), y: getY(point) }));
@@ -208,14 +197,14 @@ export const buildCeditControlPoints = <T>(
     };
   });
   const ctrl: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i < count; i += 1) {
+  for(let i = 0; i < count; i += 1) {
     const p0 = anchorPoints[i];
     const p1 = anchorPoints[(i + 1) % count];
     const t0 = tangents[i];
     const t1 = tangents[(i + 1) % count];
     const h1 = { x: p0.x + t0.x / 3, y: p0.y + t0.y / 3 };
     const h2 = { x: p1.x - t1.x / 3, y: p1.y - t1.y / 3 };
-    if (i === 0) {
+    if(i === 0) {
       ctrl.push({ ...p0 });
     }
     ctrl.push(h1, h2, { ...p1 });
@@ -231,26 +220,26 @@ export const extractCeditAnchors = <T>(
   options?: CeditPointOptions
 ): T[] => {
   const closed = options?.closed ?? false;
-  if (!closed) {
+  if(!closed) {
     const curvePoints = toCurvePoints(points, getX, getY);
     return fromCurvePoints(extractOpenCeditAnchors(curvePoints), build);
   }
   const eps = options?.eps ?? CEDIT_EPS;
   const anchors: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i < points.length; i += 3) {
+  for(let i = 0; i < points.length; i += 3) {
     const point = points[i];
-    if (!point) {
+    if(!point) {
       continue;
     }
     anchors.push({ x: getX(point), y: getY(point) });
   }
-  if (!anchors.length && points[0]) {
+  if(!anchors.length && points[0]) {
     anchors.push({ x: getX(points[0]), y: getY(points[0]) });
   }
-  if (anchors.length > 1) {
+  if(anchors.length > 1) {
     const first = anchors[0];
     const last = anchors[anchors.length - 1];
-    if (Math.abs(first.x - last.x) < eps && Math.abs(first.y - last.y) < eps) {
+    if(Math.abs(first.x - last.x) < eps && Math.abs(first.y - last.y) < eps) {
       anchors.pop();
     }
   }
@@ -258,60 +247,57 @@ export const extractCeditAnchors = <T>(
 };
 
 const bindScrubRefresh = (input: HTMLInputElement | null, onScrubEnd?: () => void) => {
-  if (!input || !onScrubEnd) {
+  if(!input || !onScrubEnd) {
     return;
   }
   let scrubbed = false;
-  input.addEventListener("input", () => {
-    if (input.classList.contains("scrubbing")) {
+  input.addEventListener('input', () => {
+    if(input.classList.contains('scrubbing')) {
       scrubbed = true;
     }
   });
-  input.addEventListener("change", () => {
-    if (scrubbed && !input.classList.contains("scrubbing")) {
+  input.addEventListener('change', () => {
+    if(scrubbed && !input.classList.contains('scrubbing')) {
       scrubbed = false;
       onScrubEnd();
     }
   });
 };
 
-export const renderCurvePointTable = (
-  rows: CurvePointTableRow[],
-  options: CurvePointTableOptions
-) => {
+export const renderCurvePointTable = (rows: CurvePointTableRow[], options: CurvePointTableOptions) => {
   const table = options.container;
-  table.innerHTML = "";
+  table.innerHTML = '';
 
   const showPointIcons = options.showPointIcons ?? false;
-  table.classList.toggle("has-icons", showPointIcons);
+  table.classList.toggle('has-icons', showPointIcons);
 
-  const header = document.createElement("div");
-  header.className = "prop-curve-header";
-  const headerLabels = [options.labels.x, options.labels.y, ""];
-  const labels = showPointIcons ? ["", ...headerLabels] : headerLabels;
+  const header = document.createElement('div');
+  header.className = 'prop-curve-header';
+  const headerLabels = [options.labels.x, options.labels.y, ''];
+  const labels = showPointIcons ? ['', ...headerLabels] : headerLabels;
   labels.forEach((text) => {
-    const cell = document.createElement("div");
+    const cell = document.createElement('div');
     cell.textContent = text;
     header.appendChild(cell);
   });
   table.appendChild(header);
 
   rows.forEach((row, index) => {
-    const rowEl = document.createElement("div");
-    rowEl.className = "prop-curve-row";
+    const rowEl = document.createElement('div');
+    rowEl.className = 'prop-curve-row';
 
-    if (showPointIcons) {
-      const icon = document.createElement("span");
-      const role = row.role ?? "anchor";
+    if(showPointIcons) {
+      const icon = document.createElement('span');
+      const role = row.role ?? 'anchor';
       icon.className = `curve-point-icon ${role}`;
       rowEl.appendChild(icon);
     }
 
-    const xInput = document.createElement("input");
-    xInput.type = "number";
-    xInput.step = row.xStep ?? "0.001";
+    const xInput = document.createElement('input');
+    xInput.type = 'number';
+    xInput.step = row.xStep ?? '0.001';
     xInput.value = row.x.toString();
-    if (row.xDisabled) {
+    if(row.xDisabled) {
       xInput.disabled = true;
     }
     bindScrubRefresh(xInput, options.onScrubEnd);
@@ -319,11 +305,11 @@ export const renderCurvePointTable = (
       options.onXCommit?.(index, value, xInput);
     });
 
-    const yInput = document.createElement("input");
-    yInput.type = "number";
-    yInput.step = row.yStep ?? "0.001";
+    const yInput = document.createElement('input');
+    yInput.type = 'number';
+    yInput.step = row.yStep ?? '0.001';
     yInput.value = row.y.toString();
-    if (row.yDisabled) {
+    if(row.yDisabled) {
       yInput.disabled = true;
     }
     bindScrubRefresh(yInput, options.onScrubEnd);
@@ -331,15 +317,15 @@ export const renderCurvePointTable = (
       options.onYCommit?.(index, value, yInput);
     });
 
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "geom-button curve-remove-button";
-    removeBtn.setAttribute("aria-label", t("context.delete"));
-    removeBtn.setAttribute("title", t("context.delete"));
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'geom-button curve-remove-button';
+    removeBtn.setAttribute('aria-label', t('context.delete'));
+    removeBtn.setAttribute('title', t('context.delete'));
     const canRemove = row.canRemove ?? true;
     removeBtn.disabled = !canRemove;
-    if (canRemove) {
-      removeBtn.addEventListener("click", () => {
+    if(canRemove) {
+      removeBtn.addEventListener('click', () => {
         options.onRemove?.(index);
       });
     }
@@ -352,16 +338,16 @@ export const renderCurvePointTable = (
 };
 
 export const resolveCurveTypeSelect = (select: HTMLSelectElement | null) => {
-  if (!select) {
+  if(!select) {
     return null;
   }
-  const field = select.closest(".field");
-  select.classList.add("geom-select", "curve-editor-select");
-  const label = t("field.curveType");
-  select.setAttribute("aria-label", label);
-  select.setAttribute("title", label);
-  select.setAttribute("data-i18n-aria-label", "field.curveType");
-  select.setAttribute("data-i18n-title", "field.curveType");
+  const field = select.closest('.field');
+  select.classList.add('geom-select', 'curve-editor-select');
+  const label = t('field.curveType');
+  select.setAttribute('aria-label', label);
+  select.setAttribute('title', label);
+  select.setAttribute('data-i18n-aria-label', 'field.curveType');
+  select.setAttribute('data-i18n-title', 'field.curveType');
   select.remove();
   field?.remove();
   return select;
@@ -369,18 +355,15 @@ export const resolveCurveTypeSelect = (select: HTMLSelectElement | null) => {
 
 const clamp = clampRange;
 
-const resolveRange = (
-  range: [number, number] | undefined,
-  fallback: [number, number]
-): [number, number] => {
-  if (!range) {
+const resolveRange = (range: [number, number] | undefined, fallback: [number, number]): [number, number] => {
+  if(!range) {
     return fallback;
   }
   const [min, max] = range;
-  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+  if(!Number.isFinite(min) || !Number.isFinite(max)) {
     return fallback;
   }
-  if (max <= min) {
+  if(max <= min) {
     return [min, min + 1];
   }
   return [min, max];
@@ -392,18 +375,18 @@ const getCssVar = (element: HTMLElement, name: string, fallback: string) => {
 };
 
 const niceStep = (span: number, maxTicks: number) => {
-  if (!Number.isFinite(span) || span <= 0) {
+  if(!Number.isFinite(span) || span <= 0) {
     return 1;
   }
   const rough = span / Math.max(1, maxTicks);
   const magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
   const normalized = rough / magnitude;
   let step = 1;
-  if (normalized < 1.5) {
+  if(normalized < 1.5) {
     step = 1;
-  } else if (normalized < 3) {
+  } else if(normalized < 3) {
     step = 2;
-  } else if (normalized < 7) {
+  } else if(normalized < 7) {
     step = 5;
   } else {
     step = 10;
@@ -412,24 +395,24 @@ const niceStep = (span: number, maxTicks: number) => {
 };
 
 const formatTickValue = (value: number, step: number) => {
-  if (!Number.isFinite(value)) {
-    return "-";
+  if(!Number.isFinite(value)) {
+    return '-';
   }
   const decimals = Math.max(0, Math.min(4, Math.ceil(-Math.log10(step))));
   return value.toFixed(decimals);
 };
 
 const formatHoverValue = (value: number, span: number) => {
-  if (!Number.isFinite(value)) {
-    return "-";
+  if(!Number.isFinite(value)) {
+    return '-';
   }
   const absSpan = Math.abs(span);
   let decimals = 3;
-  if (absSpan >= 100) {
+  if(absSpan >= 100) {
     decimals = 1;
-  } else if (absSpan >= 10) {
+  } else if(absSpan >= 10) {
     decimals = 2;
-  } else if (absSpan >= 1) {
+  } else if(absSpan >= 1) {
     decimals = 3;
   } else {
     decimals = 4;
@@ -439,61 +422,61 @@ const formatHoverValue = (value: number, span: number) => {
 
 export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   const container = options.container;
-  const canvas = document.createElement("canvas");
-  canvas.className = "curve-editor-canvas";
+  const canvas = document.createElement('canvas');
+  canvas.className = 'curve-editor-canvas';
   container.appendChild(canvas);
-  const tooltip = document.createElement("div");
-  tooltip.className = "curve-editor-tooltip hidden";
+  const tooltip = document.createElement('div');
+  tooltip.className = 'curve-editor-tooltip hidden';
   container.appendChild(tooltip);
-  const controls = document.createElement("div");
-  controls.className = "curve-editor-controls";
-  const controlsLeft = document.createElement("div");
-  controlsLeft.className = "curve-editor-controls-left";
-  const controlsRight = document.createElement("div");
-  controlsRight.className = "curve-editor-controls-right";
+  const controls = document.createElement('div');
+  controls.className = 'curve-editor-controls';
+  const controlsLeft = document.createElement('div');
+  controlsLeft.className = 'curve-editor-controls-left';
+  const controlsRight = document.createElement('div');
+  controlsRight.className = 'curve-editor-controls-right';
   const createIconButton = (labelKey: string, pathD?: string, glyph?: string) => {
     const label = t(labelKey);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "geom-button curve-zoom-button";
-    button.setAttribute("aria-label", label);
-    button.setAttribute("title", label);
-    button.setAttribute("data-i18n-title", labelKey);
-    button.setAttribute("data-i18n-aria-label", labelKey);
-    if (glyph) {
-      const span = document.createElement("span");
-      span.className = "curve-zoom-glyph";
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'geom-button curve-zoom-button';
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
+    button.setAttribute('data-i18n-title', labelKey);
+    button.setAttribute('data-i18n-aria-label', labelKey);
+    if(glyph) {
+      const span = document.createElement('span');
+      span.className = 'curve-zoom-glyph';
       span.textContent = glyph;
       button.appendChild(span);
-    } else if (pathD) {
-      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      icon.setAttribute("viewBox", "0 0 24 24");
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", pathD);
+    } else if(pathD) {
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', pathD);
       icon.appendChild(path);
       button.appendChild(icon);
     }
     return button;
   };
   const zoomInBtn = createIconButton(
-    "action.zoomIn",
-    "M12 5c.552 0 1 .448 1 1v5h5c.552 0 1 .448 1 1s-.448 1-1 1h-5v5c0 .552-.448 1-1 1s-1-.448-1-1v-5H6c-.552 0-1-.448-1-1s.448-1 1-1h5V6c0-.552.448-1 1-1Z"
+    'action.zoomIn',
+    'M12 5c.552 0 1 .448 1 1v5h5c.552 0 1 .448 1 1s-.448 1-1 1h-5v5c0 .552-.448 1-1 1s-1-.448-1-1v-5H6c-.552 0-1-.448-1-1s.448-1 1-1h5V6c0-.552.448-1 1-1Z'
   );
   const zoomOutBtn = createIconButton(
-    "action.zoomOut",
-    "M6 12c0-.552.448-1 1-1h10c.552 0 1 .448 1 1s-.448 1-1 1H7c-.552 0-1-.448-1-1Z"
+    'action.zoomOut',
+    'M6 12c0-.552.448-1 1-1h10c.552 0 1 .448 1 1s-.448 1-1 1H7c-.552 0-1-.448-1-1Z'
   );
-  const resetZoomBtn = createIconButton("button.resetView", undefined, "↺");
-  zoomInBtn.dataset.curveZoom = "in";
-  zoomOutBtn.dataset.curveZoom = "out";
-  resetZoomBtn.dataset.curveZoom = "reset";
-  if (options.leftControls) {
+  const resetZoomBtn = createIconButton('button.resetView', undefined, '↺');
+  zoomInBtn.dataset.curveZoom = 'in';
+  zoomOutBtn.dataset.curveZoom = 'out';
+  resetZoomBtn.dataset.curveZoom = 'reset';
+  if(options.leftControls) {
     options.leftControls.forEach((control) => {
       controlsLeft.appendChild(control);
     });
   }
   controlsRight.append(zoomOutBtn, zoomInBtn, resetZoomBtn);
-  if (options.rightControls) {
+  if(options.rightControls) {
     options.rightControls.forEach((control) => {
       controlsRight.appendChild(control);
     });
@@ -503,40 +486,40 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   const pointPanel = options.pointPanel;
   const pointPanelDefaults = pointPanel
     ? { labels: pointPanel.labels, showPointIcons: pointPanel.showPointIcons }
-    : { labels: { x: "x", y: "y" }, showPointIcons: false };
+    : { labels: { x: 'x', y: 'y' }, showPointIcons: false };
   let pointPanelRoot: HTMLDivElement | null = null;
   let pointTable: HTMLDivElement | null = null;
   let pointAddButton: HTMLButtonElement | null = null;
 
   const createPointPanel = () => {
-    if (!pointPanel) {
+    if(!pointPanel) {
       return;
     }
-    const panel = document.createElement("div");
-    panel.className = "curve-editor-points";
-    if (pointPanel.showTitle ?? true) {
-      const titleKey = pointPanel.titleKey ?? "panel.curvePoints";
-      const title = document.createElement("div");
-      title.className = "panel-title";
-      title.setAttribute("data-i18n", titleKey);
+    const panel = document.createElement('div');
+    panel.className = 'curve-editor-points';
+    if(pointPanel.showTitle ?? true) {
+      const titleKey = pointPanel.titleKey ?? 'panel.curvePoints';
+      const title = document.createElement('div');
+      title.className = 'panel-title';
+      title.setAttribute('data-i18n', titleKey);
       title.textContent = pointPanel.title ?? t(titleKey);
       panel.appendChild(title);
     }
-    pointTable = document.createElement("div");
-    pointTable.className = "prop-curve-table";
+    pointTable = document.createElement('div');
+    pointTable.className = 'prop-curve-table';
     panel.appendChild(pointTable);
-    if (pointPanel.showAddButton ?? true) {
-      const addWrap = document.createElement("div");
-      addWrap.className = "prop-curve-add";
-      pointAddButton = document.createElement("button");
-      pointAddButton.type = "button";
-      pointAddButton.className = "geom-button";
-      const addKey = pointPanel.addLabelKey ?? "action.addPoint";
-      pointAddButton.setAttribute("data-i18n", addKey);
+    if(pointPanel.showAddButton ?? true) {
+      const addWrap = document.createElement('div');
+      addWrap.className = 'prop-curve-add';
+      pointAddButton = document.createElement('button');
+      pointAddButton.type = 'button';
+      pointAddButton.className = 'geom-button';
+      const addKey = pointPanel.addLabelKey ?? 'action.addPoint';
+      pointAddButton.setAttribute('data-i18n', addKey);
       pointAddButton.textContent = pointPanel.addLabel ?? t(addKey);
-      if (pointPanel.onAdd) {
-        pointAddButton.addEventListener("click", () => {
-          if (!pointAddButton?.disabled) {
+      if(pointPanel.onAdd) {
+        pointAddButton.addEventListener('click', () => {
+          if(!pointAddButton?.disabled) {
             pointPanel.onAdd?.();
           }
         });
@@ -545,8 +528,8 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       addWrap.appendChild(pointAddButton);
       panel.appendChild(addWrap);
     }
-    if (container.parentElement) {
-      container.insertAdjacentElement("afterend", panel);
+    if(container.parentElement) {
+      container.insertAdjacentElement('afterend', panel);
     } else {
       container.appendChild(panel);
     }
@@ -555,9 +538,9 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   createPointPanel();
   const renderPointTable = (
     rows: CurvePointTableRow[],
-    tableOptions?: Partial<Omit<CurvePointTableOptions, "container">>
+    tableOptions?: Partial<Omit<CurvePointTableOptions, 'container'>>
   ) => {
-    if (!pointTable) {
+    if(!pointTable) {
       return;
     }
     renderCurvePointTable(rows, {
@@ -566,8 +549,8 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       container: pointTable
     });
   };
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
+  const ctx = canvas.getContext('2d');
+  if(!ctx) {
     const fallbackX = resolveRange(options.xRange, [0, 1]);
     const fallbackY = resolveRange(options.yRange, [0, 1]);
     return {
@@ -603,7 +586,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   const maintainAspect = options.maintainAspect ?? true;
   const limitX = options.limitX ?? true;
   const limitY = options.limitY ?? true;
-  let drawMode = options.drawMode ?? "curve";
+  let drawMode = options.drawMode ?? 'curve';
   let closed = options.closed ?? false;
   const tooltipLabel = options.tooltipLabel;
   let xRange: [number, number] = resolveRange(options.xRange, [0, 1]);
@@ -612,87 +595,75 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   let viewYRange: [number, number] = [...yRange];
 
   const updatePointPanelState = () => {
-    if (!pointAddButton) {
+    if(!pointAddButton) {
       return;
     }
     pointAddButton.disabled = readOnly || !pointPanel?.onAdd;
   };
   updatePointPanelState();
 
-  const resolveAxisFont = () =>
-    `10px ${getComputedStyle(container).fontFamily || "Segoe UI"}`;
+  const resolveAxisFont = () => `10px ${getComputedStyle(container).fontFamily || 'Segoe UI'}`;
 
   const getTargetAspect = () => {
-    if (Number.isFinite(options.aspectRatio) && (options.aspectRatio ?? 0) > 0) {
+    if(Number.isFinite(options.aspectRatio) && (options.aspectRatio ?? 0) > 0) {
       return Math.max(1.0e-6, options.aspectRatio as number);
     }
     const rect = canvas.getBoundingClientRect();
     const targetWidth = (options.aspectSize?.width ?? rect.width) - basePadding * 2;
     const targetHeight = (options.aspectSize?.height ?? rect.height) - basePadding - topPadding;
-    return Math.max(
-      1.0e-6,
-      targetWidth / Math.max(1.0e-6, targetHeight)
-    );
+    return Math.max(1.0e-6, targetWidth / Math.max(1.0e-6, targetHeight));
   };
 
   const clampRangeToDomain = (range: [number, number], domain: [number, number]) => {
     let [min, max] = range;
     const span = Math.max(max - min, 1.0e-6);
     const domSpan = Math.max(domain[1] - domain[0], 1.0e-6);
-    if (span >= domSpan) {
+    if(span >= domSpan) {
       return [domain[0], domain[1]] as [number, number];
     }
-    if (min < domain[0]) {
+    if(min < domain[0]) {
       min = domain[0];
       max = min + span;
     }
-    if (max > domain[1]) {
+    if(max > domain[1]) {
       max = domain[1];
       min = max - span;
     }
     return [min, max] as [number, number];
   };
 
-  const setViewRanges = (
-    nextX: [number, number],
-    nextY: [number, number],
-    anchor?: { x: number; y: number }
-  ) => {
+  const setViewRanges = (nextX: [number, number], nextY: [number, number], anchor?: { x: number; y: number }) => {
     let xMin = Math.min(nextX[0], nextX[1]);
     let xMax = Math.max(nextX[0], nextX[1]);
     let yMin = Math.min(nextY[0], nextY[1]);
     let yMax = Math.max(nextY[0], nextY[1]);
-    if (maintainAspect) {
+    if(maintainAspect) {
       const aspect = getTargetAspect();
       let spanX = Math.max(xMax - xMin, 1.0e-6);
       let spanY = Math.max(yMax - yMin, 1.0e-6);
       let centerX = anchor?.x ?? (xMin + xMax) * 0.5;
       let centerY = anchor?.y ?? (yMin + yMax) * 0.5;
-      if (spanX / spanY > aspect) {
+      if(spanX / spanY > aspect) {
         spanY = spanX / aspect;
       } else {
         spanX = spanY * aspect;
       }
-      if (limitX || limitY) {
-        const domainSpanX = limitX
-          ? Math.max(xRange[1] - xRange[0], 1.0e-6)
-          : Number.POSITIVE_INFINITY;
-        const domainSpanY = limitY
-          ? Math.max(yRange[1] - yRange[0], 1.0e-6)
-          : Number.POSITIVE_INFINITY;
+      if(limitX || limitY) {
+        const domainSpanX = limitX ? Math.max(xRange[1] - xRange[0], 1.0e-6) : Number.POSITIVE_INFINITY;
+        const domainSpanY = limitY ? Math.max(yRange[1] - yRange[0], 1.0e-6) : Number.POSITIVE_INFINITY;
         const maxSpanY = Math.min(domainSpanY, domainSpanX / aspect);
         const maxSpanX = maxSpanY * aspect;
-        if (spanY > maxSpanY) {
+        if(spanY > maxSpanY) {
           spanY = maxSpanY;
           spanX = maxSpanX;
         }
       }
       const halfX = spanX * 0.5;
       const halfY = spanY * 0.5;
-      if (limitX) {
+      if(limitX) {
         centerX = clamp(centerX, xRange[0] + halfX, xRange[1] - halfX);
       }
-      if (limitY) {
+      if(limitY) {
         centerY = clamp(centerY, yRange[0] + halfY, yRange[1] - halfY);
       }
       xMin = centerX - halfX;
@@ -700,10 +671,10 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       yMin = centerY - halfY;
       yMax = centerY + halfY;
     } else {
-      if (limitX) {
+      if(limitX) {
         [xMin, xMax] = clampRangeToDomain([xMin, xMax], xRange);
       }
-      if (limitY) {
+      if(limitY) {
         [yMin, yMax] = clampRangeToDomain([yMin, yMax], yRange);
       }
     }
@@ -716,10 +687,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     x: viewXRange,
     y: viewYRange
   });
-  const withPlotClip = (
-    layout: ReturnType<typeof getLayout>,
-    drawFn: () => void
-  ) => {
+  const withPlotClip = (layout: ReturnType<typeof getLayout>, drawFn: () => void) => {
     ctx.save();
     ctx.beginPath();
     ctx.rect(layout.paddingLeft, layout.paddingTop, layout.innerWidth, layout.innerHeight);
@@ -727,11 +695,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     drawFn();
     ctx.restore();
   };
-  const zoomViewRanges = (
-    factor: number,
-    anchorX?: number,
-    anchorY?: number
-  ) => {
+  const zoomViewRanges = (factor: number, anchorX?: number, anchorY?: number) => {
     const view = getViewRanges();
     const ax = anchorX ?? (view.x[0] + view.x[1]) * 0.5;
     const ay = anchorY ?? (view.y[0] + view.y[1]) * 0.5;
@@ -752,7 +716,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     const spanY = yRange[1] - yRange[0];
     const centerX = (xRange[0] + xRange[1]) * 0.5;
     const centerY = (yRange[0] + yRange[1]) * 0.5;
-    if (maintainAspect) {
+    if(maintainAspect) {
       const span = Math.max(spanX, spanY, 1.0e-6);
       const nextX: [number, number] = [centerX - span * 0.5, centerX + span * 0.5];
       const nextY: [number, number] = [centerY - span * 0.5, centerY + span * 0.5];
@@ -763,7 +727,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const fitViewToPoints = () => {
-    if (!points.length) {
+    if(!points.length) {
       resetViewRanges();
       return;
     }
@@ -772,7 +736,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     let minY = Number.POSITIVE_INFINITY;
     let maxY = Number.NEGATIVE_INFINITY;
     points.forEach((point) => {
-      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      if(!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
         return;
       }
       minX = Math.min(minX, point.x);
@@ -780,7 +744,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       minY = Math.min(minY, point.y);
       maxY = Math.max(maxY, point.y);
     });
-    if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    if(!Number.isFinite(minX) || !Number.isFinite(minY)) {
       resetViewRanges();
       return;
     }
@@ -804,9 +768,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   let curveSampler: ((x: number) => number) | null = null;
   let animationFrame = 0;
   let hoverIndex: number | null = null;
-  let hoverLinePoint:
-    | { x: number; y: number; dataX: number; dataY: number }
-    | null = null;
+  let hoverLinePoint: { x: number; y: number; dataX: number; dataY: number } | null = null;
   let activeIndex: number | null = null;
   let activePointerId: number | null = null;
   let dragStart = { x: 0, y: 0 };
@@ -825,7 +787,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   }> = [];
 
   const scheduleDraw = () => {
-    if (animationFrame) {
+    if(animationFrame) {
       return;
     }
     animationFrame = window.requestAnimationFrame(() => {
@@ -850,7 +812,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       ctx.save();
       ctx.font = resolveAxisFont();
       let maxWidth = 0;
-      for (let yValue = yStart; yValue <= view.y[1] + yStep * 0.5; yValue += yStep) {
+      for(let yValue = yStart; yValue <= view.y[1] + yStep * 0.5; yValue += yStep) {
         const label = formatTickValue(yValue, yStep);
         maxWidth = Math.max(maxWidth, ctx.measureText(label).width);
       }
@@ -871,9 +833,9 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     let scaleY = innerHeight / spanY;
     let offsetX = paddingLeft - view.x[0] * scaleX;
     let offsetY = paddingTop + innerHeight + view.y[0] * scaleY;
-    if (maintainAspect) {
-      const targetWidth = (options.aspectSize?.width ?? innerWidth);
-      const targetHeight = (options.aspectSize?.height ?? innerHeight);
+    if(maintainAspect) {
+      const targetWidth = options.aspectSize?.width ?? innerWidth;
+      const targetHeight = options.aspectSize?.height ?? innerHeight;
       const aspect = Math.max(1.0e-6, targetWidth / Math.max(1.0e-6, targetHeight));
       const scale = Math.min(scaleX, scaleY);
       scaleX = scaleY = scale;
@@ -903,14 +865,10 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     };
   };
 
-  const toCanvasX = (x: number, layout: ReturnType<typeof getLayout>) =>
-    layout.offsetX + x * layout.scaleX;
-  const toCanvasY = (y: number, layout: ReturnType<typeof getLayout>) =>
-    layout.offsetY - y * layout.scaleY;
-  const toDataX = (x: number, layout: ReturnType<typeof getLayout>) =>
-    (x - layout.offsetX) / layout.scaleX;
-  const toDataY = (y: number, layout: ReturnType<typeof getLayout>) =>
-    (layout.offsetY - y) / layout.scaleY;
+  const toCanvasX = (x: number, layout: ReturnType<typeof getLayout>) => layout.offsetX + x * layout.scaleX;
+  const toCanvasY = (y: number, layout: ReturnType<typeof getLayout>) => layout.offsetY - y * layout.scaleY;
+  const toDataX = (x: number, layout: ReturnType<typeof getLayout>) => (x - layout.offsetX) / layout.scaleX;
+  const toDataY = (y: number, layout: ReturnType<typeof getLayout>) => (layout.offsetY - y) / layout.scaleY;
 
   const clampToDomain = (point: CurveEditorPoint): CurveEditorPoint => ({
     x: limitX ? clamp(point.x, xRange[0], xRange[1]) : point.x,
@@ -930,7 +888,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       y: next.y,
       role: next.role
     });
-    if (options.constrainPoint) {
+    if(options.constrainPoint) {
       point = options.constrainPoint(index, point, current);
     }
     point = clampToView(point);
@@ -942,8 +900,8 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     layout: ReturnType<typeof getLayout>,
     point: { x: number; y: number; dataX: number; dataY: number } | null
   ) => {
-    if (readOnly || !point) {
-      tooltip.classList.add("hidden");
+    if(readOnly || !point) {
+      tooltip.classList.add('hidden');
       return;
     }
     const viewRanges = getViewRanges();
@@ -952,41 +910,40 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     const label = tooltipLabel
       ? tooltipLabel(point.dataX, point.dataY)
       : `r: ${formatHoverValue(point.dataX, xSpan)}  v: ${formatHoverValue(point.dataY, ySpan)}`;
-    if (!label) {
-      tooltip.classList.add("hidden");
+    if(!label) {
+      tooltip.classList.add('hidden');
       return;
     }
     tooltip.textContent = label;
     tooltip.style.left = `${point.x + layout.canvasOffsetX}px`;
     tooltip.style.top = `${point.y + layout.canvasOffsetY}px`;
-    tooltip.classList.remove("hidden");
+    tooltip.classList.remove('hidden');
   };
 
   const updateCursor = () => {
-    if (readOnly) {
-      canvas.style.cursor = "default";
+    if(readOnly) {
+      canvas.style.cursor = 'default';
       return;
     }
-    if (isPanning) {
-      canvas.style.cursor = "grabbing";
+    if(isPanning) {
+      canvas.style.cursor = 'grabbing';
       return;
     }
-    if (activeIndex !== null) {
-      canvas.style.cursor = "grabbing";
+    if(activeIndex !== null) {
+      canvas.style.cursor = 'grabbing';
       return;
     }
-    if (hoverIndex !== null) {
-      canvas.style.cursor = "grab";
+    if(hoverIndex !== null) {
+      canvas.style.cursor = 'grab';
       return;
     }
-    canvas.style.cursor = "crosshair";
+    canvas.style.cursor = 'crosshair';
   };
 
-
   const drawGrid = (layout: ReturnType<typeof getLayout>) => {
-    const gridColor = getCssVar(container, "--color-border", "#2b3540");
-    const axisColor = getCssVar(container, "--color-muted-2", "#9fb1c4");
-    const labelColor = getCssVar(container, "--color-muted", "#c8d0d8");
+    const gridColor = getCssVar(container, '--color-border', '#2b3540');
+    const axisColor = getCssVar(container, '--color-muted-2', '#9fb1c4');
+    const labelColor = getCssVar(container, '--color-muted', '#c8d0d8');
     const maxXTicks = Math.max(2, Math.floor(layout.innerWidth / axisLabelSpacing));
     const maxYTicks = Math.max(2, Math.floor(layout.innerHeight / axisLabelSpacingY));
     const viewRanges = getViewRanges();
@@ -1001,12 +958,12 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     ctx.lineWidth = 1;
     ctx.globalAlpha = 0.6;
     ctx.beginPath();
-    for (let xValue = xStart; xValue <= viewRanges.x[1] + xStep * 0.5; xValue += xStep) {
+    for(let xValue = xStart; xValue <= viewRanges.x[1] + xStep * 0.5; xValue += xStep) {
       const x = toCanvasX(xValue, layout);
       ctx.moveTo(x, layout.paddingTop);
       ctx.lineTo(x, layout.height - layout.paddingBottom);
     }
-    for (let yValue = yStart; yValue <= viewRanges.y[1] + yStep * 0.5; yValue += yStep) {
+    for(let yValue = yStart; yValue <= viewRanges.y[1] + yStep * 0.5; yValue += yStep) {
       const y = toCanvasY(yValue, layout);
       ctx.moveTo(layout.paddingLeft, y);
       ctx.lineTo(layout.width - layout.paddingRight, y);
@@ -1022,26 +979,24 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
 
     ctx.fillStyle = labelColor;
     ctx.font = resolveAxisFont();
-    ctx.textBaseline = "top";
-    ctx.textAlign = "center";
-    const insideGridX = (x: number) =>
-      x >= layout.paddingLeft - 0.5 && x <= layout.width - layout.paddingRight + 0.5;
-    const insideGridY = (y: number) =>
-      y >= layout.paddingTop - 0.5 && y <= layout.height - layout.paddingBottom + 0.5;
-    for (let xValue = xStart; xValue <= viewRanges.x[1] + xStep * 0.5; xValue += xStep) {
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'center';
+    const insideGridX = (x: number) => x >= layout.paddingLeft - 0.5 && x <= layout.width - layout.paddingRight + 0.5;
+    const insideGridY = (y: number) => y >= layout.paddingTop - 0.5 && y <= layout.height - layout.paddingBottom + 0.5;
+    for(let xValue = xStart; xValue <= viewRanges.x[1] + xStep * 0.5; xValue += xStep) {
       const x = toCanvasX(xValue, layout);
-      if (!insideGridX(x)) {
+      if(!insideGridX(x)) {
         continue;
       }
       const label = formatTickValue(xValue, xStep);
       ctx.fillText(label, x, layout.height - layout.paddingBottom + 4);
     }
 
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "right";
-    for (let yValue = yStart; yValue <= viewRanges.y[1] + yStep * 0.5; yValue += yStep) {
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    for(let yValue = yStart; yValue <= viewRanges.y[1] + yStep * 0.5; yValue += yStep) {
       const y = toCanvasY(yValue, layout);
-      if (!insideGridY(y)) {
+      if(!insideGridY(y)) {
         continue;
       }
       const label = formatTickValue(yValue, yStep);
@@ -1050,17 +1005,17 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const drawCurve = (layout: ReturnType<typeof getLayout>) => {
-    if (!curveSampler || points.length < 2) {
+    if(!curveSampler || points.length < 2) {
       curveSamplePoints = [];
       return;
     }
     const sampler = curveSampler;
-    if (!sampler) {
+    if(!sampler) {
       curveSamplePoints = [];
       return;
     }
     const drawLine = () => {
-      const curveColor = getCssVar(container, "--color-accent", "#4f9dff");
+      const curveColor = getCssVar(container, '--color-accent', '#4f9dff');
       ctx.strokeStyle = curveColor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -1069,7 +1024,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       const xStart = viewRanges.x[0];
       const xEnd = viewRanges.x[1];
       const xSpan = xEnd - xStart;
-      for (let i = 0; i <= curveSamples; i += 1) {
+      for(let i = 0; i <= curveSamples; i += 1) {
         const t = i / curveSamples;
         const x = xStart + xSpan * t;
         const yRaw = sampler(x);
@@ -1078,7 +1033,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
         const px = toCanvasX(x, layout);
         const py = toCanvasY(y, layout);
         samples.push({ x: px, y: py, dataX: x, dataY: y });
-        if (i === 0) {
+        if(i === 0) {
           ctx.moveTo(px, py);
         } else {
           ctx.lineTo(px, py);
@@ -1091,25 +1046,25 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const drawPolyline = (layout: ReturnType<typeof getLayout>) => {
-    if (points.length < 2) {
+    if(points.length < 2) {
       curveSamplePoints = [];
       return;
     }
     const drawLine = () => {
-      const curveColor = getCssVar(container, "--color-accent", "#4f9dff");
+      const curveColor = getCssVar(container, '--color-accent', '#4f9dff');
       ctx.strokeStyle = curveColor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       points.forEach((point, index) => {
         const px = toCanvasX(point.x, layout);
         const py = toCanvasY(point.y, layout);
-        if (index === 0) {
+        if(index === 0) {
           ctx.moveTo(px, py);
         } else {
           ctx.lineTo(px, py);
         }
       });
-      if (closed && points.length > 1) {
+      if(closed && points.length > 1) {
         const first = points[0];
         ctx.lineTo(toCanvasX(first.x, layout), toCanvasY(first.y, layout));
       }
@@ -1127,37 +1082,33 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   const computePchipSlopes = (xs: number[], ys: number[]) => {
     const n = xs.length;
     const slopes = new Array(n).fill(0);
-    if (n < 2) {
+    if(n < 2) {
       return slopes;
     }
     const h: number[] = [];
     const delta: number[] = [];
-    for (let i = 0; i < n - 1; i += 1) {
+    for(let i = 0; i < n - 1; i += 1) {
       const span = xs[i + 1] - xs[i];
       h.push(span);
       delta.push(Math.abs(span) > PCHIP_EPS ? (ys[i + 1] - ys[i]) / span : 0);
     }
-    if (n === 2) {
+    if(n === 2) {
       slopes[0] = delta[0];
       slopes[1] = delta[0];
       return slopes;
     }
     const endpointSlope = (h0: number, h1: number, d0: number, d1: number) => {
       let slope = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
-      if (Math.sign(slope) !== Math.sign(d0)) {
+      if(Math.sign(slope) !== Math.sign(d0)) {
         slope = 0;
-      } else if (Math.sign(d0) !== Math.sign(d1) && Math.abs(slope) > Math.abs(3 * d0)) {
+      } else if(Math.sign(d0) !== Math.sign(d1) && Math.abs(slope) > Math.abs(3 * d0)) {
         slope = 3 * d0;
       }
       return slope;
     };
     slopes[0] = endpointSlope(h[0], h[1], delta[0], delta[1]);
-    for (let i = 1; i < n - 1; i += 1) {
-      if (
-        delta[i - 1] === 0 ||
-        delta[i] === 0 ||
-        Math.sign(delta[i - 1]) !== Math.sign(delta[i])
-      ) {
+    for(let i = 1; i < n - 1; i += 1) {
+      if(delta[i - 1] === 0 || delta[i] === 0 || Math.sign(delta[i - 1]) !== Math.sign(delta[i])) {
         slopes[i] = 0;
       } else {
         const w1 = 2 * h[i] + h[i - 1];
@@ -1171,27 +1122,27 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
 
   const evalPchip = (value: number, xs: number[], ys: number[], slopes: number[]) => {
     const n = xs.length;
-    if (n === 0) {
+    if(n === 0) {
       return 0;
     }
-    if (value <= xs[0]) {
+    if(value <= xs[0]) {
       return ys[0];
     }
-    if (value >= xs[n - 1]) {
+    if(value >= xs[n - 1]) {
       return ys[n - 1];
     }
     let low = 0;
     let high = n - 1;
-    while (high - low > 1) {
+    while(high - low > 1) {
       const mid = Math.floor((low + high) / 2);
-      if (value < xs[mid]) {
+      if(value < xs[mid]) {
         high = mid;
       } else {
         low = mid;
       }
     }
     const h = xs[low + 1] - xs[low];
-    if (h <= 0) {
+    if(h <= 0) {
       return ys[low];
     }
     const t = (value - xs[low]) / h;
@@ -1205,25 +1156,25 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const drawPchip = (layout: ReturnType<typeof getLayout>) => {
-    if (points.length < 2) {
+    if(points.length < 2) {
       curveSamplePoints = [];
       return;
     }
     const closedPoints = points.map((point) => ({ ...point }));
     const first = closedPoints[0];
     const last = closedPoints[closedPoints.length - 1];
-    if (closed && (Math.abs(first.x - last.x) > PCHIP_EPS || Math.abs(first.y - last.y) > PCHIP_EPS)) {
+    if(closed && (Math.abs(first.x - last.x) > PCHIP_EPS || Math.abs(first.y - last.y) > PCHIP_EPS)) {
       closedPoints.push({ ...first });
     }
     const count = closedPoints.length;
-    if (count < 2) {
+    if(count < 2) {
       curveSamplePoints = [];
       return;
     }
     const xs: number[] = [];
     const ysX: number[] = [];
     const ysY: number[] = [];
-    for (let i = 0; i < count; i += 1) {
+    for(let i = 0; i < count; i += 1) {
       xs.push(count > 1 ? i / (count - 1) : 0);
       ysX.push(closedPoints[i].x);
       ysY.push(closedPoints[i].y);
@@ -1232,18 +1183,18 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     const slopesY = computePchipSlopes(xs, ysY);
     const drawLine = () => {
       const samples: Array<{ x: number; y: number; dataX: number; dataY: number }> = [];
-      const curveColor = getCssVar(container, "--color-accent", "#4f9dff");
+      const curveColor = getCssVar(container, '--color-accent', '#4f9dff');
       ctx.strokeStyle = curveColor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      for (let i = 0; i <= curveSamples; i += 1) {
+      for(let i = 0; i <= curveSamples; i += 1) {
         const t = i / curveSamples;
         const x = evalPchip(t, xs, ysX, slopesX);
         const y = evalPchip(t, xs, ysY, slopesY);
         const px = toCanvasX(x, layout);
         const py = toCanvasY(y, layout);
         samples.push({ x: px, y: py, dataX: x, dataY: y });
-        if (i === 0) {
+        if(i === 0) {
           ctx.moveTo(px, py);
         } else {
           ctx.lineTo(px, py);
@@ -1256,22 +1207,22 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const drawCedit = (layout: ReturnType<typeof getLayout>) => {
-    if (points.length < 4) {
+    if(points.length < 4) {
       curveSamplePoints = [];
       return;
     }
     const drawLine = () => {
-      const curveColor = getCssVar(container, "--color-accent", "#4f9dff");
+      const curveColor = getCssVar(container, '--color-accent', '#4f9dff');
       ctx.strokeStyle = curveColor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       const samples: Array<{ x: number; y: number; dataX: number; dataY: number }> = [];
-      for (let i = 0; i + 3 < points.length; i += 3) {
+      for(let i = 0; i + 3 < points.length; i += 3) {
         const p0 = points[i];
         const p1 = points[i + 1];
         const p2 = points[i + 2];
         const p3 = points[i + 3];
-        if (i === 0) {
+        if(i === 0) {
           ctx.moveTo(toCanvasX(p0.x, layout), toCanvasY(p0.y, layout));
         }
         ctx.bezierCurveTo(
@@ -1283,21 +1234,13 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
           toCanvasY(p3.y, layout)
         );
         const steps = Math.max(6, Math.round(curveSamples / Math.max(1, points.length)));
-        for (let j = 0; j <= steps; j += 1) {
+        for(let j = 0; j <= steps; j += 1) {
           const t = j / steps;
           const omt = 1 - t;
           const omt2 = omt * omt;
           const t2 = t * t;
-          const bx =
-            omt2 * omt * p0.x +
-            3 * omt2 * t * p1.x +
-            3 * omt * t2 * p2.x +
-            t2 * t * p3.x;
-          const by =
-            omt2 * omt * p0.y +
-            3 * omt2 * t * p1.y +
-            3 * omt * t2 * p2.y +
-            t2 * t * p3.y;
+          const bx = omt2 * omt * p0.x + 3 * omt2 * t * p1.x + 3 * omt * t2 * p2.x + t2 * t * p3.x;
+          const by = omt2 * omt * p0.y + 3 * omt2 * t * p1.y + 3 * omt * t2 * p2.y + t2 * t * p3.y;
           samples.push({
             x: toCanvasX(bx, layout),
             y: toCanvasY(by, layout),
@@ -1313,29 +1256,29 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const drawHandles = (layout: ReturnType<typeof getLayout>) => {
-    if (!points.length) {
+    if(!points.length) {
       return;
     }
     const drawLines = () => {
-      const lineColor = getCssVar(container, "--color-muted-2", "#9fb1c4");
+      const lineColor = getCssVar(container, '--color-muted-2', '#9fb1c4');
       ctx.strokeStyle = lineColor;
       ctx.lineWidth = 1;
       ctx.globalAlpha = 0.6;
       points.forEach((point, index) => {
-        if (point.role !== "anchor") {
+        if(point.role !== 'anchor') {
           return;
         }
         const px = toCanvasX(point.x, layout);
         const py = toCanvasY(point.y, layout);
         const prev = points[index - 1];
-        if (prev?.role === "handle") {
+        if(prev?.role === 'handle') {
           ctx.beginPath();
           ctx.moveTo(px, py);
           ctx.lineTo(toCanvasX(prev.x, layout), toCanvasY(prev.y, layout));
           ctx.stroke();
         }
         const next = points[index + 1];
-        if (next?.role === "handle") {
+        if(next?.role === 'handle') {
           ctx.beginPath();
           ctx.moveTo(px, py);
           ctx.lineTo(toCanvasX(next.x, layout), toCanvasY(next.y, layout));
@@ -1348,17 +1291,17 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const drawPoints = (layout: ReturnType<typeof getLayout>) => {
-    const pointFill = getCssVar(container, "--color-panel", "#0f141a");
-    const pointStroke = getCssVar(container, "--color-accent", "#4f9dff");
-    const activeStroke = getCssVar(container, "--color-text", "#e7ecf2");
-    const handleStroke = getCssVar(container, "--color-muted-2", "#9fb1c4");
-    const handleFill = getCssVar(container, "--color-panel-2", "#141b22");
+    const pointFill = getCssVar(container, '--color-panel', '#0f141a');
+    const pointStroke = getCssVar(container, '--color-accent', '#4f9dff');
+    const activeStroke = getCssVar(container, '--color-text', '#e7ecf2');
+    const handleStroke = getCssVar(container, '--color-muted-2', '#9fb1c4');
+    const handleFill = getCssVar(container, '--color-panel-2', '#141b22');
     const drawDots = () => {
       points.forEach((point, index) => {
         const px = toCanvasX(point.x, layout);
         const py = toCanvasY(point.y, layout);
         const isActive = index === activeIndex || index === hoverIndex;
-        const isHandle = point.role === "handle";
+        const isHandle = point.role === 'handle';
         const baseRadius = isHandle ? Math.max(2, pointRadius - 1.5) : pointRadius;
         const radius = isActive ? baseRadius + 1.5 : baseRadius;
         ctx.beginPath();
@@ -1375,27 +1318,27 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
 
   const draw = () => {
     const layout = getLayout();
-    if (layout.width <= 2 || layout.height <= 2) {
+    if(layout.width <= 2 || layout.height <= 2) {
       return;
     }
     const dpr = window.devicePixelRatio || 1;
     const targetWidth = Math.max(1, Math.floor(layout.width * dpr));
     const targetHeight = Math.max(1, Math.floor(layout.height * dpr));
-    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+    if(canvas.width !== targetWidth || canvas.height !== targetHeight) {
       canvas.width = targetWidth;
       canvas.height = targetHeight;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const bg = getCssVar(container, "--color-panel-3", "#182028");
+    const bg = getCssVar(container, '--color-panel-3', '#182028');
     ctx.clearRect(0, 0, layout.width, layout.height);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, layout.width, layout.height);
     drawGrid(layout);
-    if (drawMode === "polyline") {
+    if(drawMode === 'polyline') {
       drawPolyline(layout);
-    } else if (drawMode === "pchip") {
+    } else if(drawMode === 'pchip') {
       drawPchip(layout);
-    } else if (drawMode === "cedit") {
+    } else if(drawMode === 'cedit') {
       drawCedit(layout);
     } else {
       drawCurve(layout);
@@ -1416,9 +1359,9 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       const dx = px - x;
       const dy = py - y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      const isHandle = point.role === "handle";
+      const isHandle = point.role === 'handle';
       const hitRadius = (isHandle ? Math.max(2, pointRadius - 1.5) : pointRadius) + 4;
-      if (dist <= hitRadius && dist < bestDist) {
+      if(dist <= hitRadius && dist < bestDist) {
         bestDist = dist;
         bestIndex = index;
       }
@@ -1427,7 +1370,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const findCurveSample = (event: MouseEvent) => {
-    if (!curveSamplePoints.length) {
+    if(!curveSamplePoints.length) {
       return null;
     }
     const layout = getLayout();
@@ -1436,11 +1379,11 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     let best: { x: number; y: number; dataX: number; dataY: number } | null = null;
     let bestDist = Number.POSITIVE_INFINITY;
     const threshold = 8;
-    for (const sample of curveSamplePoints) {
+    for(const sample of curveSamplePoints) {
       const dx = sample.x - x;
       const dy = sample.y - y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist <= threshold && dist < bestDist) {
+      if(dist <= threshold && dist < bestDist) {
         bestDist = dist;
         best = sample;
       }
@@ -1449,24 +1392,29 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const updatePointAtEvent = (event: PointerEvent, commit: boolean) => {
-    if (activeIndex === null) {
+    if(activeIndex === null) {
       return;
     }
     const layout = getLayout();
     const x = event.clientX - layout.rect.left;
     const y = event.clientY - layout.rect.top;
-    const nextPoint = resolvePoint(activeIndex, {
-      x: toDataX(x, layout),
-      y: toDataY(y, layout)
-    }, points);
-    const nextPoints = points.map((point, index) =>
-      index === activeIndex ? nextPoint : point
+    const nextPoint = resolvePoint(
+      activeIndex,
+      {
+        x: toDataX(x, layout),
+        y: toDataY(y, layout)
+      },
+      points
     );
+    const nextPoints = points.map((point, index) => (index === activeIndex ? nextPoint : point));
     points = nextPoints;
-    options.onChange?.(points.map((point) => ({ ...point })), {
-      commit,
-      source: "drag"
-    });
+    options.onChange?.(
+      points.map((point) => ({ ...point })),
+      {
+        commit,
+        source: 'drag'
+      }
+    );
     const point = points[activeIndex];
     updateTooltip(layout, {
       x: toCanvasX(point.x, layout),
@@ -1477,18 +1425,11 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     scheduleDraw();
   };
 
-  const distanceToSegment = (
-    px: number,
-    py: number,
-    ax: number,
-    ay: number,
-    bx: number,
-    by: number
-  ) => {
+  const distanceToSegment = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
     const dx = bx - ax;
     const dy = by - ay;
     const lenSq = dx * dx + dy * dy;
-    if (lenSq <= 1.0e-8) {
+    if(lenSq <= 1.0e-8) {
       const dpx = px - ax;
       const dpy = py - ay;
       return Math.sqrt(dpx * dpx + dpy * dpy);
@@ -1503,7 +1444,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const resolvePolylineInsertIndex = (layout: ReturnType<typeof getLayout>, x: number, y: number) => {
-    if (points.length < 2) {
+    if(points.length < 2) {
       return points.length;
     }
     const count = points.length;
@@ -1511,7 +1452,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     const segmentCount = closed ? count : lastIndex;
     let bestIndex = count;
     let bestDist = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < segmentCount; i += 1) {
+    for(let i = 0; i < segmentCount; i += 1) {
       const nextIndex = i === lastIndex ? 0 : i + 1;
       const start = points[i];
       const end = points[nextIndex];
@@ -1520,7 +1461,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       const bx = toCanvasX(end.x, layout);
       const by = toCanvasY(end.y, layout);
       const dist = distanceToSegment(x, y, ax, ay, bx, by);
-      if (dist < bestDist) {
+      if(dist < bestDist) {
         bestDist = dist;
         bestIndex = nextIndex === 0 ? count : nextIndex;
       }
@@ -1529,7 +1470,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const addPointAtEvent = (event: MouseEvent) => {
-    if (!allowAdd || readOnly) {
+    if(!allowAdd || readOnly) {
       return;
     }
     const layout = getLayout();
@@ -1539,24 +1480,24 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       x: toDataX(x, layout),
       y: toDataY(y, layout)
     };
-    if (limitX) {
+    if(limitX) {
       point.x = clamp(point.x, xRange[0], xRange[1]);
     }
-    if (limitY) {
+    if(limitY) {
       point.y = clamp(point.y, yRange[0], yRange[1]);
     }
     let insertAt = points.length;
-    if (drawMode === "polyline") {
+    if(drawMode === 'polyline') {
       insertAt = resolvePolylineInsertIndex(layout, x, y);
     } else {
       const insertIndex = points.findIndex((current) => current.x > point.x);
       insertAt = insertIndex === -1 ? points.length : insertIndex;
     }
-    if (options.constrainPoint) {
+    if(options.constrainPoint) {
       const preview = points.map((current) => ({ ...current }));
       preview.splice(insertAt, 0, point);
       point = options.constrainPoint(insertAt, point, preview);
-      if (limitX || limitY) {
+      if(limitX || limitY) {
         point = {
           x: limitX ? clamp(point.x, xRange[0], xRange[1]) : point.x,
           y: limitY ? clamp(point.y, yRange[0], yRange[1]) : point.y
@@ -1564,33 +1505,39 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       }
     }
     const nextPoints = points.map((current) => ({ ...current }));
-    if (insertAt >= nextPoints.length) {
+    if(insertAt >= nextPoints.length) {
       nextPoints.push(point);
     } else {
       nextPoints.splice(insertAt, 0, point);
     }
     points = nextPoints;
-    options.onChange?.(points.map((value) => ({ ...value })), {
-      commit: true,
-      source: "add",
-      index: insertAt
-    });
+    options.onChange?.(
+      points.map((value) => ({ ...value })),
+      {
+        commit: true,
+        source: 'add',
+        index: insertAt
+      }
+    );
     scheduleDraw();
   };
 
   const removePointAtIndex = (index: number) => {
-    if (!allowRemove || readOnly || points.length <= minPoints) {
+    if(!allowRemove || readOnly || points.length <= minPoints) {
       return;
     }
     const nextPoints = points.filter((_, idx) => idx !== index).map((value) => ({ ...value }));
     points = nextPoints;
     hoverIndex = null;
     activeIndex = null;
-    options.onChange?.(points.map((value) => ({ ...value })), {
-      commit: true,
-      source: "remove",
-      index
-    });
+    options.onChange?.(
+      points.map((value) => ({ ...value })),
+      {
+        commit: true,
+        source: 'remove',
+        index
+      }
+    );
     scheduleDraw();
   };
 
@@ -1605,33 +1552,27 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const updatePan = (event: PointerEvent) => {
-    if (!isPanning || panPointerId !== event.pointerId) {
+    if(!isPanning || panPointerId !== event.pointerId) {
       return;
     }
     const layout = getLayout();
-    if (maintainAspect) {
+    if(maintainAspect) {
       const scale = Math.min(layout.scaleX, layout.scaleY);
       const dx = -(event.clientX - panStart.x) / scale;
       const dy = (event.clientY - panStart.y) / scale;
-      setViewRanges(
-        [panStartViewX[0] + dx, panStartViewX[1] + dx],
-        [panStartViewY[0] + dy, panStartViewY[1] + dy]
-      );
+      setViewRanges([panStartViewX[0] + dx, panStartViewX[1] + dx], [panStartViewY[0] + dy, panStartViewY[1] + dy]);
     } else {
       const dx = -(event.clientX - panStart.x) / layout.scaleX;
       const dy = (event.clientY - panStart.y) / layout.scaleY;
-      setViewRanges(
-        [panStartViewX[0] + dx, panStartViewX[1] + dx],
-        [panStartViewY[0] + dy, panStartViewY[1] + dy]
-      );
+      setViewRanges([panStartViewX[0] + dx, panStartViewX[1] + dx], [panStartViewY[0] + dy, panStartViewY[1] + dy]);
     }
   };
 
   const stopPan = (event?: PointerEvent) => {
-    if (!isPanning || (event && panPointerId !== event.pointerId)) {
+    if(!isPanning || (event && panPointerId !== event.pointerId)) {
       return;
     }
-    if (panPointerId !== null && event) {
+    if(panPointerId !== null && event) {
       canvas.releasePointerCapture(panPointerId);
     }
     isPanning = false;
@@ -1639,40 +1580,40 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     updateCursor();
   };
 
-  controls.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) {
+  controls.addEventListener('click', (event) => {
+    if(!(event.target instanceof Element)) {
       return;
     }
-    const button = event.target.closest<HTMLButtonElement>("button[data-curve-zoom]");
-    if (!button) {
+    const button = event.target.closest<HTMLButtonElement>('button[data-curve-zoom]');
+    if(!button) {
       return;
     }
     event.preventDefault();
     const action = button.dataset.curveZoom;
-    if (action === "in") {
+    if(action === 'in') {
       zoomViewRanges(0.8);
-    } else if (action === "out") {
+    } else if(action === 'out') {
       zoomViewRanges(1.25);
-    } else if (action === "reset") {
+    } else if(action === 'reset') {
       fitViewToPoints();
     }
   });
 
   const onPointerDown = (event: PointerEvent) => {
-    if (event.button !== 0) {
+    if(event.button !== 0) {
       return;
     }
     const index = findPointIndex(event);
     hoverIndex = index;
     updateCursor();
-    if (index === null) {
+    if(index === null) {
       startPan(event);
       return;
     }
-    if (readOnly) {
+    if(readOnly) {
       return;
     }
-    if (event.altKey) {
+    if(event.altKey) {
       removePointAtIndex(index);
       return;
     }
@@ -1685,15 +1626,15 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const onPointerMove = (event: PointerEvent) => {
-    if (isPanning && panPointerId === event.pointerId) {
+    if(isPanning && panPointerId === event.pointerId) {
       updatePan(event);
       return;
     }
-    if (activeIndex !== null && activePointerId === event.pointerId) {
+    if(activeIndex !== null && activePointerId === event.pointerId) {
       const dx = event.clientX - dragStart.x;
       const dy = event.clientY - dragStart.y;
-      if (!dragMoved) {
-        if (Math.abs(dx) < dragThreshold && Math.abs(dy) < dragThreshold) {
+      if(!dragMoved) {
+        if(Math.abs(dx) < dragThreshold && Math.abs(dy) < dragThreshold) {
           return;
         }
         dragMoved = true;
@@ -1703,14 +1644,14 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     }
     const index = findPointIndex(event);
     const linePoint = index === null ? findCurveSample(event) : null;
-    if (index !== hoverIndex) {
+    if(index !== hoverIndex) {
       hoverIndex = index;
       updateCursor();
       scheduleDraw();
     }
     hoverLinePoint = linePoint;
     const layout = getLayout();
-    if (hoverIndex !== null) {
+    if(hoverIndex !== null) {
       const point = points[hoverIndex];
       updateTooltip(layout, {
         x: toCanvasX(point.x, layout),
@@ -1718,7 +1659,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
         dataX: point.x,
         dataY: point.y
       });
-    } else if (hoverLinePoint) {
+    } else if(hoverLinePoint) {
       updateTooltip(layout, hoverLinePoint);
     } else {
       updateTooltip(layout, null);
@@ -1726,11 +1667,11 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const stopDrag = (event: PointerEvent) => {
-    if (activePointerId !== event.pointerId) {
+    if(activePointerId !== event.pointerId) {
       return;
     }
-    if (activeIndex !== null) {
-      if (dragMoved) {
+    if(activeIndex !== null) {
+      if(dragMoved) {
         updatePointAtEvent(event, true);
       }
     }
@@ -1741,21 +1682,21 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const onPointerUp = (event: PointerEvent) => {
-    if (isPanning && panPointerId === event.pointerId) {
+    if(isPanning && panPointerId === event.pointerId) {
       stopPan(event);
       return;
     }
-    if (activePointerId === event.pointerId) {
+    if(activePointerId === event.pointerId) {
       canvas.releasePointerCapture(event.pointerId);
     }
     stopDrag(event);
   };
 
   const onPointerLeave = (event: PointerEvent) => {
-    if (isPanning && panPointerId === event.pointerId) {
+    if(isPanning && panPointerId === event.pointerId) {
       stopPan(event);
     }
-    if (activeIndex !== null) {
+    if(activeIndex !== null) {
       stopDrag(event);
       return;
     }
@@ -1767,7 +1708,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const onDoubleClick = (event: MouseEvent) => {
-    if (findPointIndex(event) !== null) {
+    if(findPointIndex(event) !== null) {
       return;
     }
     addPointAtEvent(event);
@@ -1789,27 +1730,27 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   };
 
   const eventBindings: Array<[string, EventListener]> = [
-    ["pointerdown", onPointerDown as EventListener],
-    ["pointermove", onPointerMove as EventListener],
-    ["pointerup", onPointerUp as EventListener],
-    ["pointercancel", onPointerUp as EventListener],
-    ["pointerleave", onPointerLeave as EventListener],
-    ["dblclick", onDoubleClick as EventListener],
-    ["contextmenu", onContextMenu as EventListener]
+    ['pointerdown', onPointerDown as EventListener],
+    ['pointermove', onPointerMove as EventListener],
+    ['pointerup', onPointerUp as EventListener],
+    ['pointercancel', onPointerUp as EventListener],
+    ['pointerleave', onPointerLeave as EventListener],
+    ['dblclick', onDoubleClick as EventListener],
+    ['contextmenu', onContextMenu as EventListener]
   ];
 
   const toggleEvents = (attach: boolean) => {
     eventBindings.forEach(([event, handler]) => {
-      if (attach) {
+      if(attach) {
         canvas.addEventListener(event, handler);
       } else {
         canvas.removeEventListener(event, handler);
       }
     });
-    if (attach) {
-      container.addEventListener("wheel", onWheel as EventListener, { passive: false });
+    if(attach) {
+      container.addEventListener('wheel', onWheel as EventListener, { passive: false });
     } else {
-      container.removeEventListener("wheel", onWheel as EventListener);
+      container.removeEventListener('wheel', onWheel as EventListener);
     }
   };
 
@@ -1824,7 +1765,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
   return {
     setPoints: (nextPoints, options) => {
       points = nextPoints.map((point) => ({ ...point }));
-      if (options?.preserveView && hasInitialFit) {
+      if(options?.preserveView && hasInitialFit) {
         scheduleDraw();
       } else {
         fitViewToPoints();
@@ -1840,20 +1781,20 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
       fitViewToPoints();
     },
     setInteraction: (next) => {
-      if (typeof next.allowAdd === "boolean") {
+      if(typeof next.allowAdd === 'boolean') {
         allowAdd = next.allowAdd;
       }
-      if (typeof next.allowRemove === "boolean") {
+      if(typeof next.allowRemove === 'boolean') {
         allowRemove = next.allowRemove;
       }
-      if (typeof next.readOnly === "boolean") {
+      if(typeof next.readOnly === 'boolean') {
         readOnly = next.readOnly;
       }
       updatePointPanelState();
       updateCursor();
     },
     setDrawMode: (mode) => {
-      if (!mode) {
+      if(!mode) {
         return;
       }
       drawMode = mode;
@@ -1866,7 +1807,7 @@ export const createCurveEditor = (options: CurveEditorOptions): CurveEditor => {
     destroy: () => {
       toggleEvents(false);
       resizeObserver.disconnect();
-      if (animationFrame) {
+      if(animationFrame) {
         window.cancelAnimationFrame(animationFrame);
       }
       canvas.remove();
@@ -1884,7 +1825,7 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
   let tabListenerAttached = false;
 
   const getResolvedSelect = () => {
-    if (resolvedTypeSelect !== undefined) {
+    if(resolvedTypeSelect !== undefined) {
       return resolvedTypeSelect;
     }
     const select = options.getTypeSelect ? options.getTypeSelect() : null;
@@ -1893,28 +1834,28 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
   };
 
   const resolveTabId = (container: HTMLElement) => {
-    if (tabId !== undefined) {
+    if(tabId !== undefined) {
       return tabId;
     }
-    const panel = container.closest<HTMLElement>(".tab-panel");
+    const panel = container.closest<HTMLElement>('.tab-panel');
     tabId = panel?.dataset.panel ?? null;
     return tabId;
   };
 
   const attachTabReset = (container: HTMLElement) => {
-    if (tabListenerAttached) {
+    if(tabListenerAttached) {
       return;
     }
     const panelId = resolveTabId(container);
-    if (!panelId) {
+    if(!panelId) {
       return;
     }
-    document.addEventListener("editor-tab-change", (event) => {
-      if (!editor) {
+    document.addEventListener('editor-tab-change', (event) => {
+      if(!editor) {
         return;
       }
       const active = (event as CustomEvent<string>).detail;
-      if (active !== panelId) {
+      if(active !== panelId) {
         return;
       }
       window.requestAnimationFrame(() => {
@@ -1927,7 +1868,7 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
   const renderTable = () => {
     const table = options.table;
     const activeEditor = ensureEditor();
-    if (!table || !activeEditor) {
+    if(!table || !activeEditor) {
       return;
     }
     const rows = table.getRows();
@@ -1939,10 +1880,10 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
       };
     };
     const shouldRefresh = (result: boolean | void, input?: HTMLInputElement) => {
-      if (result === false) {
+      if(result === false) {
         return false;
       }
-      if (input?.classList.contains("scrubbing")) {
+      if(input?.classList.contains('scrubbing')) {
         return false;
       }
       return true;
@@ -1951,7 +1892,7 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
       labels: table.labels,
       showPointIcons: table.showPointIcons,
       onScrubEnd: () => {
-        if (table.onScrubEnd) {
+        if(table.onScrubEnd) {
           table.onScrubEnd();
         } else {
           renderTable();
@@ -1960,7 +1901,7 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
       onXCommit: table.onXCommit
         ? (index, value, input) => {
             const result = table.onXCommit?.(index, value, input, readViewRanges());
-            if (shouldRefresh(result, input)) {
+            if(shouldRefresh(result, input)) {
               renderTable();
             }
           }
@@ -1968,7 +1909,7 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
       onYCommit: table.onYCommit
         ? (index, value, input) => {
             const result = table.onYCommit?.(index, value, input, readViewRanges());
-            if (shouldRefresh(result, input)) {
+            if(shouldRefresh(result, input)) {
               renderTable();
             }
           }
@@ -1976,7 +1917,7 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
       onRemove: table.onRemove
         ? (index) => {
             const result = table.onRemove?.(index);
-            if (result !== false) {
+            if(result !== false) {
               renderTable();
             }
           }
@@ -1985,11 +1926,11 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
   };
 
   const ensureEditor = () => {
-    if (editor) {
+    if(editor) {
       return editor;
     }
     const container = options.getContainer();
-    if (!container) {
+    if(!container) {
       return null;
     }
     options.onContainer?.(container);
@@ -2001,11 +1942,11 @@ export const createCurveEditorUi = (options: CurveEditorUiOptions): CurveEditorU
       pointPanel: options.pointPanel,
       ...options.editorOptions,
       onChange: (points, change) => {
-        if (!editor) {
+        if(!editor) {
           return;
         }
         options.onChange?.(editor, points, change);
-        if (change.commit && options.table) {
+        if(change.commit && options.table) {
           renderTable();
         }
       }

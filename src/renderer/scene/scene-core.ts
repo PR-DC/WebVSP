@@ -1,5 +1,13 @@
-import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+/**
+ * @file WebVSP scene core module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 type SceneCoreOptions = {
   viewport: HTMLElement | null;
@@ -22,7 +30,7 @@ export const createSceneCore = (options: SceneCoreOptions) => {
   renderer.setClearColor(0x0b1015, 1);
   renderer.autoClear = false;
 
-  if (options.viewport) {
+  if(options.viewport) {
     options.viewport.appendChild(renderer.domElement);
   }
 
@@ -48,4 +56,3 @@ export const createSceneCore = (options: SceneCoreOptions) => {
     controls
   };
 };
-

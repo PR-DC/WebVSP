@@ -1,3 +1,11 @@
+/**
+ * @file WebVSP geometry defaults module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
 import type {
   AirfoilParams,
   CrossSectionParams,
@@ -27,7 +35,7 @@ import type {
   ImageGeometryData,
   WingParams,
   XFormParams
-} from "../types.js";
+} from '../types.js';
 
 let nextSectionId = 1;
 let nextXSecId = 1;
@@ -119,9 +127,9 @@ export const borDesignDefaults: BorDesignParams = {
 };
 
 export const humanAnthropometricDefaults: HumanAnthropometricParams = {
-  lengthUnit: "m",
-  massUnit: "kg",
-  gender: "male",
+  lengthUnit: 'm',
+  massUnit: 'kg',
+  gender: 'male',
   stature: 1.755,
   staturePct: 0.5,
   bmi: 20,
@@ -135,7 +143,7 @@ export const humanAnthropometricDefaults: HumanAnthropometricParams = {
 };
 
 export const humanPoseDefaults: HumanPoseParams = {
-  presetPose: "standing",
+  presetPose: 'standing',
   rlSym: true,
   wristRt: 0,
   forearmRt: 0,
@@ -192,18 +200,18 @@ export const propDesignDefaults: PropDesignParams = {
   featherOffset: 0,
   reverse: false,
   cylindricalSections: false,
-  propMode: "blades",
+  propMode: 'blades',
   afLimit: 0.2,
   chordDivs: 33
 };
 
-const makePropCurve = (type: PropCurves["chord"]["type"], points: Array<[number, number]>) => ({
+const makePropCurve = (type: PropCurves['chord']['type'], points: Array<[number, number]>) => ({
   type,
   points: points.map(([r, value]) => ({ r, value }))
 });
 
 export const propCurvesDefaults: PropCurves = {
-  chord: makePropCurve("cedit", [
+  chord: makePropCurve('cedit', [
     [0.2, 0.08],
     [0.3333333, 0.15],
     [0.4666667, 0.2],
@@ -215,32 +223,32 @@ export const propCurvesDefaults: PropCurves = {
     [0.9833333, 0.2],
     [1.0, 0.13]
   ]),
-  twist: makePropCurve("pchip", [
+  twist: makePropCurve('pchip', [
     [0.2, 46.75],
     [0.75, 20],
     [1.0, 13]
   ]),
-  rake: makePropCurve("linear", [
+  rake: makePropCurve('linear', [
     [0.2, 0],
     [1.0, 0]
   ]),
-  skew: makePropCurve("linear", [
+  skew: makePropCurve('linear', [
     [0.2, 0],
     [1.0, 0]
   ]),
-  sweep: makePropCurve("linear", [
+  sweep: makePropCurve('linear', [
     [0.2, 0],
     [1.0, 0]
   ]),
-  axial: makePropCurve("linear", [
+  axial: makePropCurve('linear', [
     [0.2, 0],
     [1.0, 0]
   ]),
-  tangential: makePropCurve("linear", [
+  tangential: makePropCurve('linear', [
     [0.2, 0],
     [1.0, 0]
   ]),
-  thickness: makePropCurve("cedit", [
+  thickness: makePropCurve('cedit', [
     [0.2, 0.5],
     [0.2333333, 0.3],
     [0.2666667, 0.225],
@@ -252,7 +260,7 @@ export const propCurvesDefaults: PropCurves = {
     [0.8666667, 0.055],
     [1.0, 0.03]
   ]),
-  cli: makePropCurve("cedit", [
+  cli: makePropCurve('cedit', [
     [0.2, 0],
     [0.2666667, 0.7],
     [0.3333333, 0.7],
@@ -317,13 +325,13 @@ export const xformDefaults: XFormParams = {
     planarXY: false,
     planarXZ: true,
     planarYZ: false,
-    axialAxis: "none",
+    axialAxis: 'none',
     axialCount: 2
   }
 };
 
 export const airfoilDefaults: AirfoilParams = {
-  type: "four_series",
+  type: 'four_series',
   thickness: 0.1,
   camber: 0,
   camberLoc: 0.2,
@@ -334,7 +342,7 @@ export const airfoilDefaults: AirfoilParams = {
   leRadiusIndex: 6,
   sixSeries: 63,
   sixSeriesA: 1,
-  sixSeriesVariant: "standard",
+  sixSeriesVariant: 'standard',
   wedgeZCamber: 0,
   wedgeSymmetric: true,
   wedgeThickLocLow: 0.5,
@@ -359,15 +367,15 @@ export const airfoilDefaults: AirfoilParams = {
   generalFuseBottomStrength: 0.83,
   generalFuseUpperStrength: 0.83,
   generalFuseLowerStrength: 0.83,
-  editCurveType: "cedit",
-    editCurvePoints: null,
-  cockpitSide: "left",
+  editCurveType: 'cedit',
+  editCurvePoints: null,
+  cockpitSide: 'left',
   fileName: null,
   filePoints: null
 };
 
 export const crossSectionDefaults: CrossSectionParams = {
-  type: "ellipse",
+  type: 'ellipse',
   width: 1,
   height: 1,
   thickness: 1,
@@ -380,7 +388,7 @@ export const crossSectionDefaults: CrossSectionParams = {
   leRadiusIndex: 6,
   sixSeries: 63,
   sixSeriesA: 1,
-  sixSeriesVariant: "standard",
+  sixSeriesVariant: 'standard',
   wedgeZCamber: 0,
   wedgeSymmetric: true,
   wedgeThickLocLow: 0.5,
@@ -405,9 +413,9 @@ export const crossSectionDefaults: CrossSectionParams = {
   generalFuseBottomStrength: 0.83,
   generalFuseUpperStrength: 0.83,
   generalFuseLowerStrength: 0.83,
-  editCurveType: "cedit",
-    editCurvePoints: null,
-  cockpitSide: "left",
+  editCurveType: 'cedit',
+  editCurvePoints: null,
+  cockpitSide: 'left',
   fileName: null,
   filePoints: null
 };
@@ -505,7 +513,7 @@ export const createSectionFromWing = (params: WingParams, name?: string): WingSe
 };
 
 export const createSectionState = (params: WingParams): WingSectionState => ({
-  sections: [createSectionFromWing(params, "Section 1")],
+  sections: [createSectionFromWing(params, 'Section 1')],
   activeIndex: 0,
   clipboard: null
 });
@@ -549,23 +557,23 @@ export const createPropSection = ({
 
 export const createPropSectionState = (): PropSectionState => {
   const rootAirfoil = cloneAirfoilDefaults();
-  rootAirfoil.type = "ellipse";
+  rootAirfoil.type = 'ellipse';
   rootAirfoil.thickness = 0.5;
   const midAirfoil = cloneAirfoilDefaults();
-  midAirfoil.type = "sixteen_series";
+  midAirfoil.type = 'sixteen_series';
   midAirfoil.thickness = 0.14407;
   midAirfoil.camber = 0.7;
   const tipAirfoil = cloneAirfoilDefaults();
-  tipAirfoil.type = "sixteen_series";
+  tipAirfoil.type = 'sixteen_series';
   tipAirfoil.thickness = 0.03;
   tipAirfoil.camber = 0.2;
-  const rootSection = createPropSection({ radiusFrac: 0.2, airfoil: rootAirfoil, name: "Section 1" });
+  const rootSection = createPropSection({ radiusFrac: 0.2, airfoil: rootAirfoil, name: 'Section 1' });
   rootSection.transform.scale = 1.2;
   return {
     sections: [
       rootSection,
-      createPropSection({ radiusFrac: 0.4, airfoil: midAirfoil, name: "Section 2" }),
-      createPropSection({ radiusFrac: 1.0, airfoil: tipAirfoil, name: "Section 3" })
+      createPropSection({ radiusFrac: 0.4, airfoil: midAirfoil, name: 'Section 2' }),
+      createPropSection({ radiusFrac: 1.0, airfoil: tipAirfoil, name: 'Section 3' })
     ],
     activeIndex: 0,
     clipboard: null
@@ -589,7 +597,7 @@ export const createXSec = ({
   zLoc?: number;
   width: number;
   height: number;
-  type: CrossSectionParams["type"];
+  type: CrossSectionParams['type'];
   sectUTess?: number;
   name?: string;
 }): XSec => {
@@ -612,11 +620,11 @@ export const createXSec = ({
 
 export const createFuselageXSecState = (): XSecState => {
   const sections = [
-    createXSec({ xLoc: 0, width: 0, height: 0, type: "point" }),
-    createXSec({ xLoc: 0.25, width: 2.5, height: 3.0, type: "ellipse" }),
-    createXSec({ xLoc: 0.5, width: 2.5, height: 3.0, type: "ellipse" }),
-    createXSec({ xLoc: 0.75, width: 2.5, height: 3.0, type: "ellipse" }),
-    createXSec({ xLoc: 1.0, width: 0, height: 0, type: "point" })
+    createXSec({ xLoc: 0, width: 0, height: 0, type: 'point' }),
+    createXSec({ xLoc: 0.25, width: 2.5, height: 3.0, type: 'ellipse' }),
+    createXSec({ xLoc: 0.5, width: 2.5, height: 3.0, type: 'ellipse' }),
+    createXSec({ xLoc: 0.75, width: 2.5, height: 3.0, type: 'ellipse' }),
+    createXSec({ xLoc: 1.0, width: 0, height: 0, type: 'point' })
   ];
   const applyEndSkin = (section: XSec, angle: number) => {
     section.skinning.top.left.angle = angle;
@@ -624,7 +632,7 @@ export const createFuselageXSecState = (): XSecState => {
     section.skinning.right.left.angle = angle;
     section.skinning.right.left.strength = 0.75;
   };
-  if (sections.length > 0) {
+  if(sections.length > 0) {
     applyEndSkin(sections[0], 45);
     applyEndSkin(sections[sections.length - 1], -45);
   }
@@ -636,7 +644,7 @@ export const createFuselageXSecState = (): XSecState => {
 };
 
 export const createBorXSecState = (): XSecState => ({
-  sections: [createXSec({ xLoc: 0, width: 1, height: 1, type: "circle" })],
+  sections: [createXSec({ xLoc: 0, width: 1, height: 1, type: 'circle' })],
   activeIndex: 0,
   clipboard: null
 });
@@ -673,7 +681,7 @@ export const clonePropDesignDefaults = (): PropDesignParams => ({
   ...propDesignDefaults
 });
 
-const clonePropCurve = (curve: PropCurves["chord"]): PropCurves["chord"] => ({
+const clonePropCurve = (curve: PropCurves['chord']): PropCurves['chord'] => ({
   type: curve.type,
   points: curve.points.map((point) => ({ ...point }))
 });
@@ -751,7 +759,7 @@ export const cloneXformDefaults = (): XFormParams => ({
     planarXY: false,
     planarXZ: false,
     planarYZ: false,
-    axialAxis: "none",
+    axialAxis: 'none',
     axialCount: xformDefaults.symmetry.axialCount
   }
 });
@@ -764,8 +772,8 @@ export const cloneWingXformDefaults = (): XFormParams => ({
 export const cloneAirfoilDefaults = (): AirfoilParams => ({
   ...airfoilDefaults,
   cstUpper: airfoilDefaults.cstUpper ? [...airfoilDefaults.cstUpper] : null,
-    cstLower: airfoilDefaults.cstLower ? [...airfoilDefaults.cstLower] : null,
-    editCurvePoints: null,
+  cstLower: airfoilDefaults.cstLower ? [...airfoilDefaults.cstLower] : null,
+  editCurvePoints: null,
   filePoints: null
 });
 
@@ -773,17 +781,15 @@ export const cloneAirfoilParams = (source: AirfoilParams): AirfoilParams => ({
   ...source,
   cstUpper: source.cstUpper ? [...source.cstUpper] : null,
   cstLower: source.cstLower ? [...source.cstLower] : null,
-    editCurvePoints: source.editCurvePoints
-      ? source.editCurvePoints.map((pt) => ({ ...pt }))
-      : null,
+  editCurvePoints: source.editCurvePoints ? source.editCurvePoints.map((pt) => ({ ...pt })) : null,
   filePoints: source.filePoints ? source.filePoints.map((pt) => ({ ...pt })) : null
 });
 
 export const cloneCrossSectionDefaults = (): CrossSectionParams => ({
   ...crossSectionDefaults,
   cstUpper: crossSectionDefaults.cstUpper ? [...crossSectionDefaults.cstUpper] : null,
-    cstLower: crossSectionDefaults.cstLower ? [...crossSectionDefaults.cstLower] : null,
-    editCurvePoints: null,
+  cstLower: crossSectionDefaults.cstLower ? [...crossSectionDefaults.cstLower] : null,
+  editCurvePoints: null,
   filePoints: null
 });
 
@@ -791,8 +797,6 @@ export const cloneCrossSectionParams = (source: CrossSectionParams): CrossSectio
   ...source,
   cstUpper: source.cstUpper ? [...source.cstUpper] : null,
   cstLower: source.cstLower ? [...source.cstLower] : null,
-    editCurvePoints: source.editCurvePoints
-      ? source.editCurvePoints.map((pt) => ({ ...pt }))
-      : null,
+  editCurvePoints: source.editCurvePoints ? source.editCurvePoints.map((pt) => ({ ...pt })) : null,
   filePoints: source.filePoints ? source.filePoints.map((pt) => ({ ...pt })) : null
 });

@@ -1,5 +1,13 @@
-import type { AppState } from "../state.js";
-import type { Geometry } from "../geometry/geometry.js";
+/**
+ * @file WebVSP edit panel module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { AppState } from '../state.js';
+import type { Geometry } from '../geometry/geometry.js';
 import type {
   DisplayMode,
   GeometryAppearance,
@@ -10,50 +18,50 @@ import type {
   XSecState,
   AirfoilsState,
   ImageGeometryData
-} from "../types.js";
+} from '../types.js';
 import {
   getEffectiveDisplayMode,
   getGeometryNode,
   initGeometryBrowser,
   setGeometrySelection
-} from "./geometry-browser-panel.js";
-import type { GeometryNode } from "./geometry-browser-panel.js";
-import { createEditPanelGen } from "./edit-panel-gen.js";
-import { createEditPanelDesign } from "./edit-panel-design.js";
-import { createEditPanelImage } from "./edit-panel-image.js";
-import { createEditPanelPlan } from "./edit-panel-plan.js";
-import { createEditPanelXform } from "./edit-panel-xform.js";
-import { createEditPanelAirfoils } from "./edit-panel-airfoils.js";
-import { createEditPanelSections } from "./edit-panel-sections.js";
-import { createEditPanelXSec } from "./edit-panel-xsec.js";
-import { createEditPanelSkinning } from "./edit-panel-skinning.js";
-import { createEditPanelProp } from "./edit-panel-prop.js";
-import { createEditPanelPropSections } from "./edit-panel-prop-sections.js";
-import { createEditPanelPropBlade } from "./edit-panel-prop-blade.js";
-import { createEditPanelPropMore } from "./edit-panel-prop-more.js";
-import { createEditPanelAnthro } from "./edit-panel-anthro.js";
-import { createEditPanelPose } from "./edit-panel-pose.js";
-import type { createScene } from "../scene/scene.js";
-import { createLayoutUI } from "./edit-panel-layout.js";
-import { getGeometryDefinitions } from "../geometry/geometry-registry.js";
+} from './geometry-browser-panel.js';
+import type { GeometryNode } from './geometry-browser-panel.js';
+import { createEditPanelGen } from './edit-panel-gen.js';
+import { createEditPanelDesign } from './edit-panel-design.js';
+import { createEditPanelImage } from './edit-panel-image.js';
+import { createEditPanelPlan } from './edit-panel-plan.js';
+import { createEditPanelXform } from './edit-panel-xform.js';
+import { createEditPanelAirfoils } from './edit-panel-airfoils.js';
+import { createEditPanelSections } from './edit-panel-sections.js';
+import { createEditPanelXSec } from './edit-panel-xsec.js';
+import { createEditPanelSkinning } from './edit-panel-skinning.js';
+import { createEditPanelProp } from './edit-panel-prop.js';
+import { createEditPanelPropSections } from './edit-panel-prop-sections.js';
+import { createEditPanelPropBlade } from './edit-panel-prop-blade.js';
+import { createEditPanelPropMore } from './edit-panel-prop-more.js';
+import { createEditPanelAnthro } from './edit-panel-anthro.js';
+import { createEditPanelPose } from './edit-panel-pose.js';
+import type { createScene } from '../scene/scene.js';
+import { createLayoutUI } from './edit-panel-layout.js';
+import { getGeometryDefinitions } from '../geometry/geometry-registry.js';
 
 type LayoutUi = {
   updateEditorTitle: (label: string) => void;
   setEditorOpen: (open: boolean) => void;
 };
 
-const setActiveEditorGeomType = (type: GeometryNode["type"] | null) => {
-  if (!document.body) {
+const setActiveEditorGeomType = (type: GeometryNode['type'] | null) => {
+  if(!document.body) {
     return;
   }
-  document.body.dataset.activeEditorGeomType = type ?? "";
+  document.body.dataset.activeEditorGeomType = type ?? '';
 };
 
 type LayoutUiManager = {
   updateEditorTitle: (label: string) => void;
-  setEditorMode: (mode: GeometryNode["type"]) => void;
+  setEditorMode: (mode: GeometryNode['type']) => void;
   setEditorOpen: (open: boolean) => void;
-  getTabsForType: (mode: GeometryNode["type"]) => string[];
+  getTabsForType: (mode: GeometryNode['type']) => string[];
   tabController?: { activateTab?: (id: string) => void };
 };
 
@@ -160,26 +168,25 @@ export const attachEditPanelHandlers = (
   anthroUi.attachAnthroHandlers();
   poseUi.attachPoseHandlers();
 
-  const editorClose = document.getElementById("editor-close") as HTMLButtonElement | null;
-  editorClose?.addEventListener("click", () => {
+  const editorClose = document.getElementById('editor-close') as HTMLButtonElement | null;
+  editorClose?.addEventListener('click', () => {
     layoutUi.setEditorOpen(false);
   });
 
-  document.addEventListener("pointerdown", (event) => {
-    const editor = document.getElementById("geom-editor");
-    const browser = document.getElementById("geom-browser");
-    const viewport = document.getElementById("viewport");
+  document.addEventListener('pointerdown', (event) => {
+    const editor = document.getElementById('geom-editor');
+    const browser = document.getElementById('geom-browser');
+    const viewport = document.getElementById('viewport');
     const target = event.target as Node | null;
-    if (!editor || !browser || !target) {
+    if(!editor || !browser || !target) {
       return;
     }
-    if (!editor.classList.contains("hidden")) {
+    if(!editor.classList.contains('hidden')) {
       const inEditor = editor.contains(target);
       const inBrowser = browser.contains(target);
       const inViewport = viewport ? viewport.contains(target) : false;
-      const inColorPicker =
-        (target as Element).closest?.(".pcr-app, .pickr, .pcr-button, .pcr-color-picker") ?? false;
-      if (!inEditor && !inBrowser && !inViewport && !inColorPicker) {
+      const inColorPicker = (target as Element).closest?.('.pcr-app, .pickr, .pcr-button, .pcr-color-picker') ?? false;
+      if(!inEditor && !inBrowser && !inViewport && !inColorPicker) {
         layoutUi.setEditorOpen(false);
       }
     }
@@ -205,7 +212,7 @@ type SectionsUiManager = {
 };
 
 type DesignUiManager = {
-  applyDesignInputs: (geomId: string | null, type: GeometryNode["type"] | null) => void;
+  applyDesignInputs: (geomId: string | null, type: GeometryNode['type'] | null) => void;
 };
 
 type PropDesignUiManager = {
@@ -314,50 +321,50 @@ export const initGeometryManager = (
     onStateChange?: () => void;
   }
 ) => {
-  const normalizeEditorTab = (tab: string | null | undefined, type: GeometryNode["type"]) => {
-    if (type === "prop") {
-      if (tab === "prop") {
-        return "design";
+  const normalizeEditorTab = (tab: string | null | undefined, type: GeometryNode['type']) => {
+    if(type === 'prop') {
+      if(tab === 'prop') {
+        return 'design';
       }
-      if (tab === "propsec") {
-        return "xsec";
+      if(tab === 'propsec') {
+        return 'xsec';
       }
     }
     return tab ?? null;
   };
 
-  const setXSecGroupVisibility = (type: GeometryNode["type"]) => {
-    const groups = Array.from(document.querySelectorAll<HTMLElement>(".xsec-group"));
-    if (!groups.length) {
+  const setXSecGroupVisibility = (type: GeometryNode['type']) => {
+    const groups = Array.from(document.querySelectorAll<HTMLElement>('.xsec-group'));
+    if(!groups.length) {
       return;
     }
-    const key = type === "prop" ? "prop" : "xsec";
+    const key = type === 'prop' ? 'prop' : 'xsec';
     groups.forEach((group) => {
-      group.classList.toggle("active", group.dataset.xsec === key);
+      group.classList.toggle('active', group.dataset.xsec === key);
     });
   };
 
   const openGeomEditor = (id: string, label?: string) => {
     const node = getGeometryNode(id);
-    if (!node) {
+    if(!node) {
       return;
     }
     const entry = geometry.getGeometryEntry(id);
-    if (entry && entry.type !== node.type) {
+    if(entry && entry.type !== node.type) {
       entry.type = node.type;
     }
     const previousId = state.activeGeometryId;
-    state.activeGeometryId = node.type === "vehicle" ? null : id;
+    state.activeGeometryId = node.type === 'vehicle' ? null : id;
     state.activeNodeId = id;
-    if (previousId && previousId !== id) {
+    if(previousId && previousId !== id) {
       scene.setSectionHighlight(previousId, null, false);
       scene.setSectionBoxHighlight(previousId, null, false);
       scene.setSkinningGuidesVisible(previousId, false);
     }
-    const nameInput = document.getElementById("gen-name") as HTMLInputElement | null;
+    const nameInput = document.getElementById('gen-name') as HTMLInputElement | null;
     const resolvedLabel = label ?? node.label;
     layoutUi.updateEditorTitle(resolvedLabel);
-    if (nameInput) {
+    if(nameInput) {
       nameInput.value = resolvedLabel;
     }
     layoutUi.setEditorMode(node.type);
@@ -365,13 +372,12 @@ export const initGeometryManager = (
     setXSecGroupVisibility(node.type);
     const lastTab = normalizeEditorTab(state.lastTabByNode.get(id), node.type);
     const allowedTabs = layoutUi.getTabsForType(node.type);
-    const nextTab =
-      allowedTabs.includes(lastTab ?? "") && lastTab ? lastTab : allowedTabs[0] ?? "gen";
+    const nextTab = allowedTabs.includes(lastTab ?? '') && lastTab ? lastTab : (allowedTabs[0] ?? 'gen');
     layoutUi.tabController?.activateTab?.(nextTab);
     layoutUi.setEditorOpen(true);
-    const appearance = node.type === "vehicle" ? null : geometry.getAppearance(id);
+    const appearance = node.type === 'vehicle' ? null : geometry.getAppearance(id);
     genUi.applyGenInputs(node, appearance);
-    if (node.type === "vehicle") {
+    if(node.type === 'vehicle') {
       scene.setSelection(null);
       return;
     }
@@ -384,7 +390,7 @@ export const initGeometryManager = (
 
   const selectGeometryFromScene = (id: string, label?: string) => {
     const node = getGeometryNode(id);
-    if (!node) {
+    if(!node) {
       return;
     }
     setGeometrySelection(node.id, { notify: false });
@@ -394,7 +400,7 @@ export const initGeometryManager = (
   const collectGeometryNodes = (root: GeometryNode) => {
     const nodes: GeometryNode[] = [];
     const walk = (node: GeometryNode) => {
-      if (node.type !== "vehicle") {
+      if(node.type !== 'vehicle') {
         nodes.push(node);
       }
       node.children.forEach(walk);
@@ -404,18 +410,16 @@ export const initGeometryManager = (
   };
 
   const tabController = layoutUi.tabController;
-  const designOnlyTypes: GeometryNode["type"][] = getGeometryDefinitions()
+  const designOnlyTypes: GeometryNode['type'][] = getGeometryDefinitions()
     .filter((definition) => {
-      if (definition.tabs.length !== 3) {
+      if(definition.tabs.length !== 3) {
         return false;
       }
-      return definition.tabs.every(
-        (tab) => tab === "gen" || tab === "xform" || tab === "design"
-      );
+      return definition.tabs.every((tab) => tab === 'gen' || tab === 'xform' || tab === 'design');
     })
     .map((definition) => definition.type);
 
-  const geometryInitHandlers: Partial<Record<GeometryNode["type"], (id: string) => void>> = {
+  const geometryInitHandlers: Partial<Record<GeometryNode['type'], (id: string) => void>> = {
     wing: (id) => {
       geometry.getWingSectionState(id);
       geometry.getWingAirfoilsState(id);
@@ -461,21 +465,19 @@ export const initGeometryManager = (
     }
   };
 
-  const geometryOpenHandlers: Partial<
-    Record<GeometryNode["type"], (id: string, node: GeometryNode) => void>
-  > = {
+  const geometryOpenHandlers: Partial<Record<GeometryNode['type'], (id: string, node: GeometryNode) => void>> = {
     wing: (id) => {
       const plan = geometry.getGeometryEntry(id)?.wing?.plan;
-      if (plan) {
+      if(plan) {
         planUi.applyParamsToInputs(plan);
       }
       const sectionState = geometry.getWingSectionState(id);
-      if (sectionState) {
+      if(sectionState) {
         state.lastSectionIndex = sectionState.activeIndex;
         sectionsUi.applySectionInputs(sectionState);
       }
       const airfoilState = geometry.getWingAirfoilsState(id);
-      if (airfoilState) {
+      if(airfoilState) {
         airfoilUi.applyAirfoilsInputs(airfoilState);
       }
       planUi.updatePlanOutputsForActiveWing();
@@ -483,7 +485,7 @@ export const initGeometryManager = (
     fuselage: (id, node) => {
       designUi.applyDesignInputs(id, node.type);
       const xsecState = geometry.getFuselageXSecState(id);
-      if (xsecState) {
+      if(xsecState) {
         xsecUi.applyXSecInputs(xsecState);
         skinningUi.applySkinningInputs(xsecState);
       }
@@ -491,21 +493,21 @@ export const initGeometryManager = (
     bor: (id, node) => {
       designUi.applyDesignInputs(id, node.type);
       const xsecState = geometry.getBorXSecState(id);
-      if (xsecState) {
+      if(xsecState) {
         xsecUi.applyXSecInputs(xsecState);
       }
     },
     image: (id) => {
       const params = geometry.getImageParams(id);
-      if (params) {
+      if(params) {
         imageUi.applyImageInputs(params);
       }
     },
     prop: (id) => {
-      designUi.applyDesignInputs(id, "prop");
+      designUi.applyDesignInputs(id, 'prop');
       propDesignUi.applyPropInputs(id);
       const propSections = geometry.getPropSectionState(id);
-      if (propSections) {
+      if(propSections) {
         propSectionsUi.applyPropSectionInputs(propSections);
       }
       propMoreUi.applyPropMoreInputs(id);
@@ -514,7 +516,7 @@ export const initGeometryManager = (
       anthroUi.applyAnthroInputs(id);
       poseUi.applyPoseInputs(id);
       const params = geometry.getHumanAnthropometricParams(id);
-      if (params) {
+      if(params) {
         scene.setSkinningGuidesVisible(id, params.showSkeleton);
       }
     }
@@ -536,39 +538,37 @@ export const initGeometryManager = (
     scene.setGeometryLabel(node.id, node.label);
     scene.setGeometryVisible(node.id, node.visible);
     const effectiveMode = getEffectiveDisplayMode(node.id, state.displayMode);
-    scene.setGeometryDisplayMode(node.id, effectiveMode, node.displayMode === "inherit");
+    scene.setGeometryDisplayMode(node.id, effectiveMode, node.displayMode === 'inherit');
     openGeomEditor(node.id, node.label);
   };
 
-  initGeometryBrowser({
+  const browser = initGeometryBrowser({
     onAddGeometry: (node) => {
       initializeGeometryNode(node);
       finalizeGeometryNode(node);
     },
     onSelect: (node) => {
       state.activeNodeId = node.id;
-      const nameInput = document.getElementById("gen-name") as HTMLInputElement | null;
-      if (nameInput) {
+      const nameInput = document.getElementById('gen-name') as HTMLInputElement | null;
+      if(nameInput) {
         nameInput.value = node.label;
       }
       layoutUi.updateEditorTitle(node.label);
-      if (node.type !== "vehicle") {
+      if(node.type !== 'vehicle') {
         scene.setGeometryVisible(node.id, node.visible);
         openGeomEditor(node.id, node.label);
       } else {
         const previousId = state.activeGeometryId;
         state.activeGeometryId = null;
-        layoutUi.setEditorMode("vehicle");
+        layoutUi.setEditorMode('vehicle');
         const lastTab = state.lastTabByNode.get(node.id);
-        const nextTab = layoutUi.getTabsForType("vehicle").includes(lastTab ?? "")
-          ? lastTab
-          : "gen";
-        tabController?.activateTab?.(nextTab ?? "gen");
+        const nextTab = layoutUi.getTabsForType('vehicle').includes(lastTab ?? '') ? lastTab : 'gen';
+        tabController?.activateTab?.(nextTab ?? 'gen');
         layoutUi.setEditorOpen(true);
         genUi.applyGenInputs(node, null);
         scene.setSelection(null);
         scene.updateStatsMesh();
-        if (previousId) {
+        if(previousId) {
           scene.setSectionHighlight(previousId, null, false);
           scene.setSectionBoxHighlight(previousId, null, false);
           scene.setSkinningGuidesVisible(previousId, false);
@@ -577,29 +577,29 @@ export const initGeometryManager = (
     },
     onDelete: (node) => {
       geometry.removeGeometry(node.id);
-      if (state.activeNodeId === node.id) {
+      if(state.activeNodeId === node.id) {
         state.activeNodeId = null;
         layoutUi.setEditorOpen(false);
       }
     },
     onRename: (node) => {
       scene.setGeometryLabel(node.id, node.label);
-      if (state.activeGeometryId === node.id) {
+      if(state.activeGeometryId === node.id) {
         layoutUi.updateEditorTitle(node.label);
-        const nameInput = document.getElementById("gen-name") as HTMLInputElement | null;
-        if (nameInput) {
+        const nameInput = document.getElementById('gen-name') as HTMLInputElement | null;
+        if(nameInput) {
           nameInput.value = node.label;
         }
       }
     },
     onToggleVisibility: (node, visible) => {
       scene.setGeometryVisible(node.id, visible);
-      if (state.activeNodeId === node.id && !visible) {
+      if(state.activeNodeId === node.id && !visible) {
         layoutUi.setEditorOpen(false);
       }
     },
     onStateChange: options?.onStateChange
   });
 
-  return { openGeomEditor, collectGeometryNodes, selectGeometryFromScene };
+  return { openGeomEditor, collectGeometryNodes, selectGeometryFromScene, browser };
 };

@@ -1,4 +1,12 @@
-import * as THREE from "three";
+/**
+ * @file WebVSP scene frame module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
 
 type FrameOptions = {
   viewport: HTMLElement | null;
@@ -45,7 +53,7 @@ export const createSceneFrame = (options: FrameOptions) => {
   const clock = new THREE.Clock();
 
   const resize = () => {
-    if (!viewport) {
+    if(!viewport) {
       return;
     }
     const { width, height } = viewport.getBoundingClientRect();
@@ -55,10 +63,10 @@ export const createSceneFrame = (options: FrameOptions) => {
     outlineComposer.setSize(Math.max(1, width), Math.max(1, height));
     outlinePassLight.setSize(Math.max(1, width), Math.max(1, height));
     const activeCamera = getActiveCamera();
-    if (activeCamera instanceof THREE.PerspectiveCamera) {
+    if(activeCamera instanceof THREE.PerspectiveCamera) {
       activeCamera.aspect = width / Math.max(1, height);
       activeCamera.updateProjectionMatrix();
-    } else if (activeCamera instanceof THREE.OrthographicCamera) {
+    } else if(activeCamera instanceof THREE.OrthographicCamera) {
       camera.updateOrthoFrustum(getViewportSize());
     }
   };

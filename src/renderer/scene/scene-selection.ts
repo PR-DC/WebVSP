@@ -1,5 +1,13 @@
-import * as THREE from "three";
-import type { GeometryRender, ThemeName } from "../types.js";
+/**
+ * @file WebVSP scene selection module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import type { GeometryRender, ThemeName } from '../types.js';
 
 type OutlinePassLike = {
   selectedObjects: THREE.Object3D[];
@@ -24,14 +32,14 @@ export const createSceneSelection = (options: SelectionOptions) => {
   };
 
   const updateEdgeCompositeStrength = (hasSelection: boolean) => {
-    const theme = document.body.dataset.theme === "light" ? "light" : "dark";
+    const theme = document.body.dataset.theme === 'light' ? 'light' : 'dark';
     edgeCompositePass.uniforms.strength.value = hasSelection ? edgeStrengthByTheme[theme] : 0;
   };
 
   const collectSelectionMeshes = (render: GeometryRender): THREE.Mesh[] => {
     const meshes: THREE.Mesh[] = [render.mesh];
-    for (const obj of render.symmetry) {
-      if (obj instanceof THREE.Mesh) {
+    for(const obj of render.symmetry) {
+      if(obj instanceof THREE.Mesh) {
         meshes.push(obj);
       }
     }
@@ -46,7 +54,7 @@ export const createSceneSelection = (options: SelectionOptions) => {
   };
 
   const updateOutlineSelectionById = (id: string | null) => {
-    if (!id) {
+    if(!id) {
       updateOutlineSelection(null);
       return;
     }

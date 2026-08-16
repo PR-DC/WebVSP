@@ -1,12 +1,15 @@
-import * as THREE from "three";
-import type {
-  WingSection,
-  WingSectionState,
-  WvspGeometryData,
-  WingParams,
-} from "../types.js";
-import { getActiveItem } from "../helpers.js";
-import { getXSecGeometryDefinitions } from "./geometry-registry.js";
+/**
+ * @file WebVSP geometry sections module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import type { WingSection, WingSectionState, WvspGeometryData, WingParams } from '../types.js';
+import { getActiveItem } from '../helpers.js';
+import { getXSecGeometryDefinitions } from './geometry-registry.js';
 
 export const getActiveSection = (state: WingSectionState): WingSection => getActiveItem(state);
 
@@ -16,19 +19,19 @@ export const updateSectionOutputs = (section: WingSection, setOutput: (id: strin
   const aveChord = section.span !== 0 ? area / section.span : 0;
   const ar = area !== 0 ? (section.span * section.span) / area : 0;
   const projSpan = section.span * Math.cos(THREE.MathUtils.degToRad(section.dihedral));
-  setOutput("sect-area", area.toFixed(3));
-  setOutput("sect-taper", taper.toFixed(3));
-  setOutput("sect-avec", aveChord.toFixed(3));
-  setOutput("sect-ar", ar.toFixed(3));
-  setOutput("sect-proj-span", projSpan.toFixed(3));
+  setOutput('sect-area', area.toFixed(3));
+  setOutput('sect-taper', taper.toFixed(3));
+  setOutput('sect-avec', aveChord.toFixed(3));
+  setOutput('sect-ar', ar.toFixed(3));
+  setOutput('sect-proj-span', projSpan.toFixed(3));
 };
 
 export const applyPlanToSections = (
   params: WingParams,
   state: WingSectionState,
-  prev: Pick<WingParams, "span" | "rootChord" | "tipChord" | "sweep" | "dihedral" | "twist" | "twistLoc">
+  prev: Pick<WingParams, 'span' | 'rootChord' | 'tipChord' | 'sweep' | 'dihedral' | 'twist' | 'twistLoc'>
 ) => {
-  if (state.sections.length === 0) {
+  if(state.sections.length === 0) {
     return;
   }
 
@@ -39,7 +42,7 @@ export const applyPlanToSections = (
   });
 
   const newTotalSpan = state.sections.reduce((sum, section) => sum + section.span, 0);
-  if (state.sections.length > 0 && newTotalSpan !== params.span) {
+  if(state.sections.length > 0 && newTotalSpan !== params.span) {
     const last = state.sections[state.sections.length - 1];
     last.span += params.span - newTotalSpan;
   }
@@ -73,26 +76,24 @@ export const applyPlanToSections = (
     section.twistLoc = params.twistLoc;
   });
 
-  for (let i = 1; i < state.sections.length; i += 1) {
+  for(let i = 1; i < state.sections.length; i += 1) {
     state.sections[i].rootChord = state.sections[i - 1].tipChord;
   }
 };
 
 const updateMaxId = (current: number, id: string, pattern: RegExp) => {
   const match = pattern.exec(id);
-  if (!match) {
+  if(!match) {
     return current;
   }
   const value = Number.parseInt(match[1], 10);
-  if (Number.isNaN(value)) {
+  if(Number.isNaN(value)) {
     return current;
   }
   return Math.max(current, value);
 };
 
-export const getMaxSectionId = (
-  geometries: Record<string, WvspGeometryData>
-) => {
+export const getMaxSectionId = (geometries: Record<string, WvspGeometryData>) => {
   let maxId = 0;
   Object.values(geometries).forEach((geometry) => {
     geometry.wing?.sections?.sections.forEach((section) => {
@@ -108,12 +109,10 @@ export const getMaxXSecId = (geometries: Record<string, WvspGeometryData>) => {
   Object.values(geometries).forEach((geometry) => {
     xsecDefinitions.forEach((definition) => {
       const xsecKey = definition.xsecKey;
-      if (!xsecKey) {
+      if(!xsecKey) {
         return;
       }
-      const xsecEntry = (geometry as Record<string, { xsecs?: { sections: { id: string }[] } }>)[
-        xsecKey
-      ];
+      const xsecEntry = (geometry as Record<string, { xsecs?: { sections: { id: string }[] } }>)[xsecKey];
       xsecEntry?.xsecs?.sections.forEach((section) => {
         maxId = updateMaxId(maxId, section.id, /^xsec-(\d+)$/);
       });
@@ -131,6 +130,3 @@ export const getMaxPropSectionId = (geometries: Record<string, WvspGeometryData>
   });
   return maxId;
 };
-
-
-

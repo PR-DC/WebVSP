@@ -1,3 +1,11 @@
+/**
+ * @file WebVSP generated application information module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
 export type InfoData = {
   app: { name: string; version: string; inspiredBy: { name: string; url: string } };
   repository: { name: string; url: string };
@@ -8,7 +16,7 @@ export type InfoData = {
 export const infoData: InfoData = {
   "app": {
     "name": "WebVSP",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "inspiredBy": {
       "name": "OpenVSP",
       "url": "https://openvsp.org"

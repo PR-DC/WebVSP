@@ -1,10 +1,18 @@
-import type { ColorRgb, GeometryMaterial } from "../types.js";
-import { clamp01 } from "../helpers.js";
+/**
+ * @file WebVSP geometry materials module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import type { ColorRgb, GeometryMaterial } from '../types.js';
+import { clamp01 } from '../helpers.js';
 
 const makeColor = (r: number, g: number, b: number): ColorRgb => ({ r, g, b });
 
 export const DEFAULT_MATERIAL: GeometryMaterial = {
-  name: "Default",
+  name: 'Default',
   ambient: makeColor(0.2, 0.2, 0.2),
   diffuse: makeColor(0.8, 0.8, 0.8),
   specular: makeColor(0.0, 0.0, 0.0),
@@ -16,7 +24,7 @@ export const DEFAULT_MATERIAL: GeometryMaterial = {
 export const MATERIAL_DATABASE: GeometryMaterial[] = [
   DEFAULT_MATERIAL,
   {
-    name: "Emerald",
+    name: 'Emerald',
     ambient: makeColor(0.0215, 0.1745, 0.0215),
     diffuse: makeColor(0.07568, 0.61424, 0.07568),
     specular: makeColor(0.633, 0.727811, 0.633),
@@ -25,7 +33,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 76.0
   },
   {
-    name: "Jade",
+    name: 'Jade',
     ambient: makeColor(0.135, 0.2225, 0.1575),
     diffuse: makeColor(0.54, 0.89, 0.63),
     specular: makeColor(0.316, 0.316, 0.316),
@@ -34,7 +42,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 12.0
   },
   {
-    name: "Obsidian",
+    name: 'Obsidian',
     ambient: makeColor(0.054, 0.05, 0.066),
     diffuse: makeColor(0.183, 0.17, 0.225),
     specular: makeColor(0.333, 0.329, 0.346),
@@ -43,7 +51,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 38.0
   },
   {
-    name: "Pearl",
+    name: 'Pearl',
     ambient: makeColor(0.25, 0.207, 0.207),
     diffuse: makeColor(1.0, 0.829, 0.829),
     specular: makeColor(0.297, 0.297, 0.297),
@@ -52,7 +60,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 11.0
   },
   {
-    name: "Ruby",
+    name: 'Ruby',
     ambient: makeColor(0.175, 0.01175, 0.01175),
     diffuse: makeColor(0.61424, 0.04136, 0.04136),
     specular: makeColor(0.727811, 0.626959, 0.626959),
@@ -61,7 +69,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 76.0
   },
   {
-    name: "Turquoise",
+    name: 'Turquoise',
     ambient: makeColor(0.1, 0.18725, 0.1745),
     diffuse: makeColor(0.396, 0.74151, 0.69102),
     specular: makeColor(0.297254, 0.30829, 0.306678),
@@ -70,7 +78,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 12.0
   },
   {
-    name: "Brass",
+    name: 'Brass',
     ambient: makeColor(0.33, 0.223, 0.0275),
     diffuse: makeColor(0.78, 0.57, 0.11),
     specular: makeColor(0.99, 0.94, 0.81),
@@ -79,7 +87,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 27.0
   },
   {
-    name: "Bronze",
+    name: 'Bronze',
     ambient: makeColor(0.2125, 0.1275, 0.054),
     diffuse: makeColor(0.714, 0.4284, 0.18144),
     specular: makeColor(0.393548, 0.271906, 0.166721),
@@ -88,7 +96,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 27.0
   },
   {
-    name: "Chrome",
+    name: 'Chrome',
     ambient: makeColor(0.25, 0.25, 0.25),
     diffuse: makeColor(0.4, 0.4, 0.4),
     specular: makeColor(0.77, 0.77, 0.77),
@@ -97,7 +105,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 77.0
   },
   {
-    name: "Copper",
+    name: 'Copper',
     ambient: makeColor(0.19125, 0.0735, 0.0225),
     diffuse: makeColor(0.7038, 0.27048, 0.0828),
     specular: makeColor(0.256777, 0.137622, 0.086014),
@@ -106,7 +114,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 13.0
   },
   {
-    name: "Gold",
+    name: 'Gold',
     ambient: makeColor(0.25, 0.2, 0.07),
     diffuse: makeColor(0.75, 0.61, 0.22),
     specular: makeColor(0.62, 0.55, 0.37),
@@ -115,7 +123,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 51.0
   },
   {
-    name: "Silver",
+    name: 'Silver',
     ambient: makeColor(0.2, 0.2, 0.2),
     diffuse: makeColor(0.5, 0.5, 0.5),
     specular: makeColor(0.51, 0.51, 0.51),
@@ -124,7 +132,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 51.0
   },
   {
-    name: "Aluminum",
+    name: 'Aluminum',
     ambient: makeColor(0.25, 0.25, 0.25),
     diffuse: makeColor(0.5, 0.5, 0.5),
     specular: makeColor(0.6, 0.6, 0.6),
@@ -133,7 +141,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 5.0
   },
   {
-    name: "Shiny Gold",
+    name: 'Shiny Gold',
     ambient: makeColor(0.4, 0.2, 0.0),
     diffuse: makeColor(0.9, 0.5, 0.0),
     specular: makeColor(0.9, 0.9, 0.0),
@@ -142,7 +150,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 2.0
   },
   {
-    name: "Black Plastic",
+    name: 'Black Plastic',
     ambient: makeColor(0.0, 0.0, 0.0),
     diffuse: makeColor(0.01, 0.01, 0.01),
     specular: makeColor(0.5, 0.5, 0.5),
@@ -151,7 +159,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 32.0
   },
   {
-    name: "Cyan Plastic",
+    name: 'Cyan Plastic',
     ambient: makeColor(0.0, 0.1, 0.06),
     diffuse: makeColor(0.0, 0.51, 0.51),
     specular: makeColor(0.5, 0.5, 0.5),
@@ -160,7 +168,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 32.0
   },
   {
-    name: "Green Plastic",
+    name: 'Green Plastic',
     ambient: makeColor(0.0, 0.0, 0.0),
     diffuse: makeColor(0.1, 0.35, 0.1),
     specular: makeColor(0.45, 0.55, 0.45),
@@ -169,7 +177,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 32.0
   },
   {
-    name: "Red Plastic",
+    name: 'Red Plastic',
     ambient: makeColor(0.0, 0.0, 0.0),
     diffuse: makeColor(0.5, 0.0, 0.0),
     specular: makeColor(0.7, 0.6, 0.6),
@@ -178,7 +186,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 32.0
   },
   {
-    name: "Blue Plastic",
+    name: 'Blue Plastic',
     ambient: makeColor(0.5, 0.5, 0.87),
     diffuse: makeColor(0.4, 0.4, 0.7),
     specular: makeColor(1.0, 1.0, 1.0),
@@ -187,7 +195,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 35.0
   },
   {
-    name: "Yellow Plastic",
+    name: 'Yellow Plastic',
     ambient: makeColor(0.3, 0.2, 0.0),
     diffuse: makeColor(0.6, 0.4, 0.1),
     specular: makeColor(0.55, 0.55, 0.35),
@@ -196,7 +204,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 30.0
   },
   {
-    name: "White",
+    name: 'White',
     ambient: makeColor(0.9, 0.9, 0.9),
     diffuse: makeColor(0.8, 0.8, 0.8),
     specular: makeColor(0.8, 0.8, 0.8),
@@ -205,7 +213,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 40.0
   },
   {
-    name: "Black Rubber",
+    name: 'Black Rubber',
     ambient: makeColor(0.02, 0.02, 0.02),
     diffuse: makeColor(0.01, 0.01, 0.01),
     specular: makeColor(0.4, 0.4, 0.4),
@@ -214,7 +222,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Cyan Rubber",
+    name: 'Cyan Rubber',
     ambient: makeColor(0.0, 0.05, 0.05),
     diffuse: makeColor(0.4, 0.5, 0.5),
     specular: makeColor(0.04, 0.7, 0.7),
@@ -223,7 +231,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Green Rubber",
+    name: 'Green Rubber',
     ambient: makeColor(0.0, 0.05, 0.0),
     diffuse: makeColor(0.4, 0.5, 0.4),
     specular: makeColor(0.04, 0.7, 0.04),
@@ -232,7 +240,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Red Rubber",
+    name: 'Red Rubber',
     ambient: makeColor(0.05, 0.0, 0.0),
     diffuse: makeColor(0.5, 0.4, 0.4),
     specular: makeColor(0.7, 0.04, 0.04),
@@ -241,7 +249,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Blue Rubber",
+    name: 'Blue Rubber',
     ambient: makeColor(0.0, 0.0, 0.05),
     diffuse: makeColor(0.4, 0.4, 0.5),
     specular: makeColor(0.04, 0.04, 0.7),
@@ -250,7 +258,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "White Rubber",
+    name: 'White Rubber',
     ambient: makeColor(0.05, 0.05, 0.05),
     diffuse: makeColor(0.5, 0.5, 0.5),
     specular: makeColor(0.7, 0.7, 0.7),
@@ -259,7 +267,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Yellow Rubber",
+    name: 'Yellow Rubber',
     ambient: makeColor(0.05, 0.05, 0.0),
     diffuse: makeColor(0.5, 0.5, 0.4),
     specular: makeColor(0.7, 0.7, 0.04),
@@ -268,7 +276,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Glass Light",
+    name: 'Glass Light',
     ambient: makeColor(0.2, 0.2, 0.2),
     diffuse: makeColor(0.1, 0.1, 0.1),
     specular: makeColor(0.7, 0.7, 0.7),
@@ -277,7 +285,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 5.0
   },
   {
-    name: "Glass Med",
+    name: 'Glass Med',
     ambient: makeColor(0.2, 0.2, 0.2),
     diffuse: makeColor(0.1, 0.1, 0.1),
     specular: makeColor(0.7, 0.7, 0.7),
@@ -286,7 +294,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 5.0
   },
   {
-    name: "Glass Dark",
+    name: 'Glass Dark',
     ambient: makeColor(0.0, 0.0, 0.0),
     diffuse: makeColor(0.0, 0.0, 0.0),
     specular: makeColor(0.7, 0.7, 0.7),
@@ -295,7 +303,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 5.0
   },
   {
-    name: "Glass Golden",
+    name: 'Glass Golden',
     ambient: makeColor(0.27, 0.28, 0.23),
     diffuse: makeColor(0.61, 0.41, 0.27),
     specular: makeColor(0.97, 0.64, 0.28),
@@ -304,7 +312,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Blank",
+    name: 'Blank',
     ambient: makeColor(0.0, 0.0, 0.0),
     diffuse: makeColor(0.0, 0.0, 0.0),
     specular: makeColor(0.0, 0.0, 0.0),
@@ -313,7 +321,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 0.0
   },
   {
-    name: "Red Default",
+    name: 'Red Default',
     ambient: makeColor(0.6, 0.0, 0.0),
     diffuse: makeColor(0.5, 0.5, 0.5),
     specular: makeColor(0.5, 0.5, 0.5),
@@ -322,7 +330,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Green Default",
+    name: 'Green Default',
     ambient: makeColor(0.0, 0.6, 0.0),
     diffuse: makeColor(0.5, 0.5, 0.5),
     specular: makeColor(0.5, 0.5, 0.5),
@@ -331,7 +339,7 @@ export const MATERIAL_DATABASE: GeometryMaterial[] = [
     shininess: 10.0
   },
   {
-    name: "Blue Default",
+    name: 'Blue Default',
     ambient: makeColor(0.0, 0.0, 0.6),
     diffuse: makeColor(0.5, 0.5, 0.5),
     specular: makeColor(0.5, 0.5, 0.5),
@@ -355,23 +363,23 @@ export const cloneMaterial = (material: GeometryMaterial): GeometryMaterial => (
 });
 
 const normalizeColor = (value: Partial<ColorRgb> | undefined, fallback: ColorRgb): ColorRgb => ({
-  r: typeof value?.r === "number" ? clamp01(value.r) : fallback.r,
-  g: typeof value?.g === "number" ? clamp01(value.g) : fallback.g,
-  b: typeof value?.b === "number" ? clamp01(value.b) : fallback.b
+  r: typeof value?.r === 'number' ? clamp01(value.r) : fallback.r,
+  g: typeof value?.g === 'number' ? clamp01(value.g) : fallback.g,
+  b: typeof value?.b === 'number' ? clamp01(value.b) : fallback.b
 });
 
 export const normalizeMaterial = (incoming?: Partial<GeometryMaterial> | null): GeometryMaterial => {
-  if (!incoming) {
+  if(!incoming) {
     return cloneMaterial(DEFAULT_MATERIAL);
   }
   const fallback = DEFAULT_MATERIAL;
   return {
-    name: typeof incoming.name === "string" && incoming.name.length > 0 ? incoming.name : fallback.name,
+    name: typeof incoming.name === 'string' && incoming.name.length > 0 ? incoming.name : fallback.name,
     ambient: normalizeColor(incoming.ambient, fallback.ambient),
     diffuse: normalizeColor(incoming.diffuse, fallback.diffuse),
     specular: normalizeColor(incoming.specular, fallback.specular),
     emissive: normalizeColor(incoming.emissive, fallback.emissive),
-    alpha: typeof incoming.alpha === "number" ? clamp01(incoming.alpha) : fallback.alpha,
-    shininess: typeof incoming.shininess === "number" ? Math.max(0, incoming.shininess) : fallback.shininess
+    alpha: typeof incoming.alpha === 'number' ? clamp01(incoming.alpha) : fallback.alpha,
+    shininess: typeof incoming.shininess === 'number' ? Math.max(0, incoming.shininess) : fallback.shininess
   };
 };

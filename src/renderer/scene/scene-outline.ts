@@ -1,8 +1,16 @@
-import * as THREE from "three";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+/**
+ * @file WebVSP scene outline module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 
 type OutlineOptions = {
   scene: THREE.Scene;
@@ -17,8 +25,8 @@ export const createSceneOutline = (options: OutlineOptions) => {
   const renderPass = new RenderPass(scene, options.getCamera());
   composer.addPass(renderPass);
   const outlinePass = new OutlinePass(new THREE.Vector2(1, 1), scene, options.getCamera());
-  outlinePass.visibleEdgeColor.set("#ffffff");
-  outlinePass.hiddenEdgeColor.set("#ffffff");
+  outlinePass.visibleEdgeColor.set('#ffffff');
+  outlinePass.hiddenEdgeColor.set('#ffffff');
   outlinePass.edgeStrength = 3;
   outlinePass.edgeThickness = 1;
   outlinePass.edgeGlow = 0;
@@ -67,8 +75,8 @@ export const createSceneOutline = (options: OutlineOptions) => {
   const outlineRenderPass = new RenderPass(scene, options.getCamera());
   outlineComposer.addPass(outlineRenderPass);
   const outlinePassLight = new OutlinePass(new THREE.Vector2(1, 1), scene, options.getCamera());
-  outlinePassLight.visibleEdgeColor.set("#ffffff");
-  outlinePassLight.hiddenEdgeColor.set("#ffffff");
+  outlinePassLight.visibleEdgeColor.set('#ffffff');
+  outlinePassLight.hiddenEdgeColor.set('#ffffff');
   outlinePassLight.edgeStrength = 1;
   outlinePassLight.edgeThickness = 1;
   outlinePassLight.edgeGlow = 0;
@@ -91,4 +99,3 @@ export const createSceneOutline = (options: OutlineOptions) => {
     edgeCompositePass
   };
 };
-

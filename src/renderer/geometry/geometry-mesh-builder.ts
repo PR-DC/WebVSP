@@ -1,3 +1,11 @@
+/**
+ * @file WebVSP geometry mesh builder module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
+
 import type {
   AirfoilParams,
   BoxDesignParams,
@@ -20,36 +28,27 @@ import type {
   WingParams,
   CrossSectionParams,
   XSecState
-} from "../types.js";
+} from '../types.js';
 import {
   CROSS_SECTION_PARAM_INDEX,
   CROSS_SECTION_SHAPE_PARAM_STRIDE,
   CROSS_SECTION_TYPE_IDS
-} from "./cross-section-constants.js";
-import { CURVE_TYPE_IDS } from "./curve-constants.js";
-import { buildCstAirfoilPoints, toAirfoilArray } from "./geometry-airfoils.js";
-import { buildSkinningArrays } from "./geometry-skinning.js";
+} from './cross-section-constants.js';
+import { CURVE_TYPE_IDS } from './curve-constants.js';
+import { buildCstAirfoilPoints, toAirfoilArray } from './geometry-airfoils.js';
+import { buildSkinningArrays } from './geometry-skinning.js';
 
 const AIRFOIL_PARAM_STRIDE = CROSS_SECTION_SHAPE_PARAM_STRIDE;
-const PROP_CURVE_KEYS = [
-  "chord",
-  "twist",
-  "rake",
-  "skew",
-  "sweep",
-  "axial",
-  "tangential",
-  "thickness"
-] as const;
+const PROP_CURVE_KEYS = ['chord', 'twist', 'rake', 'skew', 'sweep', 'axial', 'tangential', 'thickness'] as const;
 
 const toFiniteNumber = (value: number | undefined) =>
-  typeof value === "number" && Number.isFinite(value) ? value : Number.NaN;
+  typeof value === 'number' && Number.isFinite(value) ? value : Number.NaN;
 
 const resolveAirfoilFileData = (airfoil: AirfoilParams, chordDivs: number) => {
   let points: Array<{ x: number; z: number }> = [];
-  if (airfoil.type === "edit_curve") {
+  if(airfoil.type === 'edit_curve') {
     points = airfoil.editCurvePoints ?? [];
-  } else if (airfoil.type === "cst_airfoil") {
+  } else if(airfoil.type === 'cst_airfoil') {
     points = buildCstAirfoilPoints(airfoil.cstUpper ?? null, airfoil.cstLower ?? null, chordDivs);
   } else {
     points = airfoil.filePoints ?? [];
@@ -59,9 +58,9 @@ const resolveAirfoilFileData = (airfoil: AirfoilParams, chordDivs: number) => {
 
 const resolveXsecFileData = (shape: CrossSectionParams, chordDivs: number) => {
   let points: Array<{ x: number; z: number }> = [];
-  if (shape.type === "edit_curve") {
+  if(shape.type === 'edit_curve') {
     points = shape.editCurvePoints ?? [];
-  } else if (shape.type === "cst_airfoil") {
+  } else if(shape.type === 'cst_airfoil') {
     points = buildCstAirfoilPoints(shape.cstUpper ?? null, shape.cstLower ?? null, chordDivs);
   } else {
     points = shape.filePoints ?? [];
@@ -81,84 +80,34 @@ export const buildWingMeshFromSections = (
   const airfoilParams = new Float32Array(airfoilCount * AIRFOIL_PARAM_STRIDE);
   const airfoilFilePointCounts = new Uint32Array(airfoilCount);
   const airfoilFilePoints: number[] = [];
-  for (let i = 0; i < airfoilCount; i += 1) {
-    const airfoilSpec =
-      airfoils[i] ??
-      airfoils[airfoils.length - 1] ??
-      airfoils[0];
-    airfoilTypes[i] =
-      CROSS_SECTION_TYPE_IDS[airfoilSpec.type] ?? CROSS_SECTION_TYPE_IDS.four_series;
+  for(let i = 0; i < airfoilCount; i += 1) {
+    const airfoilSpec = airfoils[i] ?? airfoils[airfoils.length - 1] ?? airfoils[0];
+    airfoilTypes[i] = CROSS_SECTION_TYPE_IDS[airfoilSpec.type] ?? CROSS_SECTION_TYPE_IDS.four_series;
     const base = i * AIRFOIL_PARAM_STRIDE;
     airfoilParams[base + CROSS_SECTION_PARAM_INDEX.camber] = toFiniteNumber(airfoilSpec.camber);
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.camberLoc] = toFiniteNumber(
-      airfoilSpec.camberLoc
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.thickness] = toFiniteNumber(
-      airfoilSpec.thickness
-    );
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.camberLoc] = toFiniteNumber(airfoilSpec.camberLoc);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.thickness] = toFiniteNumber(airfoilSpec.thickness);
     airfoilParams[base + CROSS_SECTION_PARAM_INDEX.sharpTE] =
-      typeof airfoilSpec.sharpTE === "boolean"
-        ? airfoilSpec.sharpTE
-          ? 1
-          : 0
-        : Number.NaN;
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.superEllipseN] = toFiniteNumber(
-      airfoilSpec.superEllipseN
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.roundedRectRadius] = toFiniteNumber(
-      airfoilSpec.roundedRectRadius
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.thickLoc] = toFiniteNumber(
-      airfoilSpec.thickLoc
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.leRadiusIndex] = toFiniteNumber(
-      airfoilSpec.leRadiusIndex
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.sixSeries] = toFiniteNumber(
-      airfoilSpec.sixSeries
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.sixSeriesA] = toFiniteNumber(
-      airfoilSpec.sixSeriesA
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeZCamber] = toFiniteNumber(
-      airfoilSpec.wedgeZCamber
-    );
+      typeof airfoilSpec.sharpTE === 'boolean' ? (airfoilSpec.sharpTE ? 1 : 0) : Number.NaN;
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.superEllipseN] = toFiniteNumber(airfoilSpec.superEllipseN);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.roundedRectRadius] = toFiniteNumber(airfoilSpec.roundedRectRadius);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.thickLoc] = toFiniteNumber(airfoilSpec.thickLoc);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.leRadiusIndex] = toFiniteNumber(airfoilSpec.leRadiusIndex);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.sixSeries] = toFiniteNumber(airfoilSpec.sixSeries);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.sixSeriesA] = toFiniteNumber(airfoilSpec.sixSeriesA);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeZCamber] = toFiniteNumber(airfoilSpec.wedgeZCamber);
     airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeSymmetric] =
-      typeof airfoilSpec.wedgeSymmetric === "boolean"
-        ? airfoilSpec.wedgeSymmetric
-          ? 1
-          : 0
-        : Number.NaN;
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeThickLocLow] = toFiniteNumber(
-      airfoilSpec.wedgeThickLocLow
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeFlatUp] = toFiniteNumber(
-      airfoilSpec.wedgeFlatUp
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeFlatLow] = toFiniteNumber(
-      airfoilSpec.wedgeFlatLow
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeUForeUp] = toFiniteNumber(
-      airfoilSpec.wedgeUForeUp
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeUForeLow] = toFiniteNumber(
-      airfoilSpec.wedgeUForeLow
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeDuUp] = toFiniteNumber(
-      airfoilSpec.wedgeDuUp
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeDuLow] = toFiniteNumber(
-      airfoilSpec.wedgeDuLow
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.vktEpsilon] = toFiniteNumber(
-      airfoilSpec.vktEpsilon
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.vktKappa] = toFiniteNumber(
-      airfoilSpec.vktKappa
-    );
-    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.vktTau] = toFiniteNumber(
-      airfoilSpec.vktTau
-    );
+      typeof airfoilSpec.wedgeSymmetric === 'boolean' ? (airfoilSpec.wedgeSymmetric ? 1 : 0) : Number.NaN;
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeThickLocLow] = toFiniteNumber(airfoilSpec.wedgeThickLocLow);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeFlatUp] = toFiniteNumber(airfoilSpec.wedgeFlatUp);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeFlatLow] = toFiniteNumber(airfoilSpec.wedgeFlatLow);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeUForeUp] = toFiniteNumber(airfoilSpec.wedgeUForeUp);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeUForeLow] = toFiniteNumber(airfoilSpec.wedgeUForeLow);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeDuUp] = toFiniteNumber(airfoilSpec.wedgeDuUp);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.wedgeDuLow] = toFiniteNumber(airfoilSpec.wedgeDuLow);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.vktEpsilon] = toFiniteNumber(airfoilSpec.vktEpsilon);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.vktKappa] = toFiniteNumber(airfoilSpec.vktKappa);
+    airfoilParams[base + CROSS_SECTION_PARAM_INDEX.vktTau] = toFiniteNumber(airfoilSpec.vktTau);
     airfoilParams[base + CROSS_SECTION_PARAM_INDEX.generalFuseMaxWidthLoc] = toFiniteNumber(
       airfoilSpec.generalFuseMaxWidthLoc
     );
@@ -184,27 +133,19 @@ export const buildWingMeshFromSections = (
       airfoilSpec.generalFuseLowerStrength
     );
     airfoilParams[base + CROSS_SECTION_PARAM_INDEX.editCurveType] = toFiniteNumber(
-      typeof airfoilSpec.editCurveType === "string"
-        ? CURVE_TYPE_IDS[airfoilSpec.editCurveType]
-        : Number.NaN
+      typeof airfoilSpec.editCurveType === 'string' ? CURVE_TYPE_IDS[airfoilSpec.editCurveType] : Number.NaN
     );
     airfoilParams[base + CROSS_SECTION_PARAM_INDEX.ac25CockpitSide] =
-      airfoilSpec.cockpitSide === "right"
-        ? 2
-        : airfoilSpec.cockpitSide === "left"
-          ? 1
-          : Number.NaN;
+      airfoilSpec.cockpitSide === 'right' ? 2 : airfoilSpec.cockpitSide === 'left' ? 1 : Number.NaN;
     const fileData = resolveAirfoilFileData(airfoilSpec, params.chordDivs);
     airfoilFilePointCounts[i] = fileData.points.length;
-    for (let p = 0; p < fileData.points.length; p += 1) {
+    for(let p = 0; p < fileData.points.length; p += 1) {
       const point = fileData.points[p];
       airfoilFilePoints.push(point.x, point.z);
     }
   }
   const airfoilFilePointsArray = new Float32Array(airfoilFilePoints);
-  const spanDivs = new Uint32Array(
-    sectionState.sections.map((section) => Math.max(1, Math.round(section.sectUTess)))
-  );
+  const spanDivs = new Uint32Array(sectionState.sections.map((section) => Math.max(1, Math.round(section.sectUTess))));
   const sectionParams = new Float32Array(sectionCount * 7);
   sectionState.sections.forEach((section, idx) => {
     const base = idx * 7;
@@ -233,13 +174,9 @@ export const buildWingMeshFromSections = (
   };
 };
 
-export const buildFuselageMeshFromSections = (
-  wasmApi: WasmApi,
-  design: FuselageDesignParams,
-  xsecState: XSecState
-) => {
+export const buildFuselageMeshFromSections = (wasmApi: WasmApi, design: FuselageDesignParams, xsecState: XSecState) => {
   const xsecCount = xsecState.sections.length;
-  if (xsecCount < 2) {
+  if(xsecCount < 2) {
     return { positions: new Float32Array(), indices: new Uint32Array() };
   }
 
@@ -262,66 +199,26 @@ export const buildFuselageMeshFromSections = (
     xsecTypes[idx] = CROSS_SECTION_TYPE_IDS[shape.type] ?? CROSS_SECTION_TYPE_IDS.four_series;
     const shapeBase = idx * CROSS_SECTION_SHAPE_PARAM_STRIDE;
     xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.camber] = toFiniteNumber(shape.camber);
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.camberLoc] = toFiniteNumber(
-      shape.camberLoc
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.thickness] = toFiniteNumber(
-      shape.thickness
-    );
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.camberLoc] = toFiniteNumber(shape.camberLoc);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.thickness] = toFiniteNumber(shape.thickness);
     xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.sharpTE] =
-      typeof shape.sharpTE === "boolean"
-        ? shape.sharpTE
-          ? 1
-          : 0
-        : Number.NaN;
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.superEllipseN] = toFiniteNumber(
-      shape.superEllipseN
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.roundedRectRadius] = toFiniteNumber(
-      shape.roundedRectRadius
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.thickLoc] = toFiniteNumber(
-      shape.thickLoc
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.leRadiusIndex] = toFiniteNumber(
-      shape.leRadiusIndex
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.sixSeries] = toFiniteNumber(
-      shape.sixSeries
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.sixSeriesA] = toFiniteNumber(
-      shape.sixSeriesA
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeZCamber] = toFiniteNumber(
-      shape.wedgeZCamber
-    );
+      typeof shape.sharpTE === 'boolean' ? (shape.sharpTE ? 1 : 0) : Number.NaN;
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.superEllipseN] = toFiniteNumber(shape.superEllipseN);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.roundedRectRadius] = toFiniteNumber(shape.roundedRectRadius);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.thickLoc] = toFiniteNumber(shape.thickLoc);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.leRadiusIndex] = toFiniteNumber(shape.leRadiusIndex);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.sixSeries] = toFiniteNumber(shape.sixSeries);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.sixSeriesA] = toFiniteNumber(shape.sixSeriesA);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeZCamber] = toFiniteNumber(shape.wedgeZCamber);
     xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeSymmetric] =
-      typeof shape.wedgeSymmetric === "boolean"
-        ? shape.wedgeSymmetric
-          ? 1
-          : 0
-        : Number.NaN;
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeThickLocLow] = toFiniteNumber(
-      shape.wedgeThickLocLow
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeFlatUp] = toFiniteNumber(
-      shape.wedgeFlatUp
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeFlatLow] = toFiniteNumber(
-      shape.wedgeFlatLow
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeUForeUp] = toFiniteNumber(
-      shape.wedgeUForeUp
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeUForeLow] = toFiniteNumber(
-      shape.wedgeUForeLow
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeDuUp] = toFiniteNumber(
-      shape.wedgeDuUp
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeDuLow] = toFiniteNumber(
-      shape.wedgeDuLow
-    );
+      typeof shape.wedgeSymmetric === 'boolean' ? (shape.wedgeSymmetric ? 1 : 0) : Number.NaN;
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeThickLocLow] = toFiniteNumber(shape.wedgeThickLocLow);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeFlatUp] = toFiniteNumber(shape.wedgeFlatUp);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeFlatLow] = toFiniteNumber(shape.wedgeFlatLow);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeUForeUp] = toFiniteNumber(shape.wedgeUForeUp);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeUForeLow] = toFiniteNumber(shape.wedgeUForeLow);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeDuUp] = toFiniteNumber(shape.wedgeDuUp);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.wedgeDuLow] = toFiniteNumber(shape.wedgeDuLow);
     xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.generalFuseMaxWidthLoc] = toFiniteNumber(
       shape.generalFuseMaxWidthLoc
     );
@@ -346,32 +243,24 @@ export const buildFuselageMeshFromSections = (
     xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.generalFuseLowerStrength] = toFiniteNumber(
       shape.generalFuseLowerStrength
     );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.vktEpsilon] = toFiniteNumber(
-      shape.vktEpsilon
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.vktKappa] = toFiniteNumber(
-      shape.vktKappa
-    );
-    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.vktTau] = toFiniteNumber(
-      shape.vktTau
-    );
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.vktEpsilon] = toFiniteNumber(shape.vktEpsilon);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.vktKappa] = toFiniteNumber(shape.vktKappa);
+    xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.vktTau] = toFiniteNumber(shape.vktTau);
     xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.editCurveType] = toFiniteNumber(
-      typeof shape.editCurveType === "string" ? CURVE_TYPE_IDS[shape.editCurveType] : Number.NaN
+      typeof shape.editCurveType === 'string' ? CURVE_TYPE_IDS[shape.editCurveType] : Number.NaN
     );
     xsecShapeParams[shapeBase + CROSS_SECTION_PARAM_INDEX.ac25CockpitSide] =
-      shape.cockpitSide === "right" ? 2 : shape.cockpitSide === "left" ? 1 : Number.NaN;
+      shape.cockpitSide === 'right' ? 2 : shape.cockpitSide === 'left' ? 1 : Number.NaN;
     const { points: filePoints } = resolveXsecFileData(shape, chordDivs);
     xsecFilePointCounts[idx] = filePoints.length;
-    for (let i = 0; i < filePoints.length; i += 1) {
+    for(let i = 0; i < filePoints.length; i += 1) {
       const point = filePoints[i];
       xsecFilePoints.push(point.x, point.z);
     }
   });
   const xsecFilePointsArray = new Float32Array(xsecFilePoints);
   const spanDivs = new Uint32Array(
-    xsecState.sections
-      .slice(0, -1)
-      .map((section) => Math.max(1, Math.round(section.sectUTess)))
+    xsecState.sections.slice(0, -1).map((section) => Math.max(1, Math.round(section.sectUTess)))
   );
   const skin = buildSkinningArrays(xsecState);
 
@@ -402,20 +291,7 @@ export const buildImagePlaneMesh = (params: ImageGeometryData) => {
   const halfW = width * 0.5;
   const halfH = height * 0.5;
 
-  const positions = new Float32Array([
-    -halfW,
-    0,
-    -halfH,
-    halfW,
-    0,
-    -halfH,
-    halfW,
-    0,
-    halfH,
-    -halfW,
-    0,
-    halfH
-  ]);
+  const positions = new Float32Array([-halfW, 0, -halfH, halfW, 0, -halfH, halfW, 0, halfH, -halfW, 0, halfH]);
   const indices = new Uint32Array([0, 1, 2, 0, 2, 3]);
   const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
 
@@ -437,13 +313,9 @@ export const buildEllipsoidMesh = (wasmApi: WasmApi, params: EllipsoidDesignPara
 export const buildPodMesh = (wasmApi: WasmApi, params: PodDesignParams) =>
   wasmApi.generate_pod_mesh(params.length, params.fineRatio);
 
-export const buildBorMesh = (
-  wasmApi: WasmApi,
-  design: BorDesignParams,
-  xsecState: XSecState
-) => {
+export const buildBorMesh = (wasmApi: WasmApi, design: BorDesignParams, xsecState: XSecState) => {
   const section = xsecState.sections[0];
-  if (!section) {
+  if(!section) {
     return { positions: new Float32Array(), indices: new Uint32Array() };
   }
   const shape = section.shape;
@@ -453,26 +325,16 @@ export const buildBorMesh = (
   shapeParams[CROSS_SECTION_PARAM_INDEX.camberLoc] = toFiniteNumber(shape.camberLoc);
   shapeParams[CROSS_SECTION_PARAM_INDEX.thickness] = toFiniteNumber(shape.thickness);
   shapeParams[CROSS_SECTION_PARAM_INDEX.sharpTE] =
-    typeof shape.sharpTE === "boolean"
-      ? shape.sharpTE
-        ? 1
-        : 0
-      : Number.NaN;
+    typeof shape.sharpTE === 'boolean' ? (shape.sharpTE ? 1 : 0) : Number.NaN;
   shapeParams[CROSS_SECTION_PARAM_INDEX.superEllipseN] = toFiniteNumber(shape.superEllipseN);
-  shapeParams[CROSS_SECTION_PARAM_INDEX.roundedRectRadius] = toFiniteNumber(
-    shape.roundedRectRadius
-  );
+  shapeParams[CROSS_SECTION_PARAM_INDEX.roundedRectRadius] = toFiniteNumber(shape.roundedRectRadius);
   shapeParams[CROSS_SECTION_PARAM_INDEX.thickLoc] = toFiniteNumber(shape.thickLoc);
   shapeParams[CROSS_SECTION_PARAM_INDEX.leRadiusIndex] = toFiniteNumber(shape.leRadiusIndex);
   shapeParams[CROSS_SECTION_PARAM_INDEX.sixSeries] = toFiniteNumber(shape.sixSeries);
   shapeParams[CROSS_SECTION_PARAM_INDEX.sixSeriesA] = toFiniteNumber(shape.sixSeriesA);
   shapeParams[CROSS_SECTION_PARAM_INDEX.wedgeZCamber] = toFiniteNumber(shape.wedgeZCamber);
   shapeParams[CROSS_SECTION_PARAM_INDEX.wedgeSymmetric] =
-    typeof shape.wedgeSymmetric === "boolean"
-      ? shape.wedgeSymmetric
-        ? 1
-        : 0
-      : Number.NaN;
+    typeof shape.wedgeSymmetric === 'boolean' ? (shape.wedgeSymmetric ? 1 : 0) : Number.NaN;
   shapeParams[CROSS_SECTION_PARAM_INDEX.wedgeThickLocLow] = toFiniteNumber(shape.wedgeThickLocLow);
   shapeParams[CROSS_SECTION_PARAM_INDEX.wedgeFlatUp] = toFiniteNumber(shape.wedgeFlatUp);
   shapeParams[CROSS_SECTION_PARAM_INDEX.wedgeFlatLow] = toFiniteNumber(shape.wedgeFlatLow);
@@ -480,38 +342,22 @@ export const buildBorMesh = (
   shapeParams[CROSS_SECTION_PARAM_INDEX.wedgeUForeLow] = toFiniteNumber(shape.wedgeUForeLow);
   shapeParams[CROSS_SECTION_PARAM_INDEX.wedgeDuUp] = toFiniteNumber(shape.wedgeDuUp);
   shapeParams[CROSS_SECTION_PARAM_INDEX.wedgeDuLow] = toFiniteNumber(shape.wedgeDuLow);
-  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseMaxWidthLoc] = toFiniteNumber(
-    shape.generalFuseMaxWidthLoc
-  );
-  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseCornerRadius] = toFiniteNumber(
-    shape.generalFuseCornerRadius
-  );
-  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseTopTanAngle] = toFiniteNumber(
-    shape.generalFuseTopTanAngle
-  );
-  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseBottomTanAngle] = toFiniteNumber(
-    shape.generalFuseBottomTanAngle
-  );
-  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseTopStrength] = toFiniteNumber(
-    shape.generalFuseTopStrength
-  );
-  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseBottomStrength] = toFiniteNumber(
-    shape.generalFuseBottomStrength
-  );
-  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseUpperStrength] = toFiniteNumber(
-    shape.generalFuseUpperStrength
-  );
-  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseLowerStrength] = toFiniteNumber(
-    shape.generalFuseLowerStrength
-  );
+  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseMaxWidthLoc] = toFiniteNumber(shape.generalFuseMaxWidthLoc);
+  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseCornerRadius] = toFiniteNumber(shape.generalFuseCornerRadius);
+  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseTopTanAngle] = toFiniteNumber(shape.generalFuseTopTanAngle);
+  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseBottomTanAngle] = toFiniteNumber(shape.generalFuseBottomTanAngle);
+  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseTopStrength] = toFiniteNumber(shape.generalFuseTopStrength);
+  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseBottomStrength] = toFiniteNumber(shape.generalFuseBottomStrength);
+  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseUpperStrength] = toFiniteNumber(shape.generalFuseUpperStrength);
+  shapeParams[CROSS_SECTION_PARAM_INDEX.generalFuseLowerStrength] = toFiniteNumber(shape.generalFuseLowerStrength);
   shapeParams[CROSS_SECTION_PARAM_INDEX.vktEpsilon] = toFiniteNumber(shape.vktEpsilon);
   shapeParams[CROSS_SECTION_PARAM_INDEX.vktKappa] = toFiniteNumber(shape.vktKappa);
   shapeParams[CROSS_SECTION_PARAM_INDEX.vktTau] = toFiniteNumber(shape.vktTau);
   shapeParams[CROSS_SECTION_PARAM_INDEX.editCurveType] = toFiniteNumber(
-    typeof shape.editCurveType === "string" ? CURVE_TYPE_IDS[shape.editCurveType] : Number.NaN
+    typeof shape.editCurveType === 'string' ? CURVE_TYPE_IDS[shape.editCurveType] : Number.NaN
   );
   shapeParams[CROSS_SECTION_PARAM_INDEX.ac25CockpitSide] =
-    shape.cockpitSide === "right" ? 2 : shape.cockpitSide === "left" ? 1 : Number.NaN;
+    shape.cockpitSide === 'right' ? 2 : shape.cockpitSide === 'left' ? 1 : Number.NaN;
 
   const { points: filePoints } = resolveXsecFileData(shape, chordDivs);
   const filePointsArray = toAirfoilArray(filePoints);
@@ -528,12 +374,8 @@ export const buildBorMesh = (
   );
 };
 
-export const buildHumanMesh = (
-  wasmApi: WasmApi,
-  anthropometric: HumanAnthropometricParams,
-  pose: HumanPoseParams
-) => {
-  const lengthUnitToMm: Record<HumanAnthropometricParams["lengthUnit"], number> = {
+export const buildHumanMesh = (wasmApi: WasmApi, anthropometric: HumanAnthropometricParams, pose: HumanPoseParams) => {
+  const lengthUnitToMm: Record<HumanAnthropometricParams['lengthUnit'], number> = {
     mm: 1,
     cm: 10,
     m: 1000,
@@ -543,7 +385,7 @@ export const buildHumanMesh = (
   };
   const mmPerUnit = lengthUnitToMm[anthropometric.lengthUnit] ?? 1;
   const mm2ux = mmPerUnit > 0 ? 1 / mmPerUnit : 1;
-  const gender = anthropometric.gender === "female" ? 1 : 0;
+  const gender = anthropometric.gender === 'female' ? 1 : 0;
   const anthropometricArray = new Float32Array([
     gender,
     anthropometric.stature,
@@ -587,9 +429,7 @@ export const buildDuctMesh = (wasmApi: WasmApi, design: DuctDesignParams) => {
   const spineWidth = Math.max(0.1, design.spine.width);
   const spineHeight = Math.max(0.1, design.spine.height);
   const spineShapeRaw = Number(design.spine.shape);
-  const spineShape = Number.isFinite(spineShapeRaw)
-    ? Math.min(1, Math.max(-1, spineShapeRaw))
-    : 0;
+  const spineShape = Number.isFinite(spineShapeRaw) ? Math.min(1, Math.max(-1, spineShapeRaw)) : 0;
   const chord = Math.max(0.1, design.airfoil.chord);
   const thickness = Math.max(0, design.airfoil.thickness);
   const camber = design.airfoil.camber ?? 0;
@@ -616,7 +456,7 @@ export const buildPropMesh = (
   more: PropMoreParams
 ) => {
   const sectionCount = sections.sections.length;
-  if (sectionCount < 2) {
+  if(sectionCount < 2) {
     return { positions: new Float32Array(), indices: new Uint32Array() };
   }
 
@@ -637,110 +477,69 @@ export const buildPropMesh = (
     sectionParams[base + 6] = section.transform.shiftLE;
 
     const airfoil = section.airfoil;
-    sectionTypes[idx] =
-      CROSS_SECTION_TYPE_IDS[airfoil.type] ?? CROSS_SECTION_TYPE_IDS.four_series;
+    sectionTypes[idx] = CROSS_SECTION_TYPE_IDS[airfoil.type] ?? CROSS_SECTION_TYPE_IDS.four_series;
     const airfoilBase = idx * AIRFOIL_PARAM_STRIDE;
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.camber] = toFiniteNumber(
-      airfoil.camber
-    );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.camberLoc] = toFiniteNumber(
-      airfoil.camberLoc
-    );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.thickness] = toFiniteNumber(
-      airfoil.thickness
-    );
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.camber] = toFiniteNumber(airfoil.camber);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.camberLoc] = toFiniteNumber(airfoil.camberLoc);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.thickness] = toFiniteNumber(airfoil.thickness);
     sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.sharpTE] =
-      typeof airfoil.sharpTE === "boolean"
-        ? airfoil.sharpTE
-          ? 1
-          : 0
-        : Number.NaN;
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.superEllipseN] =
-      toFiniteNumber(airfoil.superEllipseN);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.roundedRectRadius] =
-      toFiniteNumber(airfoil.roundedRectRadius);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.thickLoc] = toFiniteNumber(
-      airfoil.thickLoc
+      typeof airfoil.sharpTE === 'boolean' ? (airfoil.sharpTE ? 1 : 0) : Number.NaN;
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.superEllipseN] = toFiniteNumber(airfoil.superEllipseN);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.roundedRectRadius] = toFiniteNumber(
+      airfoil.roundedRectRadius
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.leRadiusIndex] = toFiniteNumber(
-      airfoil.leRadiusIndex
-    );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.sixSeries] = toFiniteNumber(
-      airfoil.sixSeries
-    );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.sixSeriesA] = toFiniteNumber(
-      airfoil.sixSeriesA
-    );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeZCamber] = toFiniteNumber(
-      airfoil.wedgeZCamber
-    );
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.thickLoc] = toFiniteNumber(airfoil.thickLoc);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.leRadiusIndex] = toFiniteNumber(airfoil.leRadiusIndex);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.sixSeries] = toFiniteNumber(airfoil.sixSeries);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.sixSeriesA] = toFiniteNumber(airfoil.sixSeriesA);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeZCamber] = toFiniteNumber(airfoil.wedgeZCamber);
     sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeSymmetric] =
-      typeof airfoil.wedgeSymmetric === "boolean"
-        ? airfoil.wedgeSymmetric
-          ? 1
-          : 0
-        : Number.NaN;
+      typeof airfoil.wedgeSymmetric === 'boolean' ? (airfoil.wedgeSymmetric ? 1 : 0) : Number.NaN;
     sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeThickLocLow] = toFiniteNumber(
       airfoil.wedgeThickLocLow
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeFlatUp] = toFiniteNumber(
-      airfoil.wedgeFlatUp
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeFlatUp] = toFiniteNumber(airfoil.wedgeFlatUp);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeFlatLow] = toFiniteNumber(airfoil.wedgeFlatLow);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeUForeUp] = toFiniteNumber(airfoil.wedgeUForeUp);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeUForeLow] = toFiniteNumber(airfoil.wedgeUForeLow);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeDuUp] = toFiniteNumber(airfoil.wedgeDuUp);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeDuLow] = toFiniteNumber(airfoil.wedgeDuLow);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.vktEpsilon] = toFiniteNumber(airfoil.vktEpsilon);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.vktKappa] = toFiniteNumber(airfoil.vktKappa);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.vktTau] = toFiniteNumber(airfoil.vktTau);
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseMaxWidthLoc] = toFiniteNumber(
+      airfoil.generalFuseMaxWidthLoc
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeFlatLow] = toFiniteNumber(
-      airfoil.wedgeFlatLow
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseCornerRadius] = toFiniteNumber(
+      airfoil.generalFuseCornerRadius
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeUForeUp] = toFiniteNumber(
-      airfoil.wedgeUForeUp
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseTopTanAngle] = toFiniteNumber(
+      airfoil.generalFuseTopTanAngle
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeUForeLow] = toFiniteNumber(
-      airfoil.wedgeUForeLow
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseBottomTanAngle] = toFiniteNumber(
+      airfoil.generalFuseBottomTanAngle
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeDuUp] = toFiniteNumber(
-      airfoil.wedgeDuUp
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseTopStrength] = toFiniteNumber(
+      airfoil.generalFuseTopStrength
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.wedgeDuLow] = toFiniteNumber(
-      airfoil.wedgeDuLow
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseBottomStrength] = toFiniteNumber(
+      airfoil.generalFuseBottomStrength
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.vktEpsilon] = toFiniteNumber(
-      airfoil.vktEpsilon
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseUpperStrength] = toFiniteNumber(
+      airfoil.generalFuseUpperStrength
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.vktKappa] = toFiniteNumber(
-      airfoil.vktKappa
+    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseLowerStrength] = toFiniteNumber(
+      airfoil.generalFuseLowerStrength
     );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.vktTau] = toFiniteNumber(
-      airfoil.vktTau
-    );
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseMaxWidthLoc] =
-      toFiniteNumber(airfoil.generalFuseMaxWidthLoc);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseCornerRadius] =
-      toFiniteNumber(airfoil.generalFuseCornerRadius);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseTopTanAngle] =
-      toFiniteNumber(airfoil.generalFuseTopTanAngle);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseBottomTanAngle] =
-      toFiniteNumber(airfoil.generalFuseBottomTanAngle);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseTopStrength] =
-      toFiniteNumber(airfoil.generalFuseTopStrength);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseBottomStrength] =
-      toFiniteNumber(airfoil.generalFuseBottomStrength);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseUpperStrength] =
-      toFiniteNumber(airfoil.generalFuseUpperStrength);
-    sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.generalFuseLowerStrength] =
-      toFiniteNumber(airfoil.generalFuseLowerStrength);
     sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.editCurveType] = toFiniteNumber(
-      typeof airfoil.editCurveType === "string"
-        ? CURVE_TYPE_IDS[airfoil.editCurveType]
-        : Number.NaN
+      typeof airfoil.editCurveType === 'string' ? CURVE_TYPE_IDS[airfoil.editCurveType] : Number.NaN
     );
     sectionAirfoilParams[airfoilBase + CROSS_SECTION_PARAM_INDEX.ac25CockpitSide] =
-      airfoil.cockpitSide === "right"
-        ? 2
-        : airfoil.cockpitSide === "left"
-          ? 1
-          : Number.NaN;
+      airfoil.cockpitSide === 'right' ? 2 : airfoil.cockpitSide === 'left' ? 1 : Number.NaN;
 
     const fileData = resolveAirfoilFileData(airfoil, design.chordDivs);
     sectionFilePointCounts[idx] = fileData.points.length;
-    for (let p = 0; p < fileData.points.length; p += 1) {
+    for(let p = 0; p < fileData.points.length; p += 1) {
       const point = fileData.points[p];
       sectionFilePoints.push(point.x, point.z);
     }
@@ -770,7 +569,7 @@ export const buildPropMesh = (
     design.featherAxis,
     design.featherOffset,
     design.reverse ? 1 : 0,
-    design.propMode === "both" ? 1 : design.propMode === "disk" ? 2 : 0,
+    design.propMode === 'both' ? 1 : design.propMode === 'disk' ? 2 : 0,
     design.cylindricalSections ? 1 : 0,
     more.foldAngle,
     more.radFoldAxis,

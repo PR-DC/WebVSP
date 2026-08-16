@@ -1,7 +1,15 @@
-import * as THREE from "three";
-import type { DisplayMode, GeometryAppearance, GeometryRender, XFormParams } from "../types.js";
+/**
+ * @file WebVSP scene geometry module
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @version 0.1.0
+ */
 
-type MaterialMode = "lit" | "unlit";
+import * as THREE from 'three';
+import type { DisplayMode, GeometryAppearance, GeometryRender, XFormParams } from '../types.js';
+
+type MaterialMode = 'lit' | 'unlit';
 
 type GeometryMeshOptions = {
   materialMode?: MaterialMode;
@@ -37,7 +45,7 @@ type GeometryOptions = {
   applyDisplayMode: (render: GeometryRender, mode: DisplayMode) => void;
 };
 
-type SymmetryParams = XFormParams["symmetry"];
+type SymmetryParams = XFormParams['symmetry'];
 
 export const createSceneGeometry = (options: GeometryOptions) => {
   const {
@@ -58,23 +66,23 @@ export const createSceneGeometry = (options: GeometryOptions) => {
 
   const getSymmetryMatrices = (symmetry: SymmetryParams): THREE.Matrix4[] => {
     const matrices: THREE.Matrix4[] = [];
-    if (symmetry.planarXY) {
+    if(symmetry.planarXY) {
       matrices.push(new THREE.Matrix4().makeScale(1, 1, -1));
     }
-    if (symmetry.planarXZ) {
+    if(symmetry.planarXZ) {
       matrices.push(new THREE.Matrix4().makeScale(1, -1, 1));
     }
-    if (symmetry.planarYZ) {
+    if(symmetry.planarYZ) {
       matrices.push(new THREE.Matrix4().makeScale(-1, 1, 1));
     }
-    if (symmetry.axialAxis !== "none" && symmetry.axialCount > 1) {
+    if(symmetry.axialAxis !== 'none' && symmetry.axialCount > 1) {
       const count = Math.max(2, Math.round(symmetry.axialCount));
-      for (let i = 1; i < count; i += 1) {
+      for(let i = 1; i < count; i += 1) {
         const angle = (i * Math.PI * 2) / count;
         const rot = new THREE.Matrix4();
-        if (symmetry.axialAxis === "x") {
+        if(symmetry.axialAxis === 'x') {
           rot.makeRotationX(angle);
-        } else if (symmetry.axialAxis === "y") {
+        } else if(symmetry.axialAxis === 'y') {
           rot.makeRotationY(angle);
         } else {
           rot.makeRotationZ(angle);
@@ -87,16 +95,16 @@ export const createSceneGeometry = (options: GeometryOptions) => {
 
   const updateSymmetryClones = (id: string, xform: XFormParams) => {
     const render = renderByNode.get(id);
-    if (!render) {
+    if(!render) {
       return;
     }
-    for (const obj of render.symmetry) {
+    for(const obj of render.symmetry) {
       geomGroup.remove(obj);
     }
     render.symmetry = [];
 
     const symMatrices = getSymmetryMatrices(xform.symmetry);
-    if (symMatrices.length === 0) {
+    if(symMatrices.length === 0) {
       return;
     }
 
@@ -106,7 +114,7 @@ export const createSceneGeometry = (options: GeometryOptions) => {
     const baseWireMatrix = render.wire?.matrixWorld.clone();
     const baseSectionMatrices = render.sectionWires?.map((line) => line.matrixWorld.clone()) ?? [];
 
-    for (const sym of symMatrices) {
+    for(const sym of symMatrices) {
       const meshClone = new THREE.Mesh(render.mesh.geometry, render.mesh.material);
       meshClone.matrixAutoUpdate = false;
       meshClone.userData.symmetry = true;
@@ -116,7 +124,7 @@ export const createSceneGeometry = (options: GeometryOptions) => {
       geomGroup.add(meshClone);
       render.symmetry.push(meshClone);
 
-      if (render.wire && baseWireMatrix) {
+      if(render.wire && baseWireMatrix) {
         const wireClone = new THREE.LineSegments(render.wire.geometry, render.wire.material);
         wireClone.matrixAutoUpdate = false;
         wireClone.visible = render.wire.visible;
@@ -126,13 +134,10 @@ export const createSceneGeometry = (options: GeometryOptions) => {
         render.symmetry.push(wireClone);
       }
 
-      const sectionClones = activeSection.cloneSectionWires(
-        render,
-        sym,
-        baseSectionMatrices,
-        (obj) => geomGroup.add(obj)
+      const sectionClones = activeSection.cloneSectionWires(render, sym, baseSectionMatrices, (obj) =>
+        geomGroup.add(obj)
       );
-      if (sectionClones.length > 0) {
+      if(sectionClones.length > 0) {
         render.symmetry.push(...sectionClones);
       }
     }
@@ -142,7 +147,7 @@ export const createSceneGeometry = (options: GeometryOptions) => {
 
   const withRender = (id: string, handler: (render: GeometryRender) => void) => {
     const render = renderByNode.get(id);
-    if (!render) {
+    if(!render) {
       return;
     }
     handler(render);
@@ -160,18 +165,18 @@ export const createSceneGeometry = (options: GeometryOptions) => {
       render.pivot.position.set(params.rotOriginX, 0, 0);
       render.mesh.position.set(-params.rotOriginX, 0, 0);
       const pivotOffset = render.mesh.position;
-      if (render.wire) {
+      if(render.wire) {
         render.wire.position.copy(pivotOffset);
       }
-      if (render.sectionWires) {
+      if(render.sectionWires) {
         render.sectionWires.forEach((lineObj) => {
           lineObj.position.copy(pivotOffset);
         });
       }
-      if (render.sectionBox) {
+      if(render.sectionBox) {
         render.sectionBox.position.copy(pivotOffset);
       }
-      if (render.skinGuides) {
+      if(render.skinGuides) {
         render.skinGuides.forEach((lineObj) => {
           lineObj.position.copy(pivotOffset);
         });
@@ -191,26 +196,26 @@ export const createSceneGeometry = (options: GeometryOptions) => {
     options?: GeometryMeshOptions
   ) => {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    if (uvs && uvs.length >= 2) {
-      geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    if(uvs && uvs.length >= 2) {
+      geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     }
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     geometry.computeVertexNormals();
 
     const existing = renderByNode.get(id);
-    const materialMode = options?.materialMode ?? "lit";
-    if (existing) {
+    const materialMode = options?.materialMode ?? 'lit';
+    if(existing) {
       existing.mesh.geometry.dispose();
       existing.mesh.geometry = geometry;
       existing.mesh.userData.nodeId = id;
-      if (label) {
+      if(label) {
         existing.mesh.userData.label = label;
         existing.mesh.name = label;
       }
       ensureBaseMaterial(existing, materialMode);
       updateWireframe(existing, geometry);
-      if (appearance) {
+      if(appearance) {
         applyAppearance(existing, appearance);
       }
       applyDisplayMode(existing, existing.displayMode ?? getDefaultDisplayMode());
@@ -222,7 +227,7 @@ export const createSceneGeometry = (options: GeometryOptions) => {
 
     const mesh = new THREE.Mesh(geometry, baseMaterial);
     mesh.userData.nodeId = id;
-    if (label) {
+    if(label) {
       mesh.userData.label = label;
       mesh.name = label;
     }
@@ -256,25 +261,25 @@ export const createSceneGeometry = (options: GeometryOptions) => {
   const setGeometryVisible = (id: string, visible: boolean) => {
     withRender(id, (render) => {
       render.mesh.visible = visible;
-      if (render.wire) {
+      if(render.wire) {
         const effective = render.displayMode ?? getDefaultDisplayMode();
-        render.wire.visible = visible && effective === "shaded-wire";
+        render.wire.visible = visible && effective === 'shaded-wire';
       }
-      if (render.sectionWires) {
+      if(render.sectionWires) {
         render.sectionWires.forEach((lineObj) => {
           const line = lineObj as { visible?: boolean };
-          if (line.visible !== undefined) {
+          if(line.visible !== undefined) {
             line.visible = visible && (render.activeSectionEnabled ?? false);
           }
         });
       }
-      if (render.sectionBox) {
+      if(render.sectionBox) {
         render.sectionBox.visible = visible && (render.activeSectionBoxEnabled ?? false);
       }
-      if (render.skinGuides) {
+      if(render.skinGuides) {
         render.skinGuides.forEach((lineObj) => {
           const line = lineObj as { visible?: boolean };
-          if (line.visible !== undefined) {
+          if(line.visible !== undefined) {
             line.visible = visible && (render.skinGuidesEnabled ?? false);
           }
         });
@@ -282,7 +287,7 @@ export const createSceneGeometry = (options: GeometryOptions) => {
       render.symmetry.forEach((obj) => {
         obj.visible = visible;
       });
-      if (!visible) {
+      if(!visible) {
         updateOutlineSelectionById(null);
       }
     });
@@ -312,25 +317,25 @@ export const createSceneGeometry = (options: GeometryOptions) => {
 
   const removeGeometry = (id: string) => {
     const render = renderByNode.get(id);
-    if (render) {
-      for (const obj of render.symmetry) {
+    if(render) {
+      for(const obj of render.symmetry) {
         geomGroup.remove(obj);
       }
-      if (render.sectionWires) {
+      if(render.sectionWires) {
         render.sectionWires.forEach((lineObj) => {
           const line = lineObj as { geometry?: { dispose: () => void } };
           render.pivot.remove(lineObj);
           line.geometry?.dispose();
         });
       }
-      if (render.skinGuides) {
+      if(render.skinGuides) {
         render.skinGuides.forEach((lineObj) => {
           const line = lineObj as { geometry?: { dispose: () => void } };
           render.pivot.remove(lineObj);
           line.geometry?.dispose();
         });
       }
-      if (render.sectionBox) {
+      if(render.sectionBox) {
         render.pivot.remove(render.sectionBox);
         render.sectionBox.geometry.dispose();
         (render.sectionBox.material as THREE.Material).dispose();
@@ -338,11 +343,11 @@ export const createSceneGeometry = (options: GeometryOptions) => {
       render.mesh.geometry.dispose();
       (render.mesh.material as THREE.Material).dispose();
       geomGroup.remove(render.group);
-      if (render.wire) {
+      if(render.wire) {
         render.wire.geometry.dispose();
         (render.wire.material as THREE.Material).dispose();
       }
-      if (render.texture) {
+      if(render.texture) {
         render.texture.dispose();
       }
       renderByNode.delete(id);
