@@ -1,3 +1,5 @@
+//! Generates parameterized duct meshes.
+
 use js_sys::Object;
 
 use crate::cross_section;
@@ -5,6 +7,7 @@ use crate::math::{cubic_bezier, EPS};
 use crate::mesh::{build_mesh, empty_mesh};
 use crate::points::strip_closed_loop;
 
+/// Generates a duct mesh.
 pub(crate) fn generate_duct_mesh(
     spine_shape: f32,
     spine_width: f32,

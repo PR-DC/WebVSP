@@ -44,6 +44,10 @@ export class WEBVSP_APP_STATE implements AppState {
   lastTabByNode = new Map<string, string>();
   lastSectionIndex: number | null = null;
 
+  /**
+   * Creates the mutable renderer state for an application instance.
+   * @param app Owning global application.
+   */
   constructor(app: WEBVSP_APP) {
     this.app = app;
   }

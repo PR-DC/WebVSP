@@ -1,3 +1,5 @@
+//! Generates wing meshes from section and airfoil data.
+
 use js_sys::{Float32Array, Object, Uint32Array};
 use wasm_bindgen::JsValue;
 
@@ -11,6 +13,7 @@ use crate::points::{normalize_points_chord_aligned, read_file_points, resample_s
 
 const AIRFOIL_PARAM_STRIDE: usize = SHAPE_PARAM_STRIDE;
 
+/// Generates a wing mesh from section and airfoil data.
 pub(crate) fn generate_wing_mesh_with_sections(
     airfoil_types: Uint32Array,
     airfoil_params: Float32Array,

@@ -17,11 +17,19 @@ export class WEBVSP_SPLASH {
   readonly element: HTMLElement | null;
   removed = false;
 
+  /**
+   * Initializes the splash-screen controller.
+   * @param app Owning global application.
+   */
   constructor(app: WEBVSP_APP) {
     this.app = app;
     this.element = document.getElementById('splash');
   }
 
+  /**
+   * Starts the splash-screen reveal sequence.
+   * @param wasmReady WebAssembly initialization promise.
+   */
   start(wasmReady: Promise<void>) {
     if(!this.element) {
       return;
@@ -30,6 +38,9 @@ export class WEBVSP_SPLASH {
     void this.reveal(wasmReady);
   }
 
+  /**
+   * Removes the splash screen and announces completion.
+   */
   remove() {
     if(this.removed || !this.element) {
       return;
@@ -39,6 +50,10 @@ export class WEBVSP_SPLASH {
     window.dispatchEvent(new Event('webvsp:splash-removed'));
   }
 
+  /**
+   * Waits for startup resources before hiding the splash screen.
+   * @param wasmReady WebAssembly initialization promise.
+   */
   async reveal(wasmReady: Promise<void>) {
     const fontsReady =
       'fonts' in document ? (document.fonts as FontFaceSet).ready.catch(() => undefined) : Promise.resolve();

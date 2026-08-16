@@ -1,3 +1,5 @@
+//! Generates parameterized propeller geometry.
+
 use js_sys::{Float32Array, Object, Uint32Array};
 use crate::cross_section::{
     build_cross_section_points_from_type, resolve_shape_params_from_slice, CrossSectionType,
@@ -35,12 +37,14 @@ const DEFAULT_OFFSET_FOLD_AXIS: f32 = 0.0;
 const DEFAULT_AZIMUTH_FOLD_DIR: f32 = 0.0;
 const DEFAULT_ELEVATION_FOLD_DIR: f32 = 0.0;
 
+/// Stores a 4-by-4 transformation matrix.
 #[derive(Clone, Copy)]
 struct Mat4 {
     m: [f32; 16],
 }
 
 impl Mat4 {
+    /// Creates an identity value.
     fn identity() -> Self {
         let mut m = [0.0; 16];
         m[0] = 1.0;
@@ -50,6 +54,7 @@ impl Mat4 {
         Self { m }
     }
 
+    /// Post-multiplies this matrix by another transform.
     fn mul(&mut self, other: &Mat4) {
         let mut res = [0.0; 16];
         for i in 0..4 {
@@ -63,6 +68,7 @@ impl Mat4 {
         self.m = res;
     }
 
+    /// Applies a translation.
     fn translate(&mut self, x: f32, y: f32, z: f32) {
         let mut t = Mat4::identity();
         t.m[12] = x;
@@ -72,6 +78,7 @@ impl Mat4 {
     }
 
 
+    /// Rotates the matrix around its x axis in degrees.
     fn rotate_x_deg(&mut self, ang_deg: f32) {
         let ang = ang_deg.to_radians();
         let ca = ang.cos();
@@ -84,6 +91,7 @@ impl Mat4 {
         self.mul(&t);
     }
 
+    /// Rotates the matrix around its y axis in degrees.
     fn rotate_y_deg(&mut self, ang_deg: f32) {
         let ang = ang_deg.to_radians();
         let ca = ang.cos();
@@ -96,6 +104,7 @@ impl Mat4 {
         self.mul(&t);
     }
 
+    /// Rotates the matrix around its z axis in degrees.
     fn rotate_z_deg(&mut self, ang_deg: f32) {
         let ang = ang_deg.to_radians();
         let ca = ang.cos();
@@ -108,6 +117,7 @@ impl Mat4 {
         self.mul(&t);
     }
 
+    /// Rotates the matrix around an axis in radians.
     fn rotate_axis_rad(&mut self, axis: Vec3, ang: f32) {
         let axis = axis.normalize_or(Vec3::new(0.0, 0.0, 1.0));
         let c = ang.cos();
@@ -127,6 +137,7 @@ impl Mat4 {
     }
 
 
+    /// Transforms the requested point.
     fn transform(&self, v: Vec3) -> Vec3 {
         Vec3::new(
             self.m[0] * v.x + self.m[4] * v.y + self.m[8] * v.z + self.m[12],
@@ -135,6 +146,7 @@ impl Mat4 {
         )
     }
 
+    /// Transforms the requested direction.
     fn transform_dir(&self, v: Vec3) -> Vec3 {
         Vec3::new(
             self.m[0] * v.x + self.m[4] * v.y + self.m[8] * v.z,
@@ -144,10 +156,12 @@ impl Mat4 {
     }
 }
 
+/// Returns a finite propeller parameter or its default.
 fn get_param(params: &[f32], idx: usize, default: f32) -> f32 {
     params.get(idx).copied().unwrap_or(default)
 }
 
+/// Returns a finite value or its fallback.
 fn to_finite(value: f32, default: f32) -> f32 {
     if value.is_finite() {
         value
@@ -156,10 +170,12 @@ fn to_finite(value: f32, default: f32) -> f32 {
     }
 }
 
+/// Linearly interpolates between two values.
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
+/// Shifts airfoil points relative to the leading edge.
 fn apply_shift_le(points: &[(f32, f32)], shift: f32) -> Vec<(f32, f32)> {
     if points.len() < 3 {
         return points.to_vec();
@@ -213,6 +229,7 @@ fn apply_shift_le(points: &[(f32, f32)], shift: f32) -> Vec<(f32, f32)> {
     res
 }
 
+/// Stores the local transform for a propeller section.
 struct SectionTransform {
     delta_x: f32,
     delta_y: f32,
@@ -221,6 +238,7 @@ struct SectionTransform {
     shift_le: f32,
 }
 
+/// Stores geometry and transforms for one propeller section.
 struct SectionData {
     radius: f32,
     sect_divs: usize,
@@ -230,6 +248,7 @@ struct SectionData {
 }
 
 
+/// Generates a propeller mesh from blade sections and design curves.
 pub(crate) fn generate_prop_mesh(
     section_types: Uint32Array,
     section_params: Float32Array,

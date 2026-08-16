@@ -17,114 +17,221 @@ export class WEBVSP_APP_COMMANDS {
 
   readonly app: WEBVSP_APP;
 
+  /**
+   * Initializes the command surface for an application instance.
+   * @param app Owning global application.
+   */
   constructor(app: WEBVSP_APP) {
     this.app = app;
   }
 
+  /**
+   * Builds a serializable snapshot of the current project.
+   * @returns Current WebVSP project snapshot.
+   */
   getSnapshot() {
     const ui = this.requireUi();
     return this.app.geometry.buildWvspData(ui.tree.getGeometryState(), ui.geometryManager.collectGeometryNodes);
   }
 
+  /**
+   * Applies a serialized project snapshot to the user interface.
+   * @param snapshot WebVSP project snapshot to apply.
+   */
   applySnapshot(snapshot: WvspFile) {
     this.requireUi().applySession(snapshot);
   }
 
+  /**
+   * Returns the current geometry-tree state.
+   * @returns Serializable geometry-tree state.
+   */
   getGeometryState() {
     return this.requireUi().geometryBrowser.getState();
   }
 
+  /**
+   * Returns one geometry entry from the application graph.
+   * @param id Geometry identifier.
+   * @returns Matching geometry entry when present.
+   */
   getGeometry(id: string) {
     this.requireReady();
     return this.app.geometry.getGeometryEntry(id);
   }
 
+  /**
+   * Adds a geometry node to the project.
+   * @param type Geometry type to create.
+   * @param parentId Parent tree-node identifier.
+   * @param label Optional display label.
+   * @returns Created geometry node.
+   */
   addGeometry(type: GeometryType, parentId = 'root', label?: string) {
     return this.requireUi().geometryBrowser.addGeometry(type, parentId, label);
   }
 
+  /**
+   * Removes a geometry node from the project.
+   * @param id Geometry identifier.
+   * @returns Geometry-browser removal result.
+   */
   removeGeometry(id: string) {
     return this.requireUi().geometryBrowser.removeGeometry(id);
   }
 
+  /**
+   * Renames a geometry node.
+   * @param id Geometry identifier.
+   * @param label New display label.
+   * @returns Geometry-browser rename result.
+   */
   renameGeometry(id: string, label: string) {
     return this.requireUi().geometryBrowser.renameGeometry(id, label);
   }
 
+  /**
+   * Updates a geometry node's visibility.
+   * @param id Geometry identifier.
+   * @param visible Requested visibility state.
+   * @returns Geometry-browser visibility result.
+   */
   setGeometryVisible(id: string, visible: boolean) {
     return this.requireUi().geometryBrowser.setGeometryVisible(id, visible);
   }
 
+  /**
+   * Selects a geometry node.
+   * @param id Geometry identifier.
+   * @returns Geometry-browser selection result.
+   */
   selectGeometry(id: string) {
     return this.requireUi().geometryBrowser.selectGeometry(id);
   }
 
+  /**
+   * Applies the requested geometry display mode.
+   * @param mode Display mode to apply.
+   */
   setDisplayMode(mode: DisplayMode) {
     this.requireReady();
     this.app.geometry.setDisplayMode(mode);
   }
 
+  /**
+   * Applies the requested interface theme.
+   * @param theme Theme to apply.
+   */
   setTheme(theme: ThemeName) {
     this.requireUi().settings.themeUi.applyTheme(theme);
   }
 
+  /**
+   * Applies the requested scene camera mode.
+   * @param mode Camera mode to apply.
+   */
   setCameraMode(mode: CameraMode) {
     this.requireUi().settings.themeUi.applyCameraMode(mode);
   }
 
+  /**
+   * Shows or hides the scene grid.
+   * @param visible Requested grid visibility.
+   */
   setGridVisible(visible: boolean) {
     this.requireUi().settings.setGridVisible(visible);
   }
 
+  /**
+   * Shows or hides the scene origin.
+   * @param visible Requested origin visibility.
+   */
   setOriginVisible(visible: boolean) {
     this.requireUi().settings.setOriginVisible(visible);
   }
 
+  /**
+   * Applies the requested interface language.
+   * @param language Language code to apply.
+   * @returns Promise that resolves after translations are applied.
+   */
   setLanguage(language: Parameters<WEBVSP_APP['i18n']['applyLanguage']>[0]) {
     return this.app.i18n.applyLanguage(language);
   }
 
+  /**
+   * Starts the interactive application tutorial.
+   */
   startTutorial() {
     this.requireReady();
     this.app.tutorial.start();
   }
 
+  /**
+   * Resets the scene camera to its default view.
+   */
   resetView() {
     this.requireReady();
     this.app.scene.resetView();
   }
 
+  /**
+   * Fits the camera to all visible geometry.
+   */
   fitToVisible() {
     this.requireReady();
     this.app.scene.fitToVisible();
   }
 
+  /**
+   * Centers the camera rotation point on visible geometry.
+   */
   centerToVisible() {
     this.requireReady();
     this.app.scene.centerToVisible();
   }
 
+  /**
+   * Aligns the camera with a principal axis.
+   * @param axis Principal view axis.
+   */
   setViewAxis(axis: 'x' | 'y' | 'z' | '-x' | '-y' | '-z') {
     this.requireReady();
     this.app.scene.setViewAxis(axis);
   }
 
+  /**
+   * Restores the previous history state.
+   */
   undo() {
     this.requireUi().history?.undo();
   }
 
+  /**
+   * Reapplies the next history state.
+   */
   redo() {
     this.requireUi().history?.redo();
   }
 
+  /**
+   * Immediately commits pending project changes to history.
+   */
   commitHistory() {
     this.requireUi().history?.commitNow();
   }
 
+  /**
+   * Schedules pending project changes for a history commit.
+   */
   scheduleHistoryCommit() {
     this.requireUi().history?.scheduleCommit();
   }
 
+  /**
+   * Exports visible geometry as binary STL data.
+   * @returns File-export result or raw data when no bridge is available.
+   */
   exportStl() {
     this.requireReady();
     const data = this.app.scene.exportStlBinary();
@@ -134,6 +241,10 @@ export class WEBVSP_APP_COMMANDS {
     return this.app.bridge.file.exportStl(data);
   }
 
+  /**
+   * Exports visible geometry as GLB data.
+   * @returns File-export result or raw data when no bridge is available.
+   */
   async exportGlb() {
     this.requireReady();
     const data = await this.app.scene.exportGlb();
@@ -143,6 +254,10 @@ export class WEBVSP_APP_COMMANDS {
     return this.app.bridge.file.exportGlb(data);
   }
 
+  /**
+   * Serializes and saves the current project snapshot.
+   * @returns File-operation result or serialized data when no bridge is available.
+   */
   async saveSnapshot() {
     const snapshot = this.getSnapshot();
     const payload = JSON.stringify(snapshot, null, 2);
@@ -157,6 +272,10 @@ export class WEBVSP_APP_COMMANDS {
     return result;
   }
 
+  /**
+   * Loads and applies a WebVSP project snapshot.
+   * @returns File-operation result.
+   */
   async loadSnapshot() {
     if(!this.app.bridge?.file) {
       throw new Error('The file bridge is not available.');
@@ -173,6 +292,11 @@ export class WEBVSP_APP_COMMANDS {
     return result;
   }
 
+  /**
+   * Opens a URL through the restricted Electron bridge.
+   * @param url External URL to open.
+   * @returns Bridge invocation result.
+   */
   openExternal(url: string) {
     if(!this.app.bridge?.openExternal) {
       throw new Error('The external-link bridge is not available.');
@@ -180,12 +304,19 @@ export class WEBVSP_APP_COMMANDS {
     return this.app.bridge.openExternal(url);
   }
 
+  /**
+   * Verifies that the scene and geometry controllers are initialized.
+   */
   private requireReady() {
     if(!this.app.scene || !this.app.geometry) {
       throw new Error('WebVSP app is not ready.');
     }
   }
 
+  /**
+   * Returns the initialized user-interface controller.
+   * @returns User-interface controller.
+   */
   private requireUi() {
     this.requireReady();
     if(!this.app.ui) {

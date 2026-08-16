@@ -116,30 +116,59 @@ export class WEBVSP_SESSION {
 
   readonly app: WEBVSP_APP;
 
+  /**
+   * Initializes session persistence for an application instance.
+   * @param app Owning global application.
+   */
   constructor(app: WEBVSP_APP) {
     this.app = app;
   }
 
+  /**
+   * Loads the latest recoverable session snapshot.
+   * @returns Stored session snapshot or null when none is available.
+   */
   loadSnapshot() {
     return loadSessionSnapshot();
   }
 
+  /**
+   * Checks whether a project snapshot contains geometry.
+   * @param file Project snapshot to inspect.
+   * @returns True when the snapshot contains geometry.
+   */
   hasGeometry(file: WvspFile) {
     return snapshotHasGeometry(file);
   }
 
+  /**
+   * Persists a recoverable project snapshot.
+   * @param file Project snapshot to persist.
+   */
   persistSnapshot(file: WvspFile) {
     persistSessionSnapshot(file);
   }
 
+  /**
+   * Records a project snapshot as explicitly saved.
+   * @param file Saved project snapshot.
+   */
   setLastSavedSnapshot(file: WvspFile) {
     setLastSavedSnapshot(file);
   }
 
+  /**
+   * Removes the recoverable session snapshot.
+   */
   clearSnapshot() {
     clearSessionSnapshot();
   }
 
+  /**
+   * Schedules the restore prompt after the splash screen closes.
+   * @param session Recoverable session metadata.
+   * @param applySession Callback that applies the stored project.
+   */
   scheduleRestore(session: SessionSnapshot, applySession: () => void) {
     const requestRestore = async () => {
       const dialog = document.getElementById('restore-dialog');

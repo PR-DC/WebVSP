@@ -1,3 +1,6 @@
+//! Provides single-precision geometry math helpers.
+
+/// Stores a three-dimensional vector.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Vec3 {
     pub x: f32,
@@ -9,26 +12,32 @@ pub(crate) const EPS: f32 = 1.0e-6;
 pub(crate) const RADIAL_EPS: f32 = EPS;
 
 impl Vec3 {
+    /// Creates a new value.
     pub(crate) fn new(x: f32, y: f32, z: f32) -> Self {
         Self { x, y, z }
     }
 
+    /// Adds the supplied value.
     pub(crate) fn add(self, other: Vec3) -> Self {
         Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
     }
 
+    /// Subtracts the supplied value.
     pub(crate) fn sub(self, other: Vec3) -> Self {
         Self::new(self.x - other.x, self.y - other.y, self.z - other.z)
     }
 
+    /// Multiplies by the supplied value.
     pub(crate) fn mul(self, scale: f32) -> Self {
         Self::new(self.x * scale, self.y * scale, self.z * scale)
     }
 
+    /// Computes the vector dot product.
     pub(crate) fn dot(self, other: Vec3) -> f32 {
         self.x * other.x + self.y * other.y + self.z * other.z
     }
 
+    /// Computes the vector cross product.
     pub(crate) fn cross(self, other: Vec3) -> Self {
         Self::new(
             self.y * other.z - self.z * other.y,
@@ -37,10 +46,12 @@ impl Vec3 {
         )
     }
 
+    /// Computes the vector length.
     pub(crate) fn length(self) -> f32 {
         self.dot(self).sqrt()
     }
 
+    /// Normalizes the vector or returns the fallback.
     pub(crate) fn normalize_or(self, fallback: Vec3) -> Self {
         let len = self.length();
         if len > EPS {
@@ -51,6 +62,7 @@ impl Vec3 {
     }
 }
 
+/// Returns the sign of a floating-point value.
 pub(crate) fn sign(x: f64) -> i32 {
     if x > 0.0 {
         1
@@ -59,10 +71,12 @@ pub(crate) fn sign(x: f64) -> i32 {
     }
 }
 
+/// Rounds a nonnegative value to an unsigned integer.
 pub(crate) fn round_u32(x: f64) -> u32 {
     (x + 0.5) as u32
 }
 
+/// Maps a normalized value to a bounded unsigned integer.
 pub(crate) fn clamp01_u32(x: f64, max: u32) -> u32 {
     if x <= 0.0 {
         0
@@ -73,6 +87,7 @@ pub(crate) fn clamp01_u32(x: f64, max: u32) -> u32 {
     }
 }
 
+/// Rotates a vector around an axis.
 pub(crate) fn rotate_vector(v: Vec3, axis: Vec3, angle: f32) -> Vec3 {
     let axis = axis.normalize_or(Vec3::new(1.0, 0.0, 0.0));
     let cos = angle.cos();
@@ -83,6 +98,7 @@ pub(crate) fn rotate_vector(v: Vec3, axis: Vec3, angle: f32) -> Vec3 {
     term1.add(term2).add(term3)
 }
 
+/// Evaluates scalar cubic Hermite interpolation.
 pub(crate) fn cubic_hermite_scalar(
     y0: f32,
     y1: f32,
@@ -100,6 +116,7 @@ pub(crate) fn cubic_hermite_scalar(
     h00 * y0 + h10 * h * m0 + h01 * y1 + h11 * h * m1
 }
 
+/// Evaluates a scalar cubic Hermite derivative.
 pub(crate) fn cubic_hermite_scalar_deriv(
     y0: f32,
     y1: f32,
@@ -116,6 +133,7 @@ pub(crate) fn cubic_hermite_scalar_deriv(
     (h00 * y0 + h01 * y1) / h + h10 * m0 + h11 * m1
 }
 
+/// Evaluates three-dimensional cubic Hermite interpolation.
 pub(crate) fn cubic_hermite_vec3(p0: Vec3, p1: Vec3, m0: Vec3, m1: Vec3, t: f32) -> Vec3 {
     let t2 = t * t;
     let t3 = t2 * t;
@@ -129,6 +147,7 @@ pub(crate) fn cubic_hermite_vec3(p0: Vec3, p1: Vec3, m0: Vec3, m1: Vec3, t: f32)
         .add(m1.mul(h11))
 }
 
+/// Evaluates three-dimensional quintic Hermite interpolation.
 pub(crate) fn quintic_hermite_vec3(
     p0: Vec3,
     p1: Vec3,
@@ -156,6 +175,7 @@ pub(crate) fn quintic_hermite_vec3(
         .add(a1.mul(h21))
 }
 
+/// Evaluates a scalar cubic Bezier curve.
 pub(crate) fn cubic_bezier_scalar(
     p0: f32,
     p1: f32,
@@ -173,6 +193,7 @@ pub(crate) fn cubic_bezier_scalar(
     p0 * a + p1 * b + p2 * c + p3 * d
 }
 
+/// Evaluates a scalar cubic Bezier derivative.
 pub(crate) fn cubic_bezier_scalar_deriv(
     p0: f32,
     p1: f32,
@@ -184,6 +205,7 @@ pub(crate) fn cubic_bezier_scalar_deriv(
     3.0 * mt * mt * (p1 - p0) + 6.0 * mt * t * (p2 - p1) + 3.0 * t * t * (p3 - p2)
 }
 
+/// Evaluates a two-dimensional cubic Bezier curve.
 pub(crate) fn eval_bezier(
     p0: [f32; 2],
     p1: [f32; 2],
@@ -197,6 +219,7 @@ pub(crate) fn eval_bezier(
     ]
 }
 
+/// Evaluates a planar cubic Bezier curve.
 pub(crate) fn cubic_bezier(
     p0: (f32, f32),
     p1: (f32, f32),
@@ -210,6 +233,7 @@ pub(crate) fn cubic_bezier(
     )
 }
 
+/// Computes the signed angle around a normal vector.
 pub(crate) fn signed_angle(a: Vec3, b: Vec3, normal: Vec3) -> f32 {
     let a_len = a.length();
     let b_len = b.length();
@@ -224,6 +248,7 @@ pub(crate) fn signed_angle(a: Vec3, b: Vec3, normal: Vec3) -> f32 {
     sin.atan2(cos)
 }
 
+/// Computes the signed area of a planar polygon.
 pub(crate) fn signed_area(points: &[(f32, f32)]) -> f32 {
     if points.len() < 3 {
         return 0.0;
@@ -237,6 +262,7 @@ pub(crate) fn signed_area(points: &[(f32, f32)]) -> f32 {
     sum * 0.5
 }
 
+/// Solves periodic second derivatives.
 fn solve_periodic_second_derivatives(values: &[f32; 4]) -> [f32; 4] {
     let mut mat = [
         [4.0, 1.0, 0.0, 1.0, 0.0],
@@ -290,17 +316,20 @@ fn solve_periodic_second_derivatives(values: &[f32; 4]) -> [f32; 4] {
     [mat[0][4], mat[1][4], mat[2][4], mat[3][4]]
 }
 
+/// Stores a periodic four-value cubic spline.
 pub(crate) struct Spline4 {
     values: [f32; 4],
     second: [f32; 4],
 }
 
 impl Spline4 {
+    /// Creates a new value.
     pub(crate) fn new(values: [f32; 4]) -> Self {
         let second = solve_periodic_second_derivatives(&values);
         Self { values, second }
     }
 
+    /// Evaluates the value at the requested parameter.
     pub(crate) fn eval(&self, u: f32) -> f32 {
         if !u.is_finite() {
             return self.values[0];

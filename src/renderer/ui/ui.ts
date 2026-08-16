@@ -176,6 +176,11 @@ export class WEBVSP_UI {
     sessionAutoSave: Ui['sessionAutoSave'];
   };
 
+  /**
+   * Creates the user-interface controller and publishes its modules.
+   * @param app Owning global application.
+   * @param options Optional interface initialization settings.
+   */
   constructor(app: WEBVSP_APP, options?: InitUiOptions) {
     this.app = app;
     const ui = initUi(app.state, app.geometry, app.scene, { ...options, bridge: app.bridge });

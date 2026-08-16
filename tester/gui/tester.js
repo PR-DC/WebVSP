@@ -153,8 +153,8 @@ export class WEBVSP_GUI_TESTER {
   async testJsonIpc() {
     await this.app.json_ipc.ready;
     this.equal(this.app.json_ipc.enabled, true, 'JSON IPC must always be enabled in Electron.');
-    this.ok(Number(this.app.json_ipc.port) >= 4000, 'JSON IPC did not expose a FlightControl-compatible port.');
-    this.ok(Number(this.app.json_ipc.port) <= 4999, 'JSON IPC used a port outside the FlightControl range.');
+    this.ok(Number(this.app.json_ipc.port) >= 4000, 'JSON IPC did not expose a valid port.');
+    this.ok(Number(this.app.json_ipc.port) <= 4999, 'JSON IPC used a port outside the configured range.');
 
     const result = await this.app.json_ipc.evaluate(
       'app.tester.json_ipc_probe = 41; app.tester.json_ipc_probe + 1',

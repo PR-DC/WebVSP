@@ -41,9 +41,9 @@ type PendingEvaluation = {
 };
 
 /**
- * Class for always-on, authenticated JSON IPC compatible with FlightControl framing.
+ * Class for the always-on, authenticated JSON IPC server.
  */
-export class PRDC_JSON_IPC {
+export class WEBVSP_JSON_IPC_SERVER {
 
   readonly app: JsonIpcApp;
   readonly token = randomUUID();
@@ -65,7 +65,7 @@ export class PRDC_JSON_IPC {
   }
 
   /**
-   * Starts the loopback server on the FlightControl port range.
+   * Starts the loopback server on the configured PR-DC port range.
    * @returns Listening TCP port.
    */
   start() {
@@ -281,7 +281,7 @@ export class PRDC_JSON_IPC {
       enabled: true,
       host: '127.0.0.1',
       port: this.port,
-      protocol: 'prdc-json-ipc',
+      protocol: 'webvsp-json-ipc',
       ...(includeToken ? { token: this.token } : {})
     };
   }

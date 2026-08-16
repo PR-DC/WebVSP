@@ -10,7 +10,7 @@ import { app as electronApp, BrowserWindow, ipcMain, dialog, shell, type IpcMain
 import Store from 'electron-store';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { PRDC_JSON_IPC, type JsonIpcEvaluationResult } from './json-ipc.js';
+import { WEBVSP_JSON_IPC_SERVER, type JsonIpcEvaluationResult } from './json-ipc.js';
 
 type WindowState = {
   bounds: Electron.Rectangle;
@@ -32,19 +32,26 @@ export class WEBVSP_MAIN {
   readonly electron = electronApp;
   readonly test_mode = process.argv.includes('--test-app');
   readonly store: Store<{ windowState: WindowState }>;
-  readonly json_ipc: PRDC_JSON_IPC;
+  readonly json_ipc: WEBVSP_JSON_IPC_SERVER;
   win: BrowserWindow | null = null;
   ready: Promise<WEBVSP_MAIN> | null = null;
   test_timeout: NodeJS.Timeout | null = null;
 
+  /**
+   * Initializes the Electron main-process services.
+   */
   constructor() {
     if(this.test_mode) {
       this.electron.setPath('userData', path.join(this.electron.getPath('temp'), 'WebVSP-test'));
     }
     this.store = new Store<{ windowState: WindowState }>();
-    this.json_ipc = new PRDC_JSON_IPC(this);
+    this.json_ipc = new WEBVSP_JSON_IPC_SERVER(this);
   }
 
+  /**
+   * Starts Electron and creates the main window and IPC services once.
+   * @returns Promise that resolves to the initialized main-process controller.
+   */
   start() {
     if(!this.ready) {
       this.ready = this.electron.whenReady().then(() => {
@@ -77,6 +84,10 @@ export class WEBVSP_MAIN {
     return this.ready;
   }
 
+  /**
+   * Creates and configures the primary application window.
+   * @returns Configured Electron browser window.
+   */
   createWindow() {
     const priorState = this.loadWindowState();
     const win = new BrowserWindow({
@@ -123,6 +134,9 @@ export class WEBVSP_MAIN {
     return win;
   }
 
+  /**
+   * Registers window, file, automation, and test IPC handlers.
+   */
   registerIpc() {
     ipcMain.on('window:minimize', () => this.win?.minimize());
     ipcMain.on('window:maximize', () => {
@@ -159,6 +173,10 @@ export class WEBVSP_MAIN {
     });
   }
 
+  /**
+   * Persists the GUI-test result and exits with its matching status code.
+   * @param result GUI-test completion summary.
+   */
   async completeTest(result: { failed?: number }) {
     if(this.test_timeout) {
       clearTimeout(this.test_timeout);
@@ -171,6 +189,10 @@ export class WEBVSP_MAIN {
     setTimeout(() => this.electron.exit(exitCode), 100);
   }
 
+  /**
+   * Loads the last valid main-window state.
+   * @returns Persisted window state or null when it is unavailable.
+   */
   loadWindowState() {
     const state = this.store.get('windowState');
     if(!state?.bounds || typeof state.isMaximized !== 'boolean') {
@@ -179,6 +201,10 @@ export class WEBVSP_MAIN {
     return state;
   }
 
+  /**
+   * Saves the current main-window bounds and maximized state.
+   * @param win Main window to persist.
+   */
   saveWindowState(win: BrowserWindow) {
     this.store.set('windowState', {
       bounds: win.isMaximized() ? win.getNormalBounds() : win.getBounds(),
@@ -186,6 +212,12 @@ export class WEBVSP_MAIN {
     });
   }
 
+  /**
+   * Prompts for a project path and writes a WebVSP snapshot.
+   * @param _event Electron IPC invocation event.
+   * @param payload Serialized WebVSP project.
+   * @returns File-operation result.
+   */
   async saveWvsp(_event: IpcMainInvokeEvent, payload: string): Promise<FileResult> {
     if(!this.win) {
       return { canceled: false, error: 'Main window is not available.' };
@@ -207,6 +239,11 @@ export class WEBVSP_MAIN {
     }
   }
 
+  /**
+   * Prompts for a WebVSP project and reads its serialized contents.
+   * @param _event Electron IPC invocation event.
+   * @returns File-operation result containing loaded data when successful.
+   */
   async loadWvsp(_event: IpcMainInvokeEvent): Promise<FileResult> {
     if(!this.win) {
       return { canceled: false, error: 'Main window is not available.' };
@@ -228,6 +265,14 @@ export class WEBVSP_MAIN {
     }
   }
 
+  /**
+   * Prompts for an export path and writes binary geometry data.
+   * @param _event Electron IPC invocation event.
+   * @param payload Binary export contents.
+   * @param format Display name for the export format.
+   * @param extension File extension for the export format.
+   * @returns File-operation result.
+   */
   async exportBinary(
     _event: IpcMainInvokeEvent,
     payload: ArrayBuffer,

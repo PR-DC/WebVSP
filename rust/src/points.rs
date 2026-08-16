@@ -1,5 +1,8 @@
+//! Normalizes, closes, and resamples planar point sets.
+
 use crate::math::{signed_area, EPS};
 
+/// Centers and isotropically scales a planar point set.
 pub(crate) fn normalize_points(points: &[(f32, f32)]) -> Vec<(f32, f32)> {
     if points.is_empty() {
         return Vec::new();
@@ -36,6 +39,7 @@ pub(crate) fn normalize_points(points: &[(f32, f32)]) -> Vec<(f32, f32)> {
         .collect()
 }
 
+/// Centers and anisotropically scales a planar point set.
 pub(crate) fn normalize_points_aniso(points: &[(f32, f32)]) -> Vec<(f32, f32)> {
     if points.is_empty() {
         return Vec::new();
@@ -74,6 +78,7 @@ pub(crate) fn normalize_points_aniso(points: &[(f32, f32)]) -> Vec<(f32, f32)> {
         .collect()
 }
 
+/// Aligns a point loop to its trailing edge.
 pub(crate) fn align_to_trailing_edge(points: &[(f32, f32)]) -> Vec<(f32, f32)> {
     if points.is_empty() {
         return Vec::new();
@@ -118,6 +123,7 @@ pub(crate) fn align_to_trailing_edge(points: &[(f32, f32)]) -> Vec<(f32, f32)> {
     aligned
 }
 
+/// Closes a point loop when its endpoints differ.
 pub(crate) fn ensure_closed_loop(points: &mut Vec<(f32, f32)>) {
     if points.len() < 2 {
         return;
@@ -129,6 +135,7 @@ pub(crate) fn ensure_closed_loop(points: &mut Vec<(f32, f32)>) {
     }
 }
 
+/// Removes a duplicated closing point from a loop.
 pub(crate) fn strip_closed_loop(points: &mut Vec<(f32, f32)>) {
     if points.len() > 2 {
         let first = points[0];
@@ -139,6 +146,7 @@ pub(crate) fn strip_closed_loop(points: &mut Vec<(f32, f32)>) {
     }
 }
 
+/// Resamples a point loop to the requested count.
 pub(crate) fn resample_points(points: &[(f32, f32)], target_count: usize) -> Vec<(f32, f32)> {
     if points.len() == target_count {
         return points.to_vec();
@@ -230,6 +238,7 @@ pub(crate) fn resample_points(points: &[(f32, f32)], target_count: usize) -> Vec
     resampled
 }
 
+/// Aligns and chord-normalizes a section.
 pub(crate) fn normalize_section_chord_aligned(
     points: &[(f32, f32)],
     ref_sign: f32,
@@ -241,6 +250,7 @@ pub(crate) fn normalize_section_chord_aligned(
     align_to_trailing_edge(&normalized)
 }
 
+/// Aligns and anisotropically normalizes a section.
 pub(crate) fn normalize_section_aniso_aligned(
     points: &[(f32, f32)],
     ref_sign: f32,
@@ -273,6 +283,7 @@ pub(crate) fn normalize_section_aniso_aligned(
     aligned
 }
 
+/// Converts flat coordinate values into planar points.
 pub(crate) fn points_from_flat(raw: &[f32]) -> Vec<(f32, f32)> {
     if raw.len() < 2 || raw.len() % 2 != 0 {
         return Vec::new();
@@ -284,6 +295,7 @@ pub(crate) fn points_from_flat(raw: &[f32]) -> Vec<(f32, f32)> {
     pts
 }
 
+/// Flattens planar points into coordinate values.
 pub(crate) fn points_to_flat(points: &[(f32, f32)]) -> Vec<f32> {
     let mut flat = Vec::with_capacity(points.len() * 2);
     for (x, z) in points.iter().copied() {
@@ -293,6 +305,7 @@ pub(crate) fn points_to_flat(points: &[(f32, f32)]) -> Vec<f32> {
     flat
 }
 
+/// Reads one file-based point set from flat storage.
 pub(crate) fn read_file_points(
     raw: &[f32],
     cursor: &mut usize,
@@ -307,6 +320,7 @@ pub(crate) fn read_file_points(
     Some(points)
 }
 
+/// Aligns and chord-normalizes planar points.
 pub(crate) fn normalize_points_chord_aligned(
     points: &[(f32, f32)],
     ref_sign: f32,
@@ -319,6 +333,7 @@ pub(crate) fn normalize_points_chord_aligned(
     normalized
 }
 
+/// Aligns and anisotropically normalizes planar points.
 pub(crate) fn normalize_points_aniso_aligned(
     points: &[(f32, f32)],
     ref_sign: f32,
@@ -331,6 +346,7 @@ pub(crate) fn normalize_points_aniso_aligned(
     normalized
 }
 
+/// Resamples multiple cross sections to a common point count.
 pub(crate) fn resample_sections(
     sections: &mut [Vec<(f32, f32)>],
     min_points: usize,

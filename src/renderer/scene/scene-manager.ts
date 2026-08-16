@@ -24,6 +24,11 @@ export class WEBVSP_SCENE_MANAGER {
   readonly app: WEBVSP_APP;
   readonly scene: WEBVSP_SCENE;
 
+  /**
+   * Creates the render scene and binds viewport interactions.
+   * @param app Owning global application.
+   * @param options Scene elements and selection callback.
+   */
   constructor(app: WEBVSP_APP, options: SceneManagerOptions) {
     this.app = app;
     const scene = new WEBVSP_SCENE(app, {

@@ -1,3 +1,5 @@
+//! Generates parameterized primitive meshes.
+
 use js_sys::Object;
 use std::f32::consts::PI;
 
@@ -7,6 +9,7 @@ use crate::mesh::{build_mesh, empty_mesh, push_face};
 const DEFAULT_RADIAL_SEGMENTS: usize = 32;
 const DEFAULT_HEIGHT_SEGMENTS: usize = 16;
 
+/// Generates a box mesh.
 pub(crate) fn generate_box_mesh(length: f32, breadth: f32, height: f32) -> Object {
   if !length.is_finite() || !breadth.is_finite() || !height.is_finite() {
     return empty_mesh();
@@ -60,6 +63,7 @@ pub(crate) fn generate_box_mesh(length: f32, breadth: f32, height: f32) -> Objec
   build_mesh(positions, indices)
 }
 
+/// Generates a cone mesh.
 pub(crate) fn generate_cone_mesh(height: f32, diameter: f32) -> Object {
   if !height.is_finite() || !diameter.is_finite() {
     return empty_mesh();
@@ -118,6 +122,7 @@ pub(crate) fn generate_cone_mesh(height: f32, diameter: f32) -> Object {
   build_mesh(positions, indices)
 }
 
+/// Generates a disk mesh.
 pub(crate) fn generate_disk_mesh(diameter: f32) -> Object {
   if !diameter.is_finite() {
     return empty_mesh();
@@ -127,6 +132,7 @@ pub(crate) fn generate_disk_mesh(diameter: f32) -> Object {
   build_mesh(positions, indices)
 }
 
+/// Builds vertex and index buffers for a disk.
 pub(crate) fn build_disk_mesh_data(radius: f32) -> (Vec<f32>, Vec<u32>) {
   let radius = radius.max(0.05);
   let radial_segments = DEFAULT_RADIAL_SEGMENTS.max(3);
@@ -152,6 +158,7 @@ pub(crate) fn build_disk_mesh_data(radius: f32) -> (Vec<f32>, Vec<u32>) {
   (positions, indices)
 }
 
+/// Generates an ellipsoid mesh.
 pub(crate) fn generate_ellipsoid_mesh(a_radius: f32, b_radius: f32, c_radius: f32) -> Object {
   if !a_radius.is_finite() || !b_radius.is_finite() || !c_radius.is_finite() {
     return empty_mesh();
@@ -206,6 +213,7 @@ pub(crate) fn generate_ellipsoid_mesh(a_radius: f32, b_radius: f32, c_radius: f3
   build_mesh(positions, indices)
 }
 
+/// Generates a streamlined pod mesh.
 pub(crate) fn generate_pod_mesh(length: f32, fine_ratio: f32) -> Object {
   if !length.is_finite() || !fine_ratio.is_finite() {
     return empty_mesh();

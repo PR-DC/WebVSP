@@ -397,6 +397,10 @@ export class WEBVSP_GEOMETRY {
 
   readonly app: WEBVSP_APP;
 
+  /**
+   * Creates the geometry controller and attaches its modules.
+   * @param app Owning global application.
+   */
   constructor(app: WEBVSP_APP) {
     this.app = app;
     Object.assign(this, createGeometry(app.state, app.scene));

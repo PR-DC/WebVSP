@@ -1,8 +1,11 @@
+//! Evaluates scalar design curves and their derivatives.
+
 use crate::math::{
     cubic_bezier_scalar, cubic_bezier_scalar_deriv, cubic_hermite_scalar,
     cubic_hermite_scalar_deriv, EPS,
 };
 
+/// Lists supported curve interpolation types.
 #[derive(Clone, Copy)]
 pub enum CurveType {
     Linear,
@@ -11,6 +14,7 @@ pub enum CurveType {
 }
 
 impl CurveType {
+    /// Converts a numeric identifier to its enum value.
     pub fn from_u32(value: u32) -> Self {
         match value {
             1 => CurveType::PchipMonotone,
@@ -20,12 +24,14 @@ impl CurveType {
     }
 }
 
+/// Stores a scalar design curve and its ordered control points.
 pub struct Curve {
     kind: CurveType,
     points: Vec<(f32, f32)>,
     pchip_tangents: Vec<f32>,
 }
 
+/// Checks whether editable-curve handles are fixed.
 fn is_cedit_handle_fixed(r0: f32, r1: f32, r2: f32, r3: f32) -> bool {
     let h = r3 - r0;
     if h.abs() < EPS {
@@ -37,6 +43,7 @@ fn is_cedit_handle_fixed(r0: f32, r1: f32, r2: f32, r3: f32) -> bool {
     (r1 - expected1).abs() <= tol && (r2 - expected2).abs() <= tol
 }
 
+/// Solves the Bezier parameter for an editable curve coordinate.
 fn solve_cedit_t(x: f32, r0: f32, r1: f32, r2: f32, r3: f32) -> f32 {
     if (r3 - r0).abs() < EPS {
         return 0.0;
@@ -57,6 +64,7 @@ fn solve_cedit_t(x: f32, r0: f32, r1: f32, r2: f32, r3: f32) -> f32 {
 }
 
 impl Curve {
+    /// Creates a new value.
     pub fn new(kind: CurveType, mut points: Vec<(f32, f32)>) -> Self {
         points.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
         let pchip_tangents = if matches!(kind, CurveType::PchipMonotone) {
@@ -71,6 +79,7 @@ impl Curve {
         }
     }
 
+    /// Evaluates the value at the requested parameter.
     pub fn eval(&self, x: f32) -> f32 {
         if self.points.is_empty() {
             return 0.0;
@@ -125,6 +134,7 @@ impl Curve {
         }
     }
 
+    /// Evaluates the derivative at the requested parameter.
     pub fn eval_deriv(&self, x: f32) -> f32 {
         if self.points.len() < 2 {
             return 0.0;
@@ -182,6 +192,7 @@ impl Curve {
         }
     }
 
+    /// Computes the slope of one linear curve segment.
     fn segment_linear_slope(&self, idx: usize) -> f32 {
         let (x0, y0) = self.points[idx];
         let (x1, y1) = self.points[idx + 1];
@@ -190,6 +201,7 @@ impl Curve {
     }
 }
 
+/// Finds the curve segment containing a parameter.
 fn find_segment_index(x: f32, points: &[(f32, f32)]) -> usize {
     let mut low = 0usize;
     let mut high = points.len() - 1;
@@ -204,6 +216,7 @@ fn find_segment_index(x: f32, points: &[(f32, f32)]) -> usize {
     low
 }
 
+/// Computes monotone PCHIP tangents for curve points.
 fn compute_pchip_monotone_tangents(points: &[(f32, f32)]) -> Vec<f32> {
     let n = points.len();
     let mut tangents = vec![0.0; n];

@@ -1,3 +1,5 @@
+//! Implements human skeleton rigging and mesh deformation.
+
 use crate::human_math::{Vec2, Vec3};
 use crate::math::{clamp01_u32, sign};
 use std::cell::RefCell;
@@ -9,6 +11,7 @@ const DIST_FIELD_TOL: f64 = 0.003;
 const VIS_MAX_DIST: f64 = 0.002;
 const INTERSECTOR_CELLS: usize = 200;
 
+/// Builds an orthonormal basis perpendicular to a normal vector.
 fn get_basis(n: Vec3) -> (Vec3, Vec3) {
     if n.length_sq() < 1.0e-16 {
         return (Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0));
@@ -25,6 +28,7 @@ fn get_basis(n: Vec3) -> (Vec3, Vec3) {
     (v1, v2)
 }
 
+/// Projects a point onto an infinite line.
 fn proj_to_line(v: Vec3, l: Vec3, dir: Vec3) -> Vec3 {
     let denom = dir.length_sq();
     if denom <= 1.0e-16 {
@@ -33,6 +37,7 @@ fn proj_to_line(v: Vec3, l: Vec3, dir: Vec3) -> Vec3 {
     l.add(dir.mul((v.sub(l)).dot(dir) / denom))
 }
 
+/// Computes squared distance from a point to a segment.
 fn distsq_to_seg(v: Vec3, p1: Vec3, p2: Vec3) -> f64 {
     let dir = p2.sub(p1);
     let difp2 = p2.sub(v);
@@ -51,6 +56,7 @@ fn distsq_to_seg(v: Vec3, p1: Vec3, p2: Vec3) -> f64 {
     (difp1.length_sq() - dot * dot / denom).max(0.0)
 }
 
+/// Projects a point onto a finite segment.
 fn proj_to_seg(v: Vec3, p1: Vec3, p2: Vec3) -> Vec3 {
     let dir = p2.sub(p1);
     if p2.sub(v).dot(dir) < 0.0 {
@@ -67,6 +73,7 @@ fn proj_to_seg(v: Vec3, p1: Vec3, p2: Vec3) -> Vec3 {
     p1.add(dir.mul(dot / denom))
 }
 
+/// Projects a point onto the closest point of a triangle.
 fn proj_to_tri(from: Vec3, p1: Vec3, p2: Vec3, p3: Vec3) -> Vec3 {
     let p2p1 = p2.sub(p1);
     let p3p1 = p3.sub(p1);
@@ -96,6 +103,7 @@ fn proj_to_tri(from: Vec3, p1: Vec3, p2: Vec3, p3: Vec3) -> Vec3 {
     proj_to_line(from, p1, p2p1)
 }
 
+/// Stores two-dimensional axis-aligned bounds.
 #[derive(Clone, Copy, Debug)]
 struct Rect2 {
     empty: bool,
@@ -104,6 +112,7 @@ struct Rect2 {
 }
 
 impl Rect2 {
+    /// Creates empty bounds.
     fn empty() -> Self {
         Self {
             empty: true,
@@ -112,6 +121,7 @@ impl Rect2 {
         }
     }
 
+    /// Creates bounds containing one point.
     fn from_point(p: Vec2) -> Self {
         Self {
             empty: false,
@@ -120,6 +130,7 @@ impl Rect2 {
         }
     }
 
+    /// Creates bounds containing the supplied points.
     fn from_points(points: &[Vec2]) -> Self {
         let mut rect = Rect2::empty();
         for &p in points {
@@ -128,6 +139,7 @@ impl Rect2 {
         rect
     }
 
+    /// Expands the bounds to include a point.
     fn include_point(&mut self, p: Vec2) {
         if self.empty {
             *self = Rect2::from_point(p);
@@ -139,6 +151,7 @@ impl Rect2 {
         self.hi.y = self.hi.y.max(p.y);
     }
 
+    /// Returns the union of two bounds.
     fn union(self, other: Rect2) -> Rect2 {
         if self.empty {
             return other;
@@ -153,6 +166,7 @@ impl Rect2 {
         }
     }
 
+    /// Checks whether the bounds contain the requested point.
     fn contains(&self, p: Vec2) -> bool {
         if self.empty {
             return false;
@@ -160,14 +174,17 @@ impl Rect2 {
         p.x >= self.lo.x && p.x <= self.hi.x && p.y >= self.lo.y && p.y <= self.hi.y
     }
 
+    /// Returns the lower bound.
     fn get_lo(&self) -> Vec2 {
         self.lo
     }
 
+    /// Returns the upper bound.
     fn get_hi(&self) -> Vec2 {
         self.hi
     }
 
+    /// Returns the bounds size.
     fn get_size(&self) -> Vec2 {
         if self.empty {
             Vec2::new(0.0, 0.0)
@@ -177,6 +194,7 @@ impl Rect2 {
     }
 }
 
+/// Stores three-dimensional axis-aligned bounds.
 #[derive(Clone, Copy, Debug)]
 struct Rect3 {
     empty: bool,
@@ -185,6 +203,7 @@ struct Rect3 {
 }
 
 impl Rect3 {
+    /// Creates empty bounds.
     fn empty() -> Self {
         Self {
             empty: true,
@@ -193,6 +212,7 @@ impl Rect3 {
         }
     }
 
+    /// Creates bounds from explicit lower and upper corners.
     fn from_bounds(a: Vec3, b: Vec3) -> Self {
         let lo = Vec3::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z));
         let hi = Vec3::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z));
@@ -203,6 +223,7 @@ impl Rect3 {
         }
     }
 
+    /// Creates bounds containing one point.
     fn from_point(p: Vec3) -> Self {
         Self {
             empty: false,
@@ -211,6 +232,7 @@ impl Rect3 {
         }
     }
 
+    /// Creates bounds containing the supplied points.
     fn from_points(points: &[Vec3]) -> Self {
         let mut rect = Rect3::empty();
         for &p in points {
@@ -219,6 +241,7 @@ impl Rect3 {
         rect
     }
 
+    /// Expands the bounds to include a point.
     fn include_point(&mut self, p: Vec3) {
         if self.empty {
             *self = Rect3::from_point(p);
@@ -232,6 +255,7 @@ impl Rect3 {
         self.hi.z = self.hi.z.max(p.z);
     }
 
+    /// Returns the union of two bounds.
     fn union(self, other: Rect3) -> Rect3 {
         if self.empty {
             return other;
@@ -253,6 +277,7 @@ impl Rect3 {
         )
     }
 
+    /// Checks whether the bounds contain the requested point.
     #[allow(dead_code)]
     fn contains(&self, p: Vec3) -> bool {
         if self.empty {
@@ -266,16 +291,19 @@ impl Rect3 {
             && p.z <= self.hi.z
     }
 
+    /// Returns the lower bound.
     #[allow(dead_code)]
     fn get_lo(&self) -> Vec3 {
         self.lo
     }
 
+    /// Returns the upper bound.
     #[allow(dead_code)]
     fn get_hi(&self) -> Vec3 {
         self.hi
     }
 
+    /// Returns the bounds size.
     fn get_size(&self) -> Vec3 {
         if self.empty {
             Vec3::new(0.0, 0.0, 0.0)
@@ -284,10 +312,12 @@ impl Rect3 {
         }
     }
 
+    /// Returns the center of the bounds.
     fn get_center(&self) -> Vec3 {
         self.lo.add(self.hi).mul(0.5)
     }
 
+    /// Computes the squared distance to a point.
     fn dist_sq_to_point(&self, p: Vec3) -> f64 {
         if self.empty {
             return 0.0;
@@ -312,6 +342,7 @@ impl Rect3 {
     }
 }
 
+/// Stores one three-dimensional triangle.
 #[derive(Clone, Copy, Debug)]
 struct Tri3 {
     v1: Vec3,
@@ -320,10 +351,12 @@ struct Tri3 {
 }
 
 impl Tri3 {
+    /// Computes the projected bounding rectangle.
     fn bounding_rect(&self) -> Rect3 {
         Rect3::from_bounds(self.v1, self.v2).union(Rect3::from_point(self.v3))
     }
 
+    /// Returns the sum of a point's coordinates.
     fn coord_sum(&self, dim: usize) -> f64 {
         match dim {
             0 => self.v1.x + self.v2.x + self.v3.x,
@@ -332,11 +365,13 @@ impl Tri3 {
         }
     }
 
+    /// Projects a point onto the closest indexed triangle.
     fn project(&self, v: Vec3) -> Vec3 {
         proj_to_tri(v, self.v1, self.v2, self.v3)
     }
 }
 
+/// Stores one node in the projection search tree.
 #[derive(Clone, Copy, Debug)]
 struct RNode {
     rect: Rect3,
@@ -344,12 +379,14 @@ struct RNode {
     child2: i32,
 }
 
+/// Accelerates closest-point projection onto triangles.
 struct ObjectProjector {
     rnodes: Vec<RNode>,
     objs: Vec<Tri3>,
 }
 
 impl ObjectProjector {
+    /// Creates a new value.
     fn new(objs: Vec<Tri3>) -> Self {
         let mut orders = [Vec::new(), Vec::new(), Vec::new()];
         for d in 0..3 {
@@ -369,6 +406,7 @@ impl ObjectProjector {
         projector
     }
 
+    /// Projects a point onto the closest indexed triangle.
     fn project(&self, from: Vec3) -> Vec3 {
         let mut min_dist_sq = 1.0e37;
         let mut closest = Vec3::new(0.0, 0.0, 0.0);
@@ -412,6 +450,7 @@ impl ObjectProjector {
         closest
     }
 
+    /// Initializes the projection helper.
     fn init_helper(&mut self, orders: [Vec<usize>; 3], cur_dim: usize) -> usize {
         let out = self.rnodes.len();
         self.rnodes.push(RNode {
@@ -451,6 +490,7 @@ impl ObjectProjector {
     }
 }
 
+/// Accelerates ray intersections against a mesh.
 struct Intersector {
     dir: Vec3,
     v1: Vec3,
@@ -464,6 +504,7 @@ struct Intersector {
 }
 
 impl Intersector {
+    /// Creates a new value.
     fn new(mesh: &Mesh, dir: Vec3) -> Self {
         let mut intersector = Self {
             dir,
@@ -480,6 +521,7 @@ impl Intersector {
         intersector
     }
 
+    /// Returns the index for the requested graph point.
     fn get_index(&self, pt: Vec2) -> (usize, usize) {
         let c = pt.sub(self.bounds.get_lo()).div_vec(self.bounds.get_size());
         let mut x = (c.x * INTERSECTOR_CELLS as f64) as i32;
@@ -489,6 +531,7 @@ impl Intersector {
         (x as usize, y as usize)
     }
 
+    /// Builds the spatial grid used for ray intersection.
     fn init(&mut self, mesh: &Mesh) {
         self.dir = self.dir.normalize();
         let (v1, v2) = get_basis(self.dir);
@@ -542,6 +585,7 @@ impl Intersector {
         }
     }
 
+    /// Finds ordered ray intersections with the mesh.
     fn intersect(&self, pt: Vec3, mut out_indices: Option<&mut Vec<usize>>) -> Vec<Vec3> {
         let mut out = Vec::new();
         let pt2 = Vec2::new(pt.dot(self.v1), pt.dot(self.v2));
@@ -584,6 +628,7 @@ impl Intersector {
     }
 }
 
+/// Stores a mesh vertex and its incident edge.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MeshVertex {
     pub(crate) pos: Vec3,
@@ -593,6 +638,7 @@ pub(crate) struct MeshVertex {
 }
 
 impl MeshVertex {
+    /// Creates a new value.
     pub(crate) fn new() -> Self {
         Self {
             pos: Vec3::new(0.0, 0.0, 0.0),
@@ -603,6 +649,7 @@ impl MeshVertex {
     }
 }
 
+/// Stores one directed mesh edge.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MeshEdge {
     pub(crate) vertex: i32,
@@ -611,6 +658,7 @@ pub(crate) struct MeshEdge {
 }
 
 impl MeshEdge {
+    /// Creates a new value.
     pub(crate) fn new() -> Self {
         Self {
             vertex: -1,
@@ -620,6 +668,7 @@ impl MeshEdge {
     }
 }
 
+/// Lists supported mesh-deformation algorithms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MeshAlgo {
     Lbs,
@@ -628,6 +677,7 @@ pub(crate) enum MeshAlgo {
     Mix,
 }
 
+/// Stores vertices, edges, and topology for a riggable mesh.
 #[derive(Clone, Debug)]
 pub(crate) struct Mesh {
     pub(crate) vertices: Vec<MeshVertex>,
@@ -639,6 +689,7 @@ pub(crate) struct Mesh {
 }
 
 impl Mesh {
+    /// Creates a new value.
     pub(crate) fn new() -> Self {
         Self {
             vertices: Vec::new(),
@@ -650,6 +701,7 @@ impl Mesh {
         }
     }
 
+    /// Builds mesh-edge adjacency and boundary topology.
     pub(crate) fn compute_topology(&mut self) {
         for i in 0..self.edges.len() {
             let base = i - (i % 3);
@@ -673,6 +725,7 @@ impl Mesh {
         }
     }
 
+    /// Computes area-weighted mesh vertex normals.
     pub(crate) fn compute_vertex_normals(&mut self) {
         for v in self.vertices.iter_mut() {
             v.normal = Vec3::new(0.0, 0.0, 0.0);
@@ -695,6 +748,7 @@ impl Mesh {
         }
     }
 
+    /// Normalizes mesh positions to their bounding box.
     pub(crate) fn normalize_bounding_box(&mut self) {
         let positions: Vec<Vec3> = self.vertices.iter().map(|v| v.pos).collect();
         let bounding_box = Rect3::from_points(&positions);
@@ -712,11 +766,14 @@ impl Mesh {
         self.scale *= cscale;
     }
 
+    /// Removes duplicate and degenerate mesh faces.
     pub(crate) fn fix_dup_faces(&mut self) {
+        /// Identifies a face independent of vertex ordering.
         #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
         struct FaceKey([i32; 3]);
 
         impl FaceKey {
+            /// Creates a new value.
             fn new(a: i32, b: i32, c: i32) -> Self {
                 let mut arr = [a, b, c];
                 arr.sort();
@@ -801,6 +858,7 @@ impl Mesh {
     }
 }
 
+/// Caches signed distances from points to a mesh surface.
 struct DistanceField {
     projector: ObjectProjector,
     intersector: Intersector,
@@ -808,6 +866,7 @@ struct DistanceField {
 }
 
 impl DistanceField {
+    /// Creates a new value.
     fn new(mesh: &Mesh) -> Self {
         let mut triobj = Vec::new();
         for i in (0..mesh.edges.len()).step_by(3) {
@@ -825,6 +884,7 @@ impl DistanceField {
         }
     }
 
+    /// Returns a cached signed distance to the mesh.
     fn evaluate(&self, vec: Vec3) -> f64 {
         let key = clamp01_u32(vec.x, 1023)
             + 1024 * (clamp01_u32(vec.y, 1023) + 1024 * clamp01_u32(vec.z, 1023));
@@ -836,6 +896,7 @@ impl DistanceField {
         value
     }
 
+    /// Computes an uncached signed distance to the mesh.
     fn compute(&self, vec: Vec3) -> f64 {
         let mut ins = 1.0;
         let isecs = self.intersector.intersect(vec, None);
@@ -848,11 +909,13 @@ impl DistanceField {
     }
 }
 
+/// Tests line-of-sight through a signed distance field.
 struct VisibilityTester<'a> {
     field: &'a DistanceField,
 }
 
 impl<'a> VisibilityTester<'a> {
+    /// Checks whether two points have unobstructed line of sight.
     fn can_see(&self, v1: Vec3, v2: Vec3) -> bool {
         let at_v2 = self.field.evaluate(v2);
         let mut left = v2.sub(v1).length();
@@ -874,6 +937,7 @@ impl<'a> VisibilityTester<'a> {
     }
 }
 
+/// Stores the skeleton point graph and adjacency data.
 #[derive(Clone, Debug)]
 pub(crate) struct PtGraph {
     pub(crate) verts: Vec<Vec3>,
@@ -881,6 +945,7 @@ pub(crate) struct PtGraph {
 }
 
 impl PtGraph {
+    /// Creates a new value.
     fn new() -> Self {
         Self {
             verts: Vec::new(),
@@ -889,6 +954,7 @@ impl PtGraph {
     }
 }
 
+/// Stores skeleton points, graph links, and visibility data.
 #[derive(Clone, Debug)]
 pub(crate) struct Skeleton {
     f_graph: PtGraph,
@@ -906,6 +972,7 @@ pub(crate) struct Skeleton {
 }
 
 impl Skeleton {
+    /// Creates a new value.
     pub(crate) fn new() -> Self {
         Self {
             f_graph: PtGraph::new(),
@@ -923,6 +990,7 @@ impl Skeleton {
         }
     }
 
+    /// Initializes graph traversal and distance data.
     pub(crate) fn init(&mut self, pts: &[Vec3], previd: &[i32]) {
         let npts = pts.len();
         self.f_graph.verts = pts.to_vec();
@@ -939,6 +1007,7 @@ impl Skeleton {
         }
     }
 
+    /// Mirrors the data to create a symmetric representation.
     pub(crate) fn make_symmetric(&mut self, name1: usize, name2: usize) {
         let (i1, i2) = if name1 > name2 {
             (name2, name1)
@@ -950,6 +1019,7 @@ impl Skeleton {
         }
     }
 
+    /// Initializes the compressed visibility representation.
     pub(crate) fn init_compressed(&mut self) {
         self.fc_map = vec![-1; self.f_prev.len()];
         self.fc_fraction = vec![-1.0; self.f_prev.len()];
@@ -1014,6 +1084,7 @@ impl Skeleton {
         }
     }
 
+    /// Applies the requested foot pose.
     pub(crate) fn set_foot(&mut self, name: usize) {
         if name < self.fc_map.len() {
             let idx = self.fc_map[name];
@@ -1023,6 +1094,7 @@ impl Skeleton {
         }
     }
 
+    /// Applies the requested body-fat deformation.
     pub(crate) fn set_fat(&mut self, name: usize) {
         if name < self.fc_map.len() {
             let idx = self.fc_map[name];
@@ -1032,16 +1104,19 @@ impl Skeleton {
         }
     }
 
+    /// Returns the attachment graph.
     pub(crate) fn f_graph(&self) -> &PtGraph {
         &self.f_graph
     }
 
+    /// Returns the previous-node indices.
     #[allow(dead_code)]
     pub(crate) fn f_prev(&self) -> &[i32] {
         &self.f_prev
     }
 }
 
+/// Stores a quaternion rotation.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Quat {
     w: f64,
@@ -1051,14 +1126,17 @@ pub(crate) struct Quat {
 }
 
 impl Quat {
+    /// Creates a new value.
     pub(crate) fn new(w: f64, x: f64, y: f64, z: f64) -> Self {
         Self { w, x, y, z }
     }
 
+    /// Computes the quaternion dot product.
     fn dot(self, other: Quat) -> f64 {
         self.w * other.w + self.x * other.x + self.y * other.y + self.z * other.z
     }
 
+    /// Normalizes the quaternion.
     #[allow(dead_code)]
     fn normalize(self) -> Quat {
         let norm = (self.w * self.w + self.x * self.x + self.y * self.y + self.z * self.z).sqrt();
@@ -1068,6 +1146,7 @@ impl Quat {
         Quat::new(self.w / norm, self.x / norm, self.y / norm, self.z / norm)
     }
 
+    /// Multiplies two quaternions.
     #[allow(dead_code)]
     fn mul(self, other: Quat) -> Quat {
         Quat::new(
@@ -1078,12 +1157,14 @@ impl Quat {
         )
     }
 
+    /// Rotates a vector by the quaternion.
     fn rotate(self, v: Vec3) -> Vec3 {
         let qv = Vec3::new(self.x, self.y, self.z);
         v.add(qv.mul(2.0).cross(qv.cross(v).add(v.mul(self.w))))
     }
 }
 
+/// Stores rotation, uniform scale, and translation.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Transform {
     rot: Quat,
@@ -1092,10 +1173,12 @@ pub(crate) struct Transform {
 }
 
 impl Transform {
+    /// Creates a new value.
     pub(crate) fn new(rot: Quat, scale: f64, trans: Vec3) -> Self {
         Self { rot, scale, trans }
     }
 
+    /// Creates an identity value.
     pub(crate) fn identity() -> Self {
         Self {
             rot: Quat::new(1.0, 0.0, 0.0, 0.0),
@@ -1104,19 +1187,23 @@ impl Transform {
         }
     }
 
+    /// Applies the rotation, scale, and translation to a point.
     pub(crate) fn apply(self, v: Vec3) -> Vec3 {
         self.rot.rotate(v.mul(self.scale)).add(self.trans)
     }
 
+    /// Returns the rotation component.
     fn rot(self) -> Quat {
         self.rot
     }
 
+    /// Returns the translation component.
     fn trans(self) -> Vec3 {
         self.trans
     }
 }
 
+/// Stores a dual quaternion used for rigid mesh deformation.
 #[derive(Clone, Copy, Debug)]
 struct DualQuat {
     real: Quat,
@@ -1124,10 +1211,12 @@ struct DualQuat {
 }
 
 impl DualQuat {
+    /// Creates an identity value.
     fn identity() -> Self {
         DualQuat::from_rot_trans(Quat::new(1.0, 0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.0))
     }
 
+    /// Creates a dual quaternion from rotation and translation.
     fn from_rot_trans(q: Quat, t: Vec3) -> Self {
         let w = -0.5 * (t.x * q.x + t.y * q.y + t.z * q.z);
         let i = 0.5 * (t.x * q.w + t.y * q.z - t.z * q.y);
@@ -1139,6 +1228,7 @@ impl DualQuat {
         }
     }
 
+    /// Adds two dual quaternions component-wise.
     fn add(self, other: DualQuat) -> DualQuat {
         DualQuat {
             real: Quat::new(
@@ -1156,6 +1246,7 @@ impl DualQuat {
         }
     }
 
+    /// Scales both parts of the dual quaternion.
     fn mul(self, scalar: f64) -> DualQuat {
         DualQuat {
             real: Quat::new(
@@ -1173,10 +1264,12 @@ impl DualQuat {
         }
     }
 
+    /// Returns the normalized rotation.
     fn rotation(self) -> Quat {
         self.real
     }
 
+    /// Transforms the requested point.
     fn transform_point(self, p: Vec3) -> Vec3 {
         let norm = (self.real.w * self.real.w
             + self.real.x * self.real.x
@@ -1206,6 +1299,7 @@ impl DualQuat {
     }
 }
 
+/// Checks whether a vector lies inside the constraint cone.
 fn vector_in_cone(v: Vec3, ns: &[Vec3]) -> bool {
     if ns.is_empty() {
         return true;
@@ -1217,15 +1311,18 @@ fn vector_in_cone(v: Vec3, ns: &[Vec3]) -> bool {
     v.normalize().dot(avg.normalize()) > 0.5
 }
 
+/// Stores a sparse symmetric positive-definite matrix.
 struct SPDMatrix {
     m: Vec<Vec<(usize, f64)>>,
 }
 
 impl SPDMatrix {
+    /// Creates a new value.
     fn new(m: Vec<Vec<(usize, f64)>>) -> Self {
         Self { m }
     }
 
+    /// Computes a fill-reducing matrix permutation.
     fn compute_perm(&self) -> Vec<usize> {
         let sz = self.m.len();
         let mut neighbors: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); sz];
@@ -1272,6 +1369,7 @@ impl SPDMatrix {
         perm
     }
 
+    /// Factors the symmetric positive-definite matrix.
     fn factor(&self) -> Option<MyLLTMatrix> {
         let sz = self.m.len();
         let mut out = MyLLTMatrix::new(sz);
@@ -1359,6 +1457,7 @@ impl SPDMatrix {
     }
 }
 
+/// Stores a sparse Cholesky factorization.
 struct MyLLTMatrix {
     m: Vec<Vec<(usize, f64)>>,
     mt: Vec<Vec<(usize, f64)>>,
@@ -1367,6 +1466,7 @@ struct MyLLTMatrix {
 }
 
 impl MyLLTMatrix {
+    /// Creates a new value.
     fn new(sz: usize) -> Self {
         Self {
             m: vec![Vec::new(); sz],
@@ -1376,6 +1476,7 @@ impl MyLLTMatrix {
         }
     }
 
+    /// Initializes the transposed factor matrix.
     fn init_mt(&mut self) {
         self.mt = vec![Vec::new(); self.m.len()];
         for (i, row) in self.m.iter().enumerate() {
@@ -1385,6 +1486,7 @@ impl MyLLTMatrix {
         }
     }
 
+    /// Solves the linear system.
     fn solve(&self, b: &mut Vec<f64>) -> bool {
         if b.len() != self.m.len() {
             return false;
@@ -1412,6 +1514,7 @@ impl MyLLTMatrix {
     }
 }
 
+/// Stores skinning weights that attach a mesh to a skeleton.
 pub(crate) struct Attachment {
     #[allow(dead_code)]
     weights: Vec<Vec<f64>>,
@@ -1419,6 +1522,7 @@ pub(crate) struct Attachment {
 }
 
 impl Attachment {
+    /// Computes mesh-to-skeleton skinning weights.
     pub(crate) fn new(mesh: &Mesh, skeleton: &Skeleton, embedding: &[Vec3]) -> Self {
         let nv = mesh.vertices.len();
         let bones = skeleton.f_graph.verts.len().saturating_sub(1);
@@ -1601,6 +1705,7 @@ impl Attachment {
         Attachment { weights, nzweights }
     }
 
+    /// Deforms the mesh with the supplied transforms.
     pub(crate) fn deform(&self, mesh: &Mesh, transforms: &[Transform]) -> Mesh {
         let mut out = match mesh.algo {
             MeshAlgo::Dqs => self.dual_quaternion(mesh, transforms),
@@ -1611,6 +1716,7 @@ impl Attachment {
         out
     }
 
+    /// Applies linear-blend skinning.
     fn linear_blend(&self, mesh: &Mesh, transforms: &[Transform]) -> Mesh {
         let mut out = mesh.clone();
         for i in 0..out.vertices.len() {
@@ -1623,6 +1729,7 @@ impl Attachment {
         out
     }
 
+    /// Applies dual-quaternion skinning.
     fn dual_quaternion(&self, mesh: &Mesh, transforms: &[Transform]) -> Mesh {
         let mut out = mesh.clone();
         for i in 0..out.vertices.len() {
@@ -1657,6 +1764,7 @@ impl Attachment {
         out
     }
 
+    /// Applies mixed linear and dual-quaternion skinning.
     fn mixed_blend(&self, mesh: &Mesh, transforms: &[Transform]) -> Mesh {
         let mut out = mesh.clone();
         for i in 0..out.vertices.len() {

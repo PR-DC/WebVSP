@@ -1,3 +1,5 @@
+//! Builds the parametric human mesh and skeleton.
+
 use crate::human_data::{human_data, NUM_MESH_TRI, NUM_MESH_VERT, NUM_PCS, NUM_SKEL, NUM_SKEL_VERT, NUM_VARS};
 use crate::human_math::{angle, Mat4, Vec3};
 use crate::human_rig::{Attachment, Mesh, MeshAlgo, MeshEdge, MeshVertex, Quat, Skeleton, Transform};
@@ -57,6 +59,7 @@ const PREV_ARR: [i32; NUM_SKEL] = [
     18, 14,
 ];
 
+/// Stores requested human joint rotations.
 pub(crate) struct PoseInputs {
     pub(crate) wrist_rt: f64,
     pub(crate) forearm_rt: f64,
@@ -84,6 +87,7 @@ pub(crate) struct PoseInputs {
     pub(crate) rotate_head: f64,
 }
 
+/// Stores normalized anthropometric and pose inputs.
 pub(crate) struct HumanInputs {
     pub(crate) gender: u8,
     pub(crate) stature: f64,
@@ -94,6 +98,7 @@ pub(crate) struct HumanInputs {
     pub(crate) pose: PoseInputs,
 }
 
+/// Stores generated human mesh and skeleton buffers.
 pub(crate) struct HumanMeshOutput {
     pub(crate) positions: Vec<f32>,
     pub(crate) indices: Vec<u32>,
@@ -102,6 +107,7 @@ pub(crate) struct HumanMeshOutput {
     pub(crate) skeleton_indices: Vec<u32>,
 }
 
+/// Stores the reusable source mesh and skinning attachment.
 struct HumanMaster {
     mesh: Mesh,
     attach: Attachment,
@@ -110,6 +116,7 @@ struct HumanMaster {
 
 static HUMAN_MASTER: OnceLock<HumanMaster> = OnceLock::new();
 
+/// Generates a posed human mesh from anthropometric inputs.
 pub(crate) fn generate(input: &HumanInputs) -> HumanMeshOutput {
     let master = human_master();
     let data = human_data();
@@ -438,11 +445,13 @@ pub(crate) fn generate(input: &HumanInputs) -> HumanMeshOutput {
     }
 }
 
+/// Returns the generated human-model controller.
 fn human_master() -> &'static HumanMaster {
     HUMAN_MASTER.get_or_init(|| HumanMaster::new())
 }
 
 impl HumanMaster {
+    /// Creates a new value.
     fn new() -> Self {
         let data = human_data();
         let mut vert_copy_set = BTreeSet::new();
@@ -533,6 +542,7 @@ impl HumanMaster {
     }
 }
 
+/// Computes principal-component scores from anthropometric variables.
 fn compute_score(coeffs: &[f32], vars: &[f64; NUM_VARS]) -> Vec<f64> {
     let mut score = vec![0.0f64; NUM_PCS];
     for i in 0..NUM_PCS {
@@ -545,6 +555,7 @@ fn compute_score(coeffs: &[f32], vars: &[f64; NUM_VARS]) -> Vec<f64> {
     score
 }
 
+/// Reconstructs skeleton points from principal-component scores.
 fn compute_results_skel(p: &[f32], score: &[f64], ybar: &[f32]) -> Vec<Vec3> {
     let mut out = vec![Vec3::new(0.0, 0.0, 0.0); NUM_SKEL_VERT];
     for i in 0..NUM_SKEL_VERT {
@@ -567,6 +578,7 @@ fn compute_results_skel(p: &[f32], score: &[f64], ybar: &[f32]) -> Vec<Vec3> {
     out
 }
 
+/// Reconstructs mesh vertices from principal-component scores.
 fn compute_results_mesh(p: &[f32], score: &[f64], ybar: &[f32], out: &mut [Vec3]) {
     for i in 0..NUM_MESH_VERT {
         let base = i * 3;
@@ -589,6 +601,7 @@ fn compute_results_mesh(p: &[f32], score: &[f64], ybar: &[f32], out: &mut [Vec3]
     }
 }
 
+/// Copies working vertices into the skeleton.
 fn copy_verts_to_skel(sv: &[Vec3], skel_indx: &[i32]) -> Vec<Vec3> {
     let mut out = vec![Vec3::new(0.0, 0.0, 0.0); NUM_SKEL];
     for i in 0..NUM_SKEL {
@@ -604,6 +617,7 @@ fn copy_verts_to_skel(sv: &[Vec3], skel_indx: &[i32]) -> Vec<Vec3> {
     out
 }
 
+/// Initializes the generated skeleton.
 fn setup_skel(vm: &[Vec3], skel_indx: &[i32]) -> Skeleton {
     let mut skel_pts = vec![Vec3::new(0.0, 0.0, 0.0); NUM_SKEL];
     for i in 0..NUM_SKEL {
@@ -643,6 +657,7 @@ fn setup_skel(vm: &[Vec3], skel_indx: &[i32]) -> Skeleton {
     skeleton
 }
 
+/// Copies working vertices into the output mesh.
 fn copy_verts_to_mesh(vm: &[Vec3], mesh: &mut Mesh, vert_copy_set: &BTreeSet<usize>) {
     let nvert = mesh.vertices.len();
     for i in 0..nvert {
@@ -659,6 +674,7 @@ fn copy_verts_to_mesh(vm: &[Vec3], mesh: &mut Mesh, vert_copy_set: &BTreeSet<usi
     }
 }
 
+/// Copies mesh positions into the working vertex array.
 fn copy_mesh_to_verts(mesh: &Mesh, vm: &mut [Vec3], vert_copy_set: &BTreeSet<usize>) {
     let nvert = mesh.vertices.len();
     for i in 0..nvert {
@@ -671,11 +687,13 @@ fn copy_mesh_to_verts(mesh: &Mesh, vm: &mut [Vec3], vert_copy_set: &BTreeSet<usi
     }
 }
 
+/// Converts a transformation matrix into a rig transform.
 fn mat_to_trans(mat: &Mat4, out: &mut Transform) {
     let (qw, qx, qy, qz, trans) = mat.to_quat_parts();
     *out = Transform::new(Quat::new(qw, qx, qy, qz), 1.0, trans);
 }
 
+/// Computes the head pose transformation.
 fn compute_head_trans(
     skel: &[Vec3],
     iorigin: usize,
@@ -695,6 +713,7 @@ fn compute_head_trans(
     out.translate(porigin.mul(-1.0));
 }
 
+/// Computes the shoulder pose transformation.
 fn compute_shoulder_trans(
     skel: &[Vec3],
     ishoulder: usize,
@@ -720,6 +739,7 @@ fn compute_shoulder_trans(
     out.translate(pshoulder.mul(-1.0));
 }
 
+/// Computes the elbow pose transformation.
 fn compute_elbow_trans(
     skel: &[Vec3],
     ishoulder: usize,
@@ -744,6 +764,7 @@ fn compute_elbow_trans(
     out.translate(pelbow.mul(-1.0));
 }
 
+/// Computes the forearm pose transformation.
 fn compute_forearm_trans(
     skel: &[Vec3],
     ielbow: usize,
@@ -767,6 +788,7 @@ fn compute_forearm_trans(
     out.translate(pwrist.mul(-1.0));
 }
 
+/// Computes the hip pose transformation.
 fn compute_hip_trans(
     skel: &[Vec3],
     iwaist: usize,
@@ -794,6 +816,7 @@ fn compute_hip_trans(
     out.translate(phip.mul(-1.0));
 }
 
+/// Computes the knee pose transformation.
 fn compute_knee_trans(
     skel: &[Vec3],
     _ihip: usize,
@@ -810,6 +833,7 @@ fn compute_knee_trans(
     out.translate(pknee.mul(-1.0));
 }
 
+/// Computes the ankle pose transformation.
 fn compute_ankle_trans(
     skel: &[Vec3],
     iknee: usize,
@@ -830,6 +854,7 @@ fn compute_ankle_trans(
     out.translate(pankle.mul(-1.0));
 }
 
+/// Computes the back pose transformation.
 fn compute_back_trans(
     skel: &[Vec3],
     iorigin: usize,
@@ -851,6 +876,7 @@ fn compute_back_trans(
     out.translate(pback.mul(-1.0));
 }
 
+/// Computes the waist pose transformation.
 fn compute_waist_trans(
     skel: &[Vec3],
     iback: usize,
@@ -873,6 +899,7 @@ fn compute_waist_trans(
     out.translate(pwaist.mul(-1.0));
 }
 
+/// Computes the signed tetrahedron volume.
 fn tetra_volume(a: Vec3, b: Vec3, c: Vec3) -> f64 {
     let det = a.x * b.y * c.z
         + b.x * c.y * a.z
@@ -883,6 +910,7 @@ fn tetra_volume(a: Vec3, b: Vec3, c: Vec3) -> f64 {
     det / 6.0
 }
 
+/// Computes the closed human mesh volume.
 fn compute_volume(verts: &[Vec3], half_tris: &[i32]) -> f64 {
     let mut volume = 0.0;
     for t in 0..NUM_MESH_TRI {

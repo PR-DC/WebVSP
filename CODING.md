@@ -1,0 +1,9 @@
+1. Follow this repository's established coding style, comment style, file naming, and folder architecture.
+2. Use ES modules instead of CommonJS because the application is web-oriented.
+3. Keep every stateful subsystem connected to and reachable from the global application graph.
+4. Inline trivial single-use behavior instead of creating one-line wrapper methods.
+5. Expose automation and AI hooks that are at least as capable as the GUI, and route both through the same public application controllers.
+6. Keep functions owned by the appropriate class; do not add free-standing functions.
+7. Document every TypeScript and JavaScript class member with JSDoc.
+8. Add Rust module documentation to every Rust source file and Rustdoc to every function and named declaration.
+9. Test behavior through external boundaries with overridable dependencies instead of testing private core implementation details.

@@ -16,12 +16,20 @@ declare module 'three/examples/jsm/controls/OrbitControls.js' {
    */
   export class OrbitControls {
 
+    /**
+     * Creates orbit controls for a camera and DOM element.
+     * @param camera Camera to control.
+     * @param domElement Element that receives pointer input.
+     */
     constructor(camera: Camera, domElement: HTMLElement);
     enableDamping: boolean;
     dampingFactor: number;
     screenSpacePanning: boolean;
     enabled: boolean;
     target: { set: (x: number, y: number, z: number) => void };
+    /**
+     * Updates the camera from the current control state.
+     */
     update: () => void;
   }
 }

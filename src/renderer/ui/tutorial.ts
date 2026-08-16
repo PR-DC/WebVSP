@@ -236,14 +236,24 @@ export class WEBVSP_TUTORIAL {
 
   readonly app: WEBVSP_APP;
 
+  /**
+   * Creates the tutorial controller for an application instance.
+   * @param app Owning global application.
+   */
   constructor(app: WEBVSP_APP) {
     this.app = app;
   }
 
+  /**
+   * Initializes automatic tutorial startup behavior.
+   */
   init() {
     initTutorial();
   }
 
+  /**
+   * Starts the interactive tutorial immediately.
+   */
   start() {
     startTutorial();
   }

@@ -32,10 +32,18 @@ export class WEBVSP_WASM {
   readonly app: WEBVSP_APP;
   ready: Promise<void> | null = null;
 
+  /**
+   * Creates the WebAssembly lifecycle controller.
+   * @param app Owning global application.
+   */
   constructor(app: WEBVSP_APP) {
     this.app = app;
   }
 
+  /**
+   * Initializes the WebAssembly module once.
+   * @returns Shared WebAssembly initialization promise.
+   */
   init() {
     if(!this.ready) {
       this.ready = initWasm(this.app.state, this.app.geometry);

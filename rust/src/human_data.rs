@@ -1,3 +1,5 @@
+//! Stores decoded anthropometric model assets.
+
 use std::sync::OnceLock;
 
 pub(crate) const NUM_MESH_TRI: usize = 5768;
@@ -7,6 +9,7 @@ pub(crate) const NUM_SKEL_VERT: usize = 17;
 pub(crate) const NUM_PCS: usize = 200;
 pub(crate) const NUM_VARS: usize = 6;
 
+/// Stores shared anthropometric model data.
 pub(crate) struct HumanData {
     pub(crate) male_coeffs: Vec<f32>,
     pub(crate) female_coeffs: Vec<f32>,
@@ -22,6 +25,7 @@ pub(crate) struct HumanData {
     pub(crate) female_half_pcs: Vec<f32>,
 }
 
+/// Stores decoded source assets for the human model.
 pub(crate) struct HumanAssets {
     pub(crate) male_coeffs: Vec<f32>,
     pub(crate) female_coeffs: Vec<f32>,
@@ -40,6 +44,7 @@ pub(crate) struct HumanAssets {
 static HUMAN_DATA: OnceLock<HumanData> = OnceLock::new();
 
 impl HumanData {
+    /// Validates that an asset contains the expected number of values.
     fn assert_len(len: usize, expected: usize, label: &str) {
         if len != expected {
             panic!(
@@ -48,6 +53,7 @@ impl HumanData {
         }
     }
 
+    /// Decodes and validates the supplied human-model assets.
     pub(crate) fn from_assets(assets: HumanAssets) -> Self {
         Self::assert_len(
             assets.male_coeffs.len(),
@@ -123,10 +129,12 @@ impl HumanData {
     }
 }
 
+/// Returns the shared human-model data.
 pub(crate) fn human_data() -> &'static HumanData {
     HUMAN_DATA.get().expect("Human data has not been initialized.")
 }
 
+/// Replaces the shared human-model data.
 pub(crate) fn set_human_data(data: HumanData) -> bool {
     HUMAN_DATA.set(data).is_ok()
 }

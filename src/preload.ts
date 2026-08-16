@@ -46,6 +46,9 @@ export class WEBVSP_PRELOAD {
     }
   };
 
+  /**
+   * Publishes the restricted renderer API through Electron's context bridge.
+   */
   expose() {
     contextBridge.exposeInMainWorld('webvsp', this.api);
   }

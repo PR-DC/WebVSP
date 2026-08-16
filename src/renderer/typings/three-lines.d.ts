@@ -18,6 +18,11 @@ declare module 'three/examples/jsm/lines/Line2.js' {
    */
   export class Line2 extends LineSegments2 {
 
+    /**
+     * Creates a wide line object.
+     * @param geometry Optional line geometry.
+     * @param material Optional line material.
+     */
     constructor(geometry?: LineGeometry, material?: LineMaterial);
   }
 }
@@ -29,6 +34,10 @@ declare module 'three/examples/jsm/lines/LineSegments2.js' {
    */
   export class LineSegments2 extends Object3D {
 
+    /**
+     * Computes cumulative distances along the line segments.
+     * @returns Current line-segment object.
+     */
     computeLineDistances(): this;
   }
 }
@@ -43,6 +52,10 @@ declare module 'three/examples/jsm/lines/LineMaterial.js' {
     linewidth: number;
     resolution: Vector2;
     depthTest: boolean;
+    /**
+     * Creates a wide-line material.
+     * @param params Optional material parameters.
+     */
     constructor(params?: Record<string, unknown>);
   }
 }
@@ -53,6 +66,10 @@ declare module 'three/examples/jsm/lines/LineGeometry.js' {
    */
   export class LineGeometry {
 
+    /**
+     * Replaces the line vertex positions.
+     * @param positions Flat vertex-position values.
+     */
     setPositions(positions: number[]): void;
   }
 }
@@ -63,6 +80,10 @@ declare module 'three/examples/jsm/lines/LineSegmentsGeometry.js' {
    */
   export class LineSegmentsGeometry {
 
+    /**
+     * Replaces the line-segment vertex positions.
+     * @param positions Flat vertex-position values.
+     */
     setPositions(positions: number[]): void;
   }
 }

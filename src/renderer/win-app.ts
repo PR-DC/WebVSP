@@ -26,66 +26,145 @@ export type WebVspAppStatus = 'created' | 'initializing' | 'ready' | 'failed';
  */
 export class WEBVSP_APP_MODULES {
 
+  /**
+   * Publishes the complete application graph on the window.
+   * @param app Global application instance.
+   */
   publish(app: WEBVSP_APP) {
     window.app = app;
   }
 
+  /**
+   * Announces that application initialization has completed.
+   * @param app Initialized global application.
+   */
   notifyReady(app: WEBVSP_APP) {
     window.dispatchEvent(new CustomEvent('webvsp:ready', { detail: app }));
   }
 
+  /**
+   * Finds a document element by identifier.
+   * @param id Element identifier.
+   * @returns Matching element or null.
+   */
   getElementById(id: string) {
     return document.getElementById(id);
   }
 
+  /**
+   * Returns the preload bridge exposed to the renderer.
+   * @returns Preload bridge when available.
+   */
   getBridge() {
     return window.webvsp;
   }
 
+  /**
+   * Creates the application bridge controller.
+   * @param app Owning global application.
+   * @returns Bridge controller.
+   */
   createBridge(app: WEBVSP_APP) {
     return new WEBVSP_BRIDGE(app, this.getBridge());
   }
 
+  /**
+   * Creates the mutable application state.
+   * @param app Owning global application.
+   * @returns Application state.
+   */
   createState(app: WEBVSP_APP): AppState {
     return new WEBVSP_APP_STATE(app);
   }
 
+  /**
+   * Creates the internationalization controller.
+   * @param app Owning global application.
+   * @returns Internationalization controller.
+   */
   createI18n(app: WEBVSP_APP) {
     return new WEBVSP_I18N(app);
   }
 
+  /**
+   * Creates the session persistence controller.
+   * @param app Owning global application.
+   * @returns Session controller.
+   */
   createSession(app: WEBVSP_APP) {
     return new WEBVSP_SESSION(app);
   }
 
+  /**
+   * Creates the scene lifecycle controller.
+   * @param app Owning global application.
+   * @param options Scene initialization options.
+   * @returns Scene manager.
+   */
   createSceneManager(app: WEBVSP_APP, options: SceneManagerOptions) {
     return new WEBVSP_SCENE_MANAGER(app, options);
   }
 
+  /**
+   * Creates the geometry controller.
+   * @param app Owning global application.
+   * @returns Geometry controller.
+   */
   createGeometry(app: WEBVSP_APP) {
     return new WEBVSP_GEOMETRY(app);
   }
 
+  /**
+   * Creates the user-interface controller.
+   * @param app Owning global application.
+   * @param options Interface initialization options.
+   * @returns User-interface controller.
+   */
   createUi(app: WEBVSP_APP, options: InitUiOptions) {
     return new WEBVSP_UI(app, options);
   }
 
+  /**
+   * Creates the tutorial controller.
+   * @param app Owning global application.
+   * @returns Tutorial controller.
+   */
   createTutorial(app: WEBVSP_APP) {
     return new WEBVSP_TUTORIAL(app);
   }
 
+  /**
+   * Creates the WebAssembly lifecycle controller.
+   * @param app Owning global application.
+   * @returns WebAssembly controller.
+   */
   createWasm(app: WEBVSP_APP) {
     return new WEBVSP_WASM(app);
   }
 
+  /**
+   * Creates the splash-screen controller.
+   * @param app Owning global application.
+   * @returns Splash-screen controller.
+   */
   createSplash(app: WEBVSP_APP) {
     return new WEBVSP_SPLASH(app);
   }
 
+  /**
+   * Creates the public command surface.
+   * @param app Owning global application.
+   * @returns Application command controller.
+   */
   createCommands(app: WEBVSP_APP) {
     return new WEBVSP_APP_COMMANDS(app);
   }
 
+  /**
+   * Creates the renderer-side JSON IPC controller.
+   * @param app Owning global application.
+   * @returns JSON IPC controller.
+   */
   createJsonIpc(app: WEBVSP_APP) {
     return new WEBVSP_JSON_IPC(app);
   }
@@ -124,6 +203,10 @@ export class WEBVSP_APP {
   error: unknown = null;
   ready: Promise<WEBVSP_APP> | null = null;
 
+  /**
+   * Creates and publishes the global application graph.
+   * @param modules Overridable module factory.
+   */
   constructor(modules = new WEBVSP_APP_MODULES()) {
     this.modules = modules;
     this.bridge = modules.createBridge(this);
@@ -136,6 +219,10 @@ export class WEBVSP_APP {
     modules.publish(this);
   }
 
+  /**
+   * Starts application initialization once.
+   * @returns Shared application initialization promise.
+   */
   start() {
     if(!this.ready) {
       this.ready = this.initialize();
@@ -143,6 +230,10 @@ export class WEBVSP_APP {
     return this.ready;
   }
 
+  /**
+   * Initializes every application subsystem in dependency order.
+   * @returns Initialized global application.
+   */
   private async initialize() {
     this.status = 'initializing';
     try {

@@ -1,3 +1,6 @@
+//! Provides double-precision math primitives for the human model.
+
+/// Stores a two-dimensional vector.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Vec2 {
     pub(crate) x: f64,
@@ -6,42 +9,52 @@ pub(crate) struct Vec2 {
 
 #[allow(dead_code)]
 impl Vec2 {
+    /// Creates a new value.
     pub(crate) fn new(x: f64, y: f64) -> Self {
         Self { x, y }
     }
 
+    /// Adds the supplied value.
     pub(crate) fn add(self, other: Vec2) -> Self {
         Self::new(self.x + other.x, self.y + other.y)
     }
 
+    /// Subtracts the supplied value.
     pub(crate) fn sub(self, other: Vec2) -> Self {
         Self::new(self.x - other.x, self.y - other.y)
     }
 
+    /// Multiplies by the supplied value.
     pub(crate) fn mul(self, scale: f64) -> Self {
         Self::new(self.x * scale, self.y * scale)
     }
 
+    /// Divides by the supplied scalar.
     pub(crate) fn div(self, scale: f64) -> Self {
         Self::new(self.x / scale, self.y / scale)
     }
 
+    /// Divides by the supplied vector.
     pub(crate) fn div_vec(self, other: Vec2) -> Self {
         Self::new(self.x / other.x, self.y / other.y)
     }
 
+    /// Computes the vector dot product.
     pub(crate) fn dot(self, other: Vec2) -> f64 {
         self.x * other.x + self.y * other.y
     }
 
+    /// Computes the squared vector length.
     pub(crate) fn length_sq(self) -> f64 {
         self.dot(self)
     }
 
+    /// Computes the vector length.
     pub(crate) fn length(self) -> f64 {
         self.length_sq().sqrt()
     }
 
+    /// Normalizes the vector.
     pub(crate) fn normalize(self) -> Vec2 {
         let len = self.length();
         if len > 1.0e-16 {
@@ -52,6 +65,7 @@ impl Vec2 {
     }
 }
 
+/// Stores a three-dimensional vector.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Vec3 {
     pub(crate) x: f64,
@@ -60,30 +74,37 @@ pub(crate) struct Vec3 {
 }
 
 impl Vec3 {
+    /// Creates a new value.
     pub(crate) fn new(x: f64, y: f64, z: f64) -> Self {
         Self { x, y, z }
     }
 
+    /// Adds the supplied value.
     pub(crate) fn add(self, other: Vec3) -> Self {
         Self::new(self.x + other.x, self.y + other.y, self.z + other.z)
     }
 
+    /// Subtracts the supplied value.
     pub(crate) fn sub(self, other: Vec3) -> Self {
         Self::new(self.x - other.x, self.y - other.y, self.z - other.z)
     }
 
+    /// Multiplies by the supplied value.
     pub(crate) fn mul(self, scale: f64) -> Self {
         Self::new(self.x * scale, self.y * scale, self.z * scale)
     }
 
+    /// Divides by the supplied scalar.
     pub(crate) fn div(self, scale: f64) -> Self {
         Self::new(self.x / scale, self.y / scale, self.z / scale)
     }
 
+    /// Computes the vector dot product.
     pub(crate) fn dot(self, other: Vec3) -> f64 {
         self.x * other.x + self.y * other.y + self.z * other.z
     }
 
+    /// Computes the vector cross product.
     pub(crate) fn cross(self, other: Vec3) -> Vec3 {
         Vec3::new(
             self.y * other.z - self.z * other.y,
@@ -92,14 +113,17 @@ impl Vec3 {
         )
     }
 
+    /// Computes the squared vector length.
     pub(crate) fn length_sq(self) -> f64 {
         self.dot(self)
     }
 
+    /// Computes the vector length.
     pub(crate) fn length(self) -> f64 {
         self.length_sq().sqrt()
     }
 
+    /// Normalizes the vector.
     pub(crate) fn normalize(self) -> Vec3 {
         let len = self.length();
         if len > 1.0e-16 {
@@ -109,15 +133,18 @@ impl Vec3 {
         }
     }
 
+    /// Replaces the reference y coordinate.
     pub(crate) fn set_refy(self) -> Vec3 {
         Vec3::new(self.x, -self.y, self.z)
     }
 
+    /// Returns a copy with a replaced y coordinate.
     pub(crate) fn with_y(self, y: f64) -> Vec3 {
         Vec3::new(self.x, y, self.z)
     }
 }
 
+/// Computes the angle between the vectors.
 pub(crate) fn angle(a: Vec3, b: Vec3) -> f64 {
     let denom = a.length() * b.length();
     if denom <= 1.0e-16 {
@@ -133,12 +160,14 @@ pub(crate) fn angle(a: Vec3, b: Vec3) -> f64 {
     }
 }
 
+/// Stores a 4-by-4 transformation matrix.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Mat4 {
     pub(crate) mat: [f64; 16],
 }
 
 impl Mat4 {
+    /// Creates an identity value.
     pub(crate) fn identity() -> Self {
         let mut mat = [0.0; 16];
         mat[0] = 1.0;
@@ -148,10 +177,12 @@ impl Mat4 {
         Self { mat }
     }
 
+    /// Applies a translation.
     pub(crate) fn translate(&mut self, v: Vec3) {
         self.translatef(v.x, v.y, v.z);
     }
 
+    /// Applies translation from explicit coordinates.
     pub(crate) fn translatef(&mut self, x: f64, y: f64, z: f64) {
         let mut tmat = Mat4::identity();
         tmat.mat[12] = x;
@@ -160,6 +191,7 @@ impl Mat4 {
         self.mat_mult(&tmat);
     }
 
+    /// Rotates the matrix around its x axis.
     pub(crate) fn rotate_x(&mut self, angle_deg: f64) {
         let ang = angle_deg.to_radians();
         let ca = ang.cos();
@@ -172,6 +204,7 @@ impl Mat4 {
         self.mat_mult(&tmat);
     }
 
+    /// Rotates the matrix around its y axis.
     pub(crate) fn rotate_y(&mut self, angle_deg: f64) {
         let ang = angle_deg.to_radians();
         let ca = ang.cos();
@@ -184,6 +217,7 @@ impl Mat4 {
         self.mat_mult(&tmat);
     }
 
+    /// Rotates the matrix around an arbitrary axis.
     pub(crate) fn rotate_axis(&mut self, angle_rad: f64, axis: Vec3) {
         let a = axis.normalize();
         let c = angle_rad.cos();
@@ -205,6 +239,7 @@ impl Mat4 {
         self.mat_mult(&tmat);
     }
 
+    /// Multiplies the transform matrices.
     pub(crate) fn mat_mult(&mut self, other: &Mat4) {
         let mut res = [0.0; 16];
         for i in 0..4 {
@@ -218,6 +253,7 @@ impl Mat4 {
         self.mat = res;
     }
 
+    /// Post-multiplies the transform matrix.
     pub(crate) fn post_mult(&mut self, other: &Mat4) {
         let mut res = [0.0; 16];
         for i in 0..4 {
@@ -231,6 +267,7 @@ impl Mat4 {
         self.mat = res;
     }
 
+    /// Transforms the requested point.
     pub(crate) fn xform(self, v: Vec3) -> Vec3 {
         Vec3::new(
             self.mat[0] * v.x + self.mat[4] * v.y + self.mat[8] * v.z + self.mat[12],
@@ -239,12 +276,14 @@ impl Mat4 {
         )
     }
 
+    /// Transforms the requested vectors.
     pub(crate) fn xform_vecs(&self, vecs: &mut [Vec3]) {
         for v in vecs.iter_mut() {
             *v = (*self).xform(*v);
         }
     }
 
+    /// Computes the inverse affine transformation.
     pub(crate) fn affine_inverse(&mut self) {
         let mut res = [0.0; 16];
         res[0] = self.mat[0];
@@ -263,12 +302,14 @@ impl Mat4 {
         self.mat = res;
     }
 
+    /// Scales the transform.
     pub(crate) fn scale(&mut self, scale: f64) {
         self.mat[0] *= scale;
         self.mat[5] *= scale;
         self.mat[10] *= scale;
     }
 
+    /// Returns the transform Euler angles.
     pub(crate) fn get_angles(&self) -> Vec3 {
         let mut angles = Vec3::new(0.0, 0.0, 0.0);
         if self.mat[8].abs() != 1.0 {
@@ -292,6 +333,7 @@ impl Mat4 {
         )
     }
 
+    /// Replaces the transform basis.
     pub(crate) fn set_basis(&mut self, xdir: Vec3, ydir: Vec3, zdir: Vec3) {
         for i in 0..3 {
             self.mat[i] = [xdir.x, xdir.y, xdir.z][i];
@@ -300,6 +342,7 @@ impl Mat4 {
         }
     }
 
+    /// Converts the transform rotation to quaternion components.
     pub(crate) fn to_quat_parts(&self) -> (f64, f64, f64, f64, Vec3) {
         let tx = self.mat[12];
         let ty = self.mat[13];

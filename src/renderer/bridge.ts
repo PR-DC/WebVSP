@@ -65,7 +65,7 @@ export class WEBVSP_BRIDGE {
             enabled: false,
             host: '127.0.0.1',
             port: null,
-            protocol: 'prdc-json-ipc'
+            protocol: 'webvsp-json-ipc'
           }),
         onEvaluate: (callback) => source.jsonIpc?.onEvaluate(callback) ?? (() => undefined),
         respond: (result) => source.jsonIpc?.respond(result)

@@ -1,3 +1,5 @@
+//! Generates skinned fuselage meshes from cross-section stations.
+
 use js_sys::{Float32Array, Object, Uint32Array};
 use wasm_bindgen::JsValue;
 use std::f32::consts::PI;
@@ -16,6 +18,7 @@ use crate::points::{
     resample_points,
 };
 
+/// Stores sampled fuselage-section geometry and skinning values.
 struct SectionInfo {
     points: Vec<Vec3>,
     radial: Vec<Vec3>,
@@ -24,6 +27,7 @@ struct SectionInfo {
     scale: f32,
 }
 
+/// Interpolates a three-dimensional loop sample.
 fn sample_vec3(values: &[Vec3], sample: LoopSample) -> Vec3 {
     if values.is_empty() {
         return Vec3::new(0.0, 0.0, 0.0);
@@ -38,6 +42,7 @@ fn sample_vec3(values: &[Vec3], sample: LoopSample) -> Vec3 {
         .add(values[next].mul(sample.t))
 }
 
+/// Computes fuselage skinning curvature from angle and strength.
 fn compute_angle_slew_strength_curvature(
     tan: Vec3,
     uu: Vec3,
@@ -55,6 +60,7 @@ fn compute_angle_slew_strength_curvature(
     (theta, phi, strength, curvature)
 }
 
+/// Generates a fuselage mesh from cross-section stations.
 pub(crate) fn generate_fuselage_mesh_with_sections(
     xsec_types: Uint32Array,
     xsec_shape_params: Float32Array,

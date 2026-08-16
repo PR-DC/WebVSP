@@ -134,26 +134,54 @@ export class WEBVSP_I18N {
 
   readonly app: WEBVSP_APP;
 
+  /**
+   * Initializes the internationalization controller.
+   * @param app Owning global application.
+   */
   constructor(app: WEBVSP_APP) {
     this.app = app;
   }
 
+  /**
+   * Restores and applies the persisted interface language.
+   * @returns Promise that resolves after initialization.
+   */
   init() {
     return initI18n();
   }
 
+  /**
+   * Resolves a translation key in the active language.
+   * @param key Translation key.
+   * @returns Translated text or the original key.
+   */
   t(key: string) {
     return t(key);
   }
 
+  /**
+   * Loads and applies an interface language.
+   * @param language Language code to apply.
+   * @param persist Whether to persist the selection.
+   * @returns Promise that resolves after translations are applied.
+   */
   applyLanguage(language: LanguageCode, persist = true) {
     return applyLanguage(language, persist);
   }
 
+  /**
+   * Returns the display label for a language.
+   * @param language Language code.
+   * @returns Localized language label.
+   */
   getLanguageLabel(language: LanguageCode) {
     return getLanguageLabel(language);
   }
 
+  /**
+   * Returns all supported language options.
+   * @returns Language value and label pairs.
+   */
   getLanguageOptions() {
     return getLanguageOptions();
   }

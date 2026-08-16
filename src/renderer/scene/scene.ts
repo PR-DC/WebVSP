@@ -311,6 +311,11 @@ export class WEBVSP_SCENE {
 
   readonly app: WEBVSP_APP;
 
+  /**
+   * Creates the render scene and attaches its modules.
+   * @param app Owning global application.
+   * @param options Scene elements and selection callback.
+   */
   constructor(app: WEBVSP_APP, options: SceneOptions) {
     this.app = app;
     Object.assign(this, createScene(options));

@@ -1,3 +1,5 @@
+//! Generates body-of-revolution meshes from parameterized cross sections.
+
 use js_sys::Float32Array;
 use std::f32::consts::PI;
 
@@ -10,6 +12,7 @@ use crate::points::{normalize_section_aniso_aligned, read_file_points};
 
 const DEFAULT_RADIAL_SEGMENTS: usize = 32;
 
+/// Generates a body-of-revolution mesh.
 pub(crate) fn generate_bor_mesh(
     cross_section_type: u32,
     xsec_shape_params: Float32Array,

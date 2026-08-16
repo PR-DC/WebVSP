@@ -1,3 +1,5 @@
+//! Builds and samples parameterized cross-section profiles.
+
 use js_sys::Float32Array;
 use std::f32::consts::PI;
 
@@ -8,12 +10,14 @@ use crate::points::{
 };
 use num_complex::Complex;
 
+/// Describes an interpolated sample on a closed point loop.
 #[derive(Clone, Copy)]
 pub(crate) struct LoopSample {
     pub(crate) idx: usize,
     pub(crate) t: f32,
 }
 
+/// Lists supported cross-section profile types.
 #[derive(Clone, Copy)]
 pub(crate) enum CrossSectionType {
     Point,
@@ -40,6 +44,7 @@ pub(crate) enum CrossSectionType {
 }
 
 impl CrossSectionType {
+    /// Converts a numeric identifier to its enum value.
     pub(crate) fn from_u32(value: u32) -> Self {
         match value {
             0 => CrossSectionType::Point,
@@ -66,6 +71,7 @@ impl CrossSectionType {
         }
     }
 
+    /// Parses a cross-section type name.
     pub(crate) fn from_str(value: &str) -> Self {
         match value {
             "point" => CrossSectionType::Point,
@@ -93,11 +99,13 @@ impl CrossSectionType {
         }
     }
 
+    /// Checks whether the cross section collapses to a point.
     pub(crate) fn is_point(self) -> bool {
         matches!(self, CrossSectionType::Point)
     }
 }
 
+/// Stores optional parameters for a cross-section shape.
 #[derive(Clone, Copy)]
 pub(crate) struct ShapeParams {
     pub(crate) super_n: f32,
@@ -171,6 +179,7 @@ const DEFAULT_EDIT_CURVE_TYPE: u32 = 0;
 const DEFAULT_AC25_COCKPIT_SIDE: i32 = 1;
 const CARDINAL_ANGLES: [f32; 4] = [0.5 * PI, 0.0, -0.5 * PI, PI];
 
+/// Returns a finite parameter value or its fallback.
 fn resolve_f32(value: f32, fallback: f32) -> f32 {
     if value.is_finite() {
         value
@@ -179,6 +188,7 @@ fn resolve_f32(value: f32, fallback: f32) -> f32 {
     }
 }
 
+/// Converts a finite numeric parameter to a Boolean value.
 fn resolve_bool(value: f32, fallback: bool) -> bool {
     if value.is_finite() {
         value != 0.0
@@ -187,6 +197,7 @@ fn resolve_bool(value: f32, fallback: bool) -> bool {
     }
 }
 
+/// Stores resolved parameters used to generate a cross section.
 #[derive(Clone, Copy)]
 pub(crate) struct CrossSectionParams {
     pub(crate) camber: f32,
@@ -223,10 +234,12 @@ pub(crate) struct CrossSectionParams {
     pub(crate) ac25_cockpit_side: i32,
 }
 
+/// Reads a raw shape parameter by index.
 fn param_at(raw: &[f32], index: usize) -> f32 {
     raw.get(index).copied().unwrap_or(f32::NAN)
 }
 
+/// Resolves cross-section parameters from a packed slice.
 pub(crate) fn resolve_shape_params_from_slice(raw: &[f32]) -> CrossSectionParams {
     let camber = resolve_f32(param_at(raw, IDX_CAMBER), DEFAULT_CAMBER);
     let camber_loc = resolve_f32(param_at(raw, IDX_CAMBER_LOC), DEFAULT_CAMBER_LOC);
@@ -329,6 +342,7 @@ pub(crate) fn resolve_shape_params_from_slice(raw: &[f32]) -> CrossSectionParams
     }
 }
 
+/// Resolves core cross-section parameters from explicit values.
 pub(crate) fn resolve_shape_params_from_values(
     camber: f32,
     camber_loc: f32,
@@ -347,6 +361,7 @@ pub(crate) fn resolve_shape_params_from_values(
     params
 }
 
+/// Calculates ideal lift coefficient for four-digit camber.
 fn calc_four_digit_cli(m: f32, p: f32) -> f32 {
     if m <= 0.0 || p < 0.1 || p > 0.9 {
         return 0.0;
@@ -372,6 +387,7 @@ fn calc_four_digit_cli(m: f32, p: f32) -> f32 {
     }
 }
 
+/// Calculates four-digit camber from ideal lift coefficient.
 fn calc_four_digit_camber(cli: f32, p: f32) -> f32 {
     if p < 0.1 || p > 0.9 {
         return 0.0;
@@ -384,6 +400,7 @@ fn calc_four_digit_camber(cli: f32, p: f32) -> f32 {
     }
 }
 
+/// Remaps chord position to move maximum thickness.
 fn remap_x_for_thick_loc(x: f32, thick_loc: f32) -> f32 {
     let m = thick_loc.clamp(0.05, 0.95);
     let ref_m = 0.3_f32;
@@ -397,6 +414,7 @@ fn remap_x_for_thick_loc(x: f32, thick_loc: f32) -> f32 {
     }
 }
 
+/// Evaluates the NACA four-digit thickness distribution.
 fn naca4_thickness(
     x: f32,
     thickness: f32,
@@ -421,6 +439,7 @@ fn naca4_thickness(
         * (a0 * x.sqrt() + a1 * x + a2 * x * x + a3 * x * x * x + a4 * x * x * x * x)
 }
 
+/// Builds raw points for a cross-section type.
 pub(crate) fn build_cross_section_points_from_type(
     cross_section_type: CrossSectionType,
     chord_divs: u32,
@@ -526,6 +545,7 @@ pub(crate) fn build_cross_section_points_from_type(
     }
 }
 
+/// Builds and normalizes points for a cross-section type.
 pub(crate) fn build_cross_section_points(
     cross_section_type: &str,
     chord_divs: u32,
@@ -553,6 +573,7 @@ pub(crate) fn build_cross_section_points(
     Float32Array::from(points_to_flat(&points).as_slice())
 }
 
+/// Builds a NACA four-digit airfoil cross section.
 pub(crate) fn build_naca4_cross_section(
     chord_divs: usize,
     camber: f32,
@@ -621,6 +642,7 @@ pub(crate) fn build_naca4_cross_section(
     loop_pts
 }
 
+/// Builds a modified NACA four-digit airfoil.
 fn build_naca4_mod_cross_section(
     chord_divs: usize,
     camber: f32,
@@ -688,6 +710,7 @@ fn build_naca4_mod_cross_section(
     loop_pts
 }
 
+/// Builds a NACA five-digit airfoil cross section.
 fn build_naca5_cross_section(
     chord_divs: usize,
     ideal_cl: f32,
@@ -699,6 +722,7 @@ fn build_naca5_cross_section(
     build_naca4_cross_section(chord_divs, camber, camber_loc, thickness, sharp_te)
 }
 
+/// Builds a modified NACA five-digit airfoil.
 fn build_naca5_mod_cross_section(
     chord_divs: usize,
     ideal_cl: f32,
@@ -720,6 +744,7 @@ fn build_naca5_mod_cross_section(
     )
 }
 
+/// Builds a NACA six-series airfoil cross section.
 fn build_six_series_cross_section(
     chord_divs: usize,
     params: CrossSectionParams,
@@ -738,6 +763,7 @@ fn build_six_series_cross_section(
     )
 }
 
+/// Builds a biconvex airfoil cross section.
 fn build_biconvex_cross_section(chord_divs: usize, thickness: f32) -> Vec<(f32, f32)> {
     let mut x_vals = Vec::with_capacity(chord_divs + 1);
     for i in 0..=chord_divs {
@@ -765,6 +791,7 @@ fn build_biconvex_cross_section(chord_divs: usize, thickness: f32) -> Vec<(f32, 
     loop_pts
 }
 
+/// Builds a wedge airfoil cross section.
 fn build_wedge_cross_section(
     thickness: f32,
     thick_loc: f32,
@@ -852,6 +879,7 @@ fn build_wedge_cross_section(
     loop_pts
 }
 
+/// Stores coefficients for the NACA 16-series thickness distribution.
 struct Naca16ThicknessCoefficients {
     t_ratio: f32,
     thickness_loc: f32,
@@ -866,6 +894,7 @@ struct Naca16ThicknessCoefficients {
 }
 
 impl Naca16ThicknessCoefficients {
+    /// Creates a new value.
     fn new(thickness: f32, sharp_te: bool) -> Self {
         let tocref = 0.2_f32;
         let mt = 0.5_f32;
@@ -917,6 +946,7 @@ impl Naca16ThicknessCoefficients {
         }
     }
 
+    /// Evaluates thickness at the requested chord position.
     fn thickness_at(&self, x: f32) -> f32 {
         if self.t_ratio <= 0.0 {
             return 0.0;
@@ -936,6 +966,7 @@ impl Naca16ThicknessCoefficients {
     }
 }
 
+/// Evaluates the NACA 16-series camber line.
 fn build_naca16_camber(x: f32, ideal_cl: f32) -> (f32, f32) {
     if ideal_cl == 0.0 {
         return (0.0, 0.0);
@@ -952,6 +983,7 @@ fn build_naca16_camber(x: f32, ideal_cl: f32) -> (f32, f32) {
     (y, dy_dx)
 }
 
+/// Builds a NACA 16-series airfoil cross section.
 fn build_naca16_cross_section(
     chord_divs: usize,
     thickness: f32,
@@ -1005,6 +1037,7 @@ const CST_DEFAULT_COEFFS: [f32; 8] = [
     0.14110477,
 ];
 
+/// Computes a binomial coefficient.
 fn binomial_coeff(n: usize, k: usize) -> f32 {
     if k > n {
         return 0.0;
@@ -1016,6 +1049,7 @@ fn binomial_coeff(n: usize, k: usize) -> f32 {
     result
 }
 
+/// Evaluates the class function for a CST airfoil.
 fn cst_class(x: f32) -> f32 {
     if x <= 0.0 || x >= 1.0 {
         return 0.0;
@@ -1023,6 +1057,7 @@ fn cst_class(x: f32) -> f32 {
     x.sqrt() * (1.0 - x)
 }
 
+/// Evaluates the Bernstein shape function for a CST airfoil.
 fn cst_shape(coeffs: &[f32], x: f32) -> f32 {
     if coeffs.is_empty() {
         return 0.0;
@@ -1037,6 +1072,7 @@ fn cst_shape(coeffs: &[f32], x: f32) -> f32 {
     sum
 }
 
+/// Builds a class-shape-transformation airfoil.
 fn build_cst_airfoil_cross_section(chord_divs: usize) -> Vec<(f32, f32)> {
     let count = chord_divs.max(8);
     let mut x_vals = Vec::with_capacity(count + 1);
@@ -1069,6 +1105,7 @@ fn build_cst_airfoil_cross_section(chord_divs: usize) -> Vec<(f32, f32)> {
     loop_pts
 }
 
+/// Evaluates a point on a von Karman-Trefftz airfoil.
 fn vkt_airfoil_point(theta: f32, epsilon: f32, kappa: f32, tau: f32) -> (f32, f32) {
     let ell = 0.25_f32;
     let a = ell * ((1.0 + epsilon).powi(2) + kappa * kappa).sqrt();
@@ -1090,6 +1127,7 @@ fn vkt_airfoil_point(theta: f32, epsilon: f32, kappa: f32, tau: f32) -> (f32, f3
     (z.re, z.im)
 }
 
+/// Builds a von Karman-Trefftz airfoil cross section.
 fn build_vkt_airfoil_cross_section(divs: usize, params: CrossSectionParams) -> Vec<(f32, f32)> {
     let mut npts = usize::max(101, divs.saturating_mul(2) + 1);
     if npts % 2 == 0 {
@@ -1132,30 +1170,37 @@ fn build_vkt_airfoil_cross_section(divs: usize, params: CrossSectionParams) -> V
     points
 }
 
+/// Defines one cubic Bezier segment with four control points.
 type BezierSeg = [(f32, f32); 4];
 
 const CUBIC_BEZIER_CIRCLE_CONST: f32 = 1.3324407;
 
+/// Adds two two-dimensional vectors.
 fn vec2_add(a: (f32, f32), b: (f32, f32)) -> (f32, f32) {
     (a.0 + b.0, a.1 + b.1)
 }
 
+/// Subtracts two two-dimensional vectors.
 fn vec2_sub(a: (f32, f32), b: (f32, f32)) -> (f32, f32) {
     (a.0 - b.0, a.1 - b.1)
 }
 
+/// Scales a two-dimensional vector.
 fn vec2_mul(a: (f32, f32), s: f32) -> (f32, f32) {
     (a.0 * s, a.1 * s)
 }
 
+/// Computes the dot product of two two-dimensional vectors.
 fn vec2_dot(a: (f32, f32), b: (f32, f32)) -> f32 {
     a.0 * b.0 + a.1 * b.1
 }
 
+/// Computes the length of a two-dimensional vector.
 fn vec2_len(a: (f32, f32)) -> f32 {
     (a.0 * a.0 + a.1 * a.1).sqrt()
 }
 
+/// Normalizes a two-dimensional vector.
 fn vec2_norm(a: (f32, f32)) -> (f32, f32) {
     let len = vec2_len(a);
     if len > EPS {
@@ -1165,10 +1210,12 @@ fn vec2_norm(a: (f32, f32)) -> (f32, f32) {
     }
 }
 
+/// Evaluates a point on a cubic Bezier segment.
 fn bezier_point(seg: &BezierSeg, t: f32) -> (f32, f32) {
     cubic_bezier(seg[0], seg[1], seg[2], seg[3], t)
 }
 
+/// Evaluates the derivative of a cubic Bezier segment.
 fn bezier_deriv(seg: &BezierSeg, t: f32) -> (f32, f32) {
     (
         cubic_bezier_scalar_deriv(seg[0].0, seg[1].0, seg[2].0, seg[3].0, t),
@@ -1176,6 +1223,7 @@ fn bezier_deriv(seg: &BezierSeg, t: f32) -> (f32, f32) {
     )
 }
 
+/// Finds a backward Bezier trim parameter.
 fn find_trim_t_backward(seg: &BezierSeg, corner: (f32, f32), target: f32) -> Option<f32> {
     let dist_start = vec2_len(vec2_sub(bezier_point(seg, 0.0), corner));
     if dist_start < target {
@@ -1195,6 +1243,7 @@ fn find_trim_t_backward(seg: &BezierSeg, corner: (f32, f32), target: f32) -> Opt
     Some(high)
 }
 
+/// Finds a forward Bezier trim parameter.
 fn find_trim_t_forward(seg: &BezierSeg, corner: (f32, f32), target: f32) -> Option<f32> {
     let dist_end = vec2_len(vec2_sub(bezier_point(seg, 1.0), corner));
     if dist_end < target {
@@ -1214,6 +1263,7 @@ fn find_trim_t_forward(seg: &BezierSeg, corner: (f32, f32), target: f32) -> Opti
     Some(high)
 }
 
+/// Builds corner-rounding arcs between Bezier segments.
 fn build_rounding_arcs(
     segments: &[BezierSeg],
     joint: usize,
@@ -1289,6 +1339,7 @@ fn build_rounding_arcs(
     Some((prev, tbkwd, tfwd, [arc1, arc2]))
 }
 
+/// Samples a parameter range of a Bezier segment.
 fn sample_bezier_range(
     out: &mut Vec<(f32, f32)>,
     seg: &BezierSeg,
@@ -1311,6 +1362,7 @@ fn sample_bezier_range(
     }
 }
 
+/// Samples Bezier segments joined by rounding arcs.
 fn sample_rounded_bezier_segments(
     segments: &[BezierSeg],
     joint_radii: &[f32],
@@ -1357,6 +1409,7 @@ fn sample_rounded_bezier_segments(
     pts
 }
 
+/// Builds a general fuselage cross section.
 fn build_general_fuse_cross_section(divs: usize, params: CrossSectionParams) -> Vec<(f32, f32)> {
     let width = 1.0_f32;
     let height = 1.0_f32;
@@ -1424,6 +1477,7 @@ fn build_general_fuse_cross_section(divs: usize, params: CrossSectionParams) -> 
     pts
 }
 
+/// Builds editable-curve control points from anchors.
 fn build_cedit_ctrl_from_anchors(anchors: &[(f32, f32)]) -> Vec<(f32, f32)> {
     let count = anchors.len();
     if count < 2 {
@@ -1453,6 +1507,7 @@ fn build_cedit_ctrl_from_anchors(anchors: &[(f32, f32)]) -> Vec<(f32, f32)> {
     ctrl
 }
 
+/// Builds a fuselage cross section from file points.
 fn build_file_fuse_cross_section(divs: usize, file_points: &[(f32, f32)]) -> Vec<(f32, f32)> {
     if file_points.len() < 3 {
         return build_ellipse_cross_section(divs, 1.0);
@@ -1566,6 +1621,7 @@ fn build_file_fuse_cross_section(divs: usize, file_points: &[(f32, f32)]) -> Vec
     out
 }
 
+/// Builds an editable-curve cross section.
 fn build_edit_curve_cross_section(
     divs: usize,
     params: CrossSectionParams,
@@ -1674,6 +1730,7 @@ fn build_edit_curve_cross_section(
     pts
 }
 
+/// Builds an AC 25.773 cockpit cross section.
 fn build_ac25_773_cross_section(params: CrossSectionParams) -> Vec<(f32, f32)> {
     let mut pts: Vec<(f32, f32)> = vec![
         (20.0, 0.0),
@@ -1705,6 +1762,7 @@ fn build_ac25_773_cross_section(params: CrossSectionParams) -> Vec<(f32, f32)> {
     norm
 }
 
+/// Builds an elliptical cross section.
 fn build_ellipse_cross_section(divs: usize, thickness: f32) -> Vec<(f32, f32)> {
     let count = usize::max(8, divs.saturating_mul(2));
     let t = thickness.max(0.0);
@@ -1718,6 +1776,7 @@ fn build_ellipse_cross_section(divs: usize, thickness: f32) -> Vec<(f32, f32)> {
     points
 }
 
+/// Builds a superellipse cross section.
 fn build_super_ellipse_cross_section(
     divs: usize,
     thickness: f32,
@@ -1738,6 +1797,7 @@ fn build_super_ellipse_cross_section(
     points
 }
 
+/// Builds a rounded-rectangle cross section.
 fn build_rounded_rect_cross_section(divs: usize, thickness: f32, radius: f32) -> Vec<(f32, f32)> {
     let count = usize::max(4, divs);
     let t = thickness.max(0.0);
@@ -1808,11 +1868,13 @@ fn build_rounded_rect_cross_section(divs: usize, thickness: f32, radius: f32) ->
     points
 }
 
+/// Builds a degenerate point cross section.
 fn build_point_cross_section(divs: usize) -> Vec<(f32, f32)> {
     let count = usize::max(4, divs.saturating_mul(2));
     vec![(0.0, 0.0); count]
 }
 
+/// Computes cross-section samples at cardinal angles.
 fn compute_cardinal_samples(
     points: &[(f32, f32)],
     center: (f32, f32),
@@ -1867,6 +1929,7 @@ fn compute_cardinal_samples(
     Some(samples)
 }
 
+/// Finds a sampled cross-section intersection along a ray.
 fn find_ray_intersection_sample(
     points: &[(f32, f32)],
     center: (f32, f32),
@@ -1912,6 +1975,7 @@ fn find_ray_intersection_sample(
     best
 }
 
+/// Computes a ray intersection with a line segment.
 fn ray_segment_intersection(
     center: (f32, f32),
     dir: (f32, f32),
@@ -1935,6 +1999,7 @@ fn ray_segment_intersection(
     }
 }
 
+/// Finds a radial boundary point on a sampled cross section.
 fn radial_point_from_points(
     points: &[(f32, f32)],
     center: (f32, f32),
@@ -1974,6 +2039,7 @@ fn radial_point_from_points(
     best_point
 }
 
+/// Computes a radial boundary point on a superellipse.
 fn radial_point_superellipse(
     center: (f32, f32),
     half_w: f32,
@@ -1994,6 +2060,7 @@ fn radial_point_superellipse(
     Some((center.0 + dy * t, center.1 + dz * t))
 }
 
+/// Computes a ray intersection with an ellipse.
 fn ray_ellipse_intersection(
     center: (f32, f32),
     dir: (f32, f32),
@@ -2032,6 +2099,7 @@ fn ray_ellipse_intersection(
     best
 }
 
+/// Computes a radial boundary point on a rounded rectangle.
 fn radial_point_rounded_rect(
     center: (f32, f32),
     half_w: f32,
@@ -2120,6 +2188,7 @@ fn radial_point_rounded_rect(
     best_t.map(|t| (center.0 + dy * t, center.1 + dz * t))
 }
 
+/// Evaluates the cross-section radius at a polar angle.
 fn eval_cross_section_radial(
     points: &[(f32, f32)],
     center: (f32, f32),
@@ -2154,6 +2223,7 @@ fn eval_cross_section_radial(
     }
 }
 
+/// Samples a cross section at evenly spaced polar angles.
 fn sample_cross_section_radial(
     points: &[(f32, f32)],
     center: (f32, f32),
@@ -2197,6 +2267,7 @@ fn sample_cross_section_radial(
     find_ray_intersection_sample(points, center, dir)
 }
 
+/// Computes the four cardinal points of a cross section.
 pub(crate) fn compute_section_cardinals(
     points: &[(f32, f32)],
     center: (f32, f32),

@@ -1,8 +1,11 @@
+//! Exposes human geometry generation to WebAssembly.
+
 use js_sys::{Float32Array, Object, Uint32Array};
 use wasm_bindgen::JsValue;
 
 use crate::human_mesh::{generate, HumanInputs, PoseInputs};
 
+/// Reads a finite JavaScript array value or its fallback.
 fn read_value(array: &Float32Array, index: u32, fallback: f64) -> f64 {
     if index < array.length() {
         let value = array.get_index(index) as f64;
@@ -13,6 +16,7 @@ fn read_value(array: &Float32Array, index: u32, fallback: f64) -> f64 {
     fallback
 }
 
+/// Builds a JavaScript mesh object from human geometry buffers.
 fn build_human_mesh(
     positions: Vec<f32>,
     indices: Vec<u32>,
@@ -42,10 +46,12 @@ fn build_human_mesh(
     obj
 }
 
+/// Creates an empty human-mesh result.
 fn empty_human_mesh() -> Object {
     build_human_mesh(Vec::new(), Vec::new(), 0.0, Vec::new(), Vec::new())
 }
 
+/// Generates a human mesh for the JavaScript API.
 pub(crate) fn generate_human_mesh(anthropometric: Float32Array, pose: Float32Array) -> Object {
     let gender = read_value(&anthropometric, 0, 0.0);
     let stature = read_value(&anthropometric, 1, 1755.0);
