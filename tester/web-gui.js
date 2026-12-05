@@ -1,0 +1,153 @@
+/**
+ * @file Verifies browser-only controls in Chromium without the Electron preload.
+ * @license LGPL-3.0-or-later
+ */
+
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { app, BrowserWindow } from 'electron';
+
+const dist = path.resolve('dist');
+const profile = process.env.WEBVSP_GUI_PROFILE;
+app.setPath('userData', profile);
+const tests = [];
+const runtimeErrors = new Set();
+let win;
+
+/** Poll Chromium for observable GUI or scene state. */
+const waitFor = async (expression, description) => {
+  const deadline = Date.now() + 5000;
+  while(Date.now() < deadline) {
+    const result = await win.webContents.executeJavaScript(expression);
+    if(result) {
+      return result;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  }
+  throw new Error('Timed out waiting for ' + description);
+};
+
+/** Clicks a browser button with Electron's native pointer events. */
+const click = async (selector) => {
+  const location = await waitFor(`(() => {
+    const control = document.querySelector(${JSON.stringify(selector)});
+    if(!control?.getClientRects().length || control.disabled) return false;
+    const { x, y, width, height } = control.getBoundingClientRect();
+    return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+  })()`, selector);
+  for(const type of ['mouseDown', 'mouseUp']) {
+    win.webContents.sendInputEvent({ type, button: 'left', clickCount: 1, ...location });
+  }
+};
+
+/** Clicks a browser file action and reads the actual download after Chromium completes it. */
+const downloadFrom = async (selector, filename) => {
+  const destination = path.join(profile, filename);
+  const download = new Promise((resolve, reject) => {
+    win.webContents.session.once('will-download', (_event, item) => {
+      item.setSavePath(destination);
+      item.once('done', (_doneEvent, state) => state === 'completed' ? resolve() : reject(new Error('Browser download ' + state)));
+    });
+  });
+  await Promise.all([click(selector), download]);
+  return readFile(destination);
+};
+
+/** Runs the browser workflows and emits a result from the native driver. */
+const run = async () => {
+  const watchdog = setTimeout(() => {
+    console.error('Browser GUI tester timed out');
+    app.exit(1);
+  }, 30000);
+  try {
+    await app.whenReady();
+    win = new BrowserWindow({
+      width: 1200,
+      height: 800,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+    });
+    win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+      if(level === 3) {
+        runtimeErrors.add(`${message} (${sourceId}:${line})`);
+      }
+    });
+    win.webContents.on('render-process-gone', (_event, details) => {
+      runtimeErrors.add(`Browser renderer exited with reason ${details.reason} (code ${details.exitCode})`);
+    });
+    await win.loadFile(path.join(dist, 'web', 'index.html'));
+    await waitFor('window.app?.status === "ready" && !document.getElementById("splash")', 'browser editor startup');
+    assert.equal(await win.webContents.executeJavaScript('typeof window.webvsp'), 'undefined');
+
+    if(await win.webContents.executeJavaScript('!!document.querySelector(".driver-popover-close-btn")')) {
+      await click('.driver-popover-close-btn');
+    }
+    await click('#btn-fullscreen');
+    await waitFor('document.fullscreenElement === document.documentElement', 'fullscreen mode');
+    await click('#btn-fullscreen');
+    await waitFor('document.fullscreenElement === null', 'fullscreen exit');
+    tests.push({ name: 'Browser fullscreen button enters and exits fullscreen', passed: true });
+
+    await click('#add-geometry');
+    await waitFor('window.app.scene.modules.visibility.getVisibleMeshes().some(mesh => mesh.geometry.getIndex()?.count > 0)',
+      'indexed geometry generated through the browser editor');
+    tests.push({ name: 'Browser Add button renders indexed geometry with WebAssembly', passed: true });
+
+    await click('.sidebar-button[data-panel="io"]');
+    const source = (await downloadFrom('#save-wvsp', 'browser-model.wvsp')).toString('utf8');
+    const saved = JSON.parse(source);
+    assert.equal(saved.version, 1);
+    assert.equal(saved.tree.root.children.length, 1);
+    await click('.sidebar-button[data-panel="geom"]');
+    await click('#add-geometry');
+    await waitFor('window.app.geometry_browser.getState().root.children.length === 2', 'two components before browser Open');
+
+    await win.webContents.executeJavaScript(`
+      document.addEventListener('click', (event) => {
+        if(!(event.target instanceof HTMLInputElement) || event.target.type !== 'file') return;
+        event.preventDefault();
+        const selection = new DataTransfer();
+        selection.items.add(new File([${JSON.stringify(source)}], 'browser-model.wvsp', { type: 'application/json' }));
+        event.target.files = selection.files;
+        event.target.dispatchEvent(new Event('change', { bubbles: true }));
+      }, { capture: true, once: false });
+    `);
+    await click('.sidebar-button[data-panel="io"]');
+    await click('#load-wvsp');
+    await waitFor('window.app.geometry_browser.getState().root.children.length === 1',
+      'browser Open restored the downloaded project');
+    tests.push({ name: 'Browser Save downloads and Open restores a project', passed: true });
+
+    const stl = await downloadFrom('#export-stl', 'browser-model.stl');
+    const triangles = stl.readUInt32LE(80);
+    assert.ok(triangles > 0);
+    assert.equal(stl.length, 84 + triangles * 50);
+    const glb = await downloadFrom('#export-glb', 'browser-model.glb');
+    assert.equal(glb.toString('ascii', 0, 4), 'glTF');
+    assert.equal(glb.readUInt32LE(8), glb.length);
+    tests.push({ name: 'Browser export buttons download valid STL and GLB headers', passed: true });
+  } catch(error) {
+    tests.push({ name: 'Browser GUI', passed: false, error: String(error) });
+    console.error(error);
+  } finally {
+    clearTimeout(watchdog);
+    const errors = [...runtimeErrors];
+    if(errors.length) {
+      tests.push({ name: 'Browser renderer runtime errors', passed: false, error: errors.join('\n') });
+    }
+    if(win && !win.isDestroyed()) {
+      app.on('window-all-closed', () => {});
+      win.destroy();
+    }
+    const failed = tests.filter((test) => !test.passed).length;
+    await writeFile(path.join(dist, 'web-test-result.json'), JSON.stringify({
+      passed: tests.length - failed, failed, tests, ...(errors.length ? { runtimeErrors: errors } : {})
+    }));
+    app.exit(failed ? 1 : 0);
+  }
+};
+
+void run().catch((error) => {
+  console.error(error);
+  app.exit(1);
+});

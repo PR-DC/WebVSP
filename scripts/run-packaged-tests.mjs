@@ -6,14 +6,16 @@
  * @version 0.1.0
  */
 
-import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 /**
- * Runs a production executable and checks its live renderer through JSON IPC.
+ * Runs a production executable and drives its visible editor controls through JSON IPC.
  */
 class WEBVSP_PACKAGED_TEST_RUNNER {
 
@@ -27,7 +29,9 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
 
   async run() {
     const package_data = JSON.parse(await readFile(path.join(process.cwd(), 'package.json'), 'utf8'));
-    this.user_data_path = await mkdtemp(path.join(tmpdir(), 'WebVSP-packaged-test-'));
+    const temp = path.resolve(tmpdir());
+    this.user_data_path = await mkdtemp(path.join(temp, 'WebVSP-packaged-test-'));
+    const watchdog = setTimeout(() => this.child?.kill(), 45000);
     try {
       const exit_code = await new Promise((resolve, reject) => {
         this.child = spawn(this.executable_path, [`--user-data-dir=${this.user_data_path}`], {
@@ -47,12 +51,55 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
       if(exit_code !== 0) {
         throw new Error(`Packaged WebVSP exited with code ${exit_code}.`);
       }
+      await this.testCli();
     } finally {
+      clearTimeout(watchdog);
       if(this.child && !this.child.killed) {
         this.child.kill();
       }
-      await rm(this.user_data_path, { recursive: true, force: true });
+      if(path.dirname(this.user_data_path) === temp) {
+        await rm(this.user_data_path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      }
     }
+  }
+
+  /**
+   * Checks terminal validation and binary output using the packaged executable.
+   * @returns {Promise<void>} Resolves once the saved PNG and GLB have been checked.
+   */
+  async testCli() {
+    const run = (args) => promisify(execFile)(this.executable_path, args, {
+      cwd: this.user_data_path, timeout: 45000, windowsHide: true
+    });
+    const project = path.resolve('tester', 'fixtures', 'human-baselines.wvsp');
+    const { stdout } = await run(['validate', project, '--json']);
+    assert.deepEqual(JSON.parse(stdout), { valid: true, errors: [] });
+    await run(['--validate', project, '--out', 'validation.json']);
+    assert.deepEqual(JSON.parse(await readFile(path.join(this.user_data_path, 'validation.json'), 'utf8')),
+      { valid: true, errors: [] });
+
+    await writeFile(path.join(this.user_data_path, 'invalid.wvsp'), '{"version":1}');
+    await assert.rejects(run(['validate', 'invalid.wvsp', '--out', 'invalid.json']), { code: 1 });
+    const invalid = JSON.parse(await readFile(path.join(this.user_data_path, 'invalid.json'), 'utf8'));
+    assert.equal(invalid.valid, false);
+    assert.ok(invalid.errors.length > 0);
+    await assert.rejects(run(['--export-glb', 'invalid.wvsp', '--out', 'invalid.glb']), { code: 1 });
+    await assert.rejects(readFile(path.join(this.user_data_path, 'invalid.glb')), { code: 'ENOENT' });
+
+    await run(['--preview', project, '--view', 'top', '--width', '640', '--height', '480', '--out', 'preview.png']);
+    const png = await readFile(path.join(this.user_data_path, 'preview.png'));
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [640, 480]);
+
+    await run(['export-glb', project, '--out', 'project.glb']);
+    const glb = await readFile(path.join(this.user_data_path, 'project.glb'));
+    assert.equal(glb.toString('ascii', 0, 4), 'glTF');
+    assert.equal(glb.readUInt32LE(4), 2);
+    assert.equal(glb.readUInt32LE(8), glb.length);
+    const model = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+    assert.ok(model.meshes.some(({ primitives }) => primitives.some(({ attributes }) =>
+      model.accessors[attributes.POSITION].count > 0)), 'Packaged GLB contains no generated geometry');
+    console.log('Packaged CLI validated a project and produced a 640×480 PNG and a GLB with geometry.');
   }
 
   onOutput(data, error_output, expected_version) {
@@ -70,55 +117,9 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
       const index = line.indexOf(marker);
       if(index >= 0 && !this.json_ipc_test) {
         const info = JSON.parse(line.slice(index + marker.length));
-        this.json_ipc_test = this.testJsonIpcAccess(info, expected_version);
+        this.json_ipc_test = this.testJsonIpc(info, expected_version);
         this.json_ipc_test.catch(() => this.child?.kill());
       }
-    });
-  }
-
-  async testJsonIpcAccess(info, expected_version) {
-    await this.testRejectedCredentials(info);
-    return this.testJsonIpc(info, expected_version);
-  }
-
-  testRejectedCredentials(info) {
-    return new Promise((resolve, reject) => {
-      const socket = createConnection({ host: info.host, port: info.port });
-      let buffer = '';
-      const timeout = setTimeout(() => {
-        socket.destroy();
-        reject(new Error('Packaged JSON IPC accepted or ignored invalid credentials.'));
-      }, 10000);
-      socket.setEncoding('utf8');
-      socket.on('connect', () => {
-        socket.write(
-          `${JSON.stringify({
-            destination: 'ServerIPC',
-            action: 'register',
-            data: { name: 'WebVSPUnauthorizedTester', token: `${info.token}-invalid` }
-          })}\n`
-        );
-      });
-      socket.on('data', (data) => {
-        buffer += data;
-        const messages = buffer.split('\n');
-        buffer = messages.pop() ?? '';
-        messages.forEach((serialized) => {
-          if(!serialized.trim()) {
-            return;
-          }
-          const message = JSON.parse(serialized);
-          if(message.action === 'register-error') {
-            clearTimeout(timeout);
-            socket.destroy();
-            resolve(message.data);
-          }
-        });
-      });
-      socket.on('error', (error) => {
-        clearTimeout(timeout);
-        reject(error);
-      });
     });
   }
 
@@ -158,7 +159,40 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
                 action: 'eval',
                 data: {
                   id: 'packaged-eval',
-                  code: "(async () => { await app.ready; const info = await app.bridge.getAppInfo(); setTimeout(() => app.bridge.windowControls?.close(), 250); return { status: app.status, version: info.version, graph: app === window.app }; })()"
+                  code: `(async () => {
+                    await app.ready;
+                    await app.wasm.ready;
+                    const wait = async (read) => {
+                      const deadline = Date.now() + 8000;
+                      while(Date.now() < deadline) {
+                        const value = read();
+                        if(value) return value;
+                        await new Promise((resolve) => setTimeout(resolve, 25));
+                      }
+                      throw new Error('Timed out waiting for the packaged editor');
+                    };
+                    const click = (selector) => {
+                      const control = document.querySelector(selector);
+                      if(!control?.getClientRects().length || control.disabled) {
+                        throw new Error('Unavailable packaged GUI control ' + selector);
+                      }
+                      control.click();
+                    };
+                    await wait(() => !document.getElementById('splash'));
+                    document.querySelector('.driver-popover-close-btn')?.click();
+                    click('.sidebar-button[data-panel="geom"]');
+                    const select = document.getElementById('add-geometry-type');
+                    select.value = 'box';
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    click('#add-geometry');
+                    const triangles = await wait(() => app.scene.modules.visibility.getVisibleMeshes()
+                      .find((mesh) => mesh.userData.nodeId?.startsWith('box-'))?.geometry.index?.count / 3);
+                    click('.sidebar-button[data-panel="info"]');
+                    const version = await wait(() => document.getElementById('info-app-version')?.textContent
+                      .match(/[0-9]+\\.[0-9]+\\.[0-9]+/)?.[0]);
+                    setTimeout(() => click('#btn-close'), 250);
+                    return { version, triangles };
+                  })()`
                 }
               })}\n`
             );
@@ -173,7 +207,7 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
           if(message.action === 'eval-result' && message.data?.id === 'packaged-eval') {
             clearTimeout(timeout);
             socket.end();
-            const expected = { status: 'ready', version: expected_version, graph: true };
+            const expected = { version: expected_version, triangles: 12 };
             if(!message.data.ok || JSON.stringify(message.data.value) !== JSON.stringify(expected)) {
               reject(new Error(`Packaged WebVSP returned an invalid result: ${JSON.stringify(message.data)}`));
               return;

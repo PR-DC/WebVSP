@@ -1,0 +1,289 @@
+/**
+ * @file Cross-section sampling for analytic profiles.
+ * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
+ * PR-DC, Republic of Serbia
+ * info@pr-dc.com
+ * @license LGPL-3.0-or-later
+ */
+
+#include "profile.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace webvsp {
+namespace {
+
+constexpr auto pi = std::numbers::pi_v<float>;
+
+/**
+ * Samples an ellipse or superellipse from its rightmost point in perimeter order.
+ * @param divisions Requested subdivision count.
+ * @param thickness Height-to-width ratio.
+ * @param exponent Superellipse shape exponent.
+ * @param superellipse Whether to use the general superellipse equation.
+ * @return Ordered elliptical perimeter samples.
+ */
+std::vector<Point> sample_ellipse(std::size_t divisions, float thickness, float exponent, bool superellipse) {
+  const auto count = divisions * 2;
+  std::vector<Point> points;
+  points.reserve(count + 1);
+  for(std::size_t i = 0; i <= count; ++i) {
+    const auto theta = (pi * 2.0f * static_cast<float>(i)) / count;
+    auto x = std::cos(theta);
+    auto z = std::sin(theta);
+    if(superellipse) {
+      x = std::copysign(std::pow(std::abs(x), exponent), x);
+      z = std::copysign(std::pow(std::abs(z), exponent), z);
+    }
+    points.push_back({0.5f + 0.5f * x, 0.5f * thickness * z});
+  }
+  return points;
+}
+
+/**
+ * Samples a rectangle with circular corners, preserving its trailing seam.
+ * @param divisions Requested subdivision count.
+ * @param thickness Height-to-width ratio.
+ * @param radius Normalized corner radius.
+ * @return Ordered rounded rectangle perimeter samples.
+ */
+std::vector<Point> sample_rectangle(std::size_t divisions, float thickness, float radius) {
+  const auto height = 0.5f * thickness;
+  const auto r = std::clamp(radius, 0.0f, std::min(0.5f, height));
+  const auto steps = (divisions + 3) / 4;
+  const auto arc_steps = std::max(steps, std::size_t{2});
+  std::vector<Point> points;
+  const auto line = [&](Point a, Point b, bool include_start = false) {
+    for(std::size_t i = include_start ? 0 : 1; i <= steps; ++i) {
+      const auto t = static_cast<float>(i) / steps;
+      points.push_back({a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t});
+    }
+  };
+  const auto arc = [&](Point center, float from, float to) {
+    for(std::size_t i = 1; i <= arc_steps; ++i) {
+      const auto theta = from + (to - from) * static_cast<float>(i) / arc_steps;
+      points.push_back({center[0] + r * std::cos(theta), center[1] + r * std::sin(theta)});
+    }
+  };
+  if(r <= 1.0e-6f) {
+    line({1, -height}, {0, -height}, true);
+    line({0, -height}, {0, height});
+    line({0, height}, {1, height});
+    line({1, height}, {1, -height});
+  } else {
+    line({1 - r, -height}, {r, -height}, true);
+    arc({r, -height + r}, -pi / 2, -pi);
+    line({0, -height + r}, {0, height - r});
+    arc({r, height - r}, pi, pi / 2);
+    line({r, height}, {1 - r, height});
+    arc({1 - r, height - r}, pi / 2, 0);
+    line({1, height - r}, {1, -height + r});
+    arc({1 - r, -height + r}, 0, -pi / 2);
+  }
+  if(points.front() != points.back()) {
+    points.push_back(points.front());
+  }
+  return points;
+}
+
+constexpr float epsilon = 1.0e-6f;
+
+/**
+ * Closes nearly coincident endpoints without creating an extra sample.
+ * @param points Mutable normalized perimeter.
+ */
+void close_loop(std::vector<Point>& points) {
+  if(std::abs(points.front()[0] - points.back()[0]) > epsilon
+    || std::abs(points.front()[1] - points.back()[1]) > epsilon) {
+    points.push_back(points.front());
+  }
+}
+
+/**
+ * Resamples a wedge with optional flats and parabolic camber by arc length.
+ * @param params Wedge thickness, flat and camber settings.
+ * @return Normalized perimeter of the wedge section.
+ */
+std::vector<Point> sample_wedge(const ProfileParams& params) {
+  const auto half = 0.5f * std::max(params.thickness, 0.0f);
+  const auto upper = std::clamp(params.thickness_loc, 0.0f, 1.0f);
+  const auto lower = params.wedge_symmetric ? upper : std::clamp(params.wedge_lower_loc, 0.0f, 1.0f);
+  const auto front_flat = std::clamp(params.wedge_upper_flat, 0.0f, 1.0f - upper);
+  const auto back_flat = std::clamp(params.wedge_symmetric ? params.wedge_upper_flat : params.wedge_lower_flat,
+    0.0f, 1.0f - lower);
+  const auto camber = [&](float x) {
+    return std::abs(params.wedge_camber) < epsilon ? 0.0f : params.wedge_camber * (4.0f * x * (1.0f - x));
+  };
+  const auto lower_z = -half + camber(lower);
+  const auto upper_z = half + camber(upper);
+  std::vector<Point> corners{{1, camber(1)}};
+  if(back_flat > 0.001f) {
+    corners.push_back({std::min(lower + back_flat, 1.0f), lower_z});
+  }
+  corners.insert(corners.end(), {{lower, lower_z}, {0, camber(0)}, {upper, upper_z}});
+  if(front_flat > 0.001f) {
+    corners.push_back({std::min(upper + front_flat, 1.0f), upper_z});
+  }
+  close_loop(corners);
+
+  std::vector<float> lengths(corners.size());
+  for(std::size_t i = 1; i < corners.size(); ++i) {
+    const auto dx = corners[i][0] - corners[i - 1][0];
+    const auto dz = corners[i][1] - corners[i - 1][1];
+    lengths[i] = lengths[i - 1] + std::sqrt(dx * dx + dz * dz);
+  }
+  const auto total = lengths.back();
+  if(total < epsilon) {
+    return corners;
+  }
+  const auto count = std::max<std::size_t>(16, (corners.size() - 1) * 8);
+  std::vector<Point> result;
+  result.reserve(count + 1);
+  std::size_t segment = 0;
+  for(std::size_t i = 0; i <= count; ++i) {
+    const auto target = total * (static_cast<float>(i) / count);
+    while(segment + 2 < lengths.size() && lengths[segment + 1] < target) {
+      ++segment;
+    }
+    const auto distance = std::max(lengths[segment + 1] - lengths[segment], epsilon);
+    const auto t = std::clamp((target - lengths[segment]) / distance, 0.0f, 1.0f);
+    const auto& a = corners[segment];
+    const auto& b = corners[segment + 1];
+    result.push_back({a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t});
+  }
+  close_loop(result);
+  return result;
+}
+
+/**
+ * Returns the normalized, optionally mirrored AC 25.773 cockpit section.
+ * @param side Cockpit orientation flag.
+ * @return Normalized perimeter in the requested orientation.
+ */
+std::vector<Point> sample_cockpit(int side) {
+  std::vector<Point> points{{20, 0}, {20, -10}, {10, -17}, {-30, -17}, {-60, -24.5f},
+    {-70, -27}, {-95, -27}, {-120, -15}, {-120, 0}, {-120, 15}, {-80, 35}, {-60, 35},
+    {-40, 35}, {20, 15}, {20, 0}};
+  if(side == 2) {
+    for(auto& [x, z] : points) {
+      x = -x;
+    }
+    std::reverse(points.begin(), points.end());
+  }
+  const auto min_x = side == 2 ? -20.0f : -120.0f;
+  for(auto& [x, z] : points) {
+    x = (x - min_x) / 140.0f;
+    z = (z - 4.0f) / 62.0f;
+  }
+  return points;
+}
+
+}  // namespace
+
+/**
+ * Reads section data from the renderer's packed numeric slots.
+ * @param values Packed section shape values.
+ * @return Profile settings with defaults for missing slots.
+ */
+ProfileParams read_profile_params(std::span<const float> values) {
+  ProfileParams params;
+  const auto finite = [&](std::size_t index, float fallback) {
+    return index < values.size() && std::isfinite(values[index]) ? values[index] : fallback;
+  };
+  params.camber = finite(0, params.camber);
+  params.camber_loc = finite(1, params.camber_loc);
+  params.thickness = finite(2, params.thickness);
+  params.sharp = finite(3, params.sharp) != 0.0f;
+  params.exponent = finite(4, params.exponent);
+  params.corner_radius = finite(5, params.corner_radius);
+  params.thickness_loc = finite(6, params.thickness_loc);
+  params.le_radius_index = finite(7, params.le_radius_index);
+  const auto series = std::round(finite(8, params.six_series));
+  params.six_series = static_cast<int>(std::fmod(series, 10.0f));
+  params.six_series_a = finite(9, params.six_series_a);
+  params.wedge_camber = finite(10, params.wedge_camber);
+  params.wedge_symmetric = finite(11, params.wedge_symmetric) != 0.0f;
+  params.wedge_lower_loc = finite(12, params.wedge_lower_loc);
+  params.wedge_upper_flat = finite(13, params.wedge_upper_flat);
+  params.wedge_lower_flat = finite(14, params.wedge_lower_flat);
+  params.fuse_width_location = finite(19, params.fuse_width_location);
+  params.fuse_corner_radius = finite(20, params.fuse_corner_radius);
+  params.fuse_top_angle = finite(21, params.fuse_top_angle);
+  params.fuse_bottom_angle = finite(22, params.fuse_bottom_angle);
+  params.fuse_top_strength = finite(23, params.fuse_top_strength);
+  params.fuse_bottom_strength = finite(24, params.fuse_bottom_strength);
+  params.fuse_upper_strength = finite(25, params.fuse_upper_strength);
+  params.fuse_lower_strength = finite(26, params.fuse_lower_strength);
+  params.vkt_epsilon = finite(27, params.vkt_epsilon);
+  params.vkt_kappa = finite(28, params.vkt_kappa);
+  params.vkt_tau = finite(29, params.vkt_tau);
+  const auto mode = std::round(finite(30, params.edit_curve_mode));
+  params.edit_curve_mode = mode >= 1 && mode <= 3 ? static_cast<int>(mode) : 0;
+  params.cockpit_side = std::round(finite(31, params.cockpit_side)) == 2 ? 2 : 1;
+  return params;
+}
+
+/**
+ * Selects the cross-section generator and produces its planar perimeter.
+ * @param name Profile identifier used by the model format.
+ * @param chord_divs Requested number of chordwise or perimeter subdivisions.
+ * @param params Shape controls for the selected family.
+ * @param file Optional embedded file or edit-curve data.
+ * @return Sampled cross section or the family fallback.
+ */
+std::vector<Point> build_profile(std::string_view name, std::uint32_t chord_divs,
+  const ProfileParams& params, std::span<const Point> file) {
+  const auto divisions = std::max<std::size_t>(chord_divs, 4);
+  if(divisions > (std::vector<Point>().max_size() - 1) / 2) {
+    return std::vector<Point>{};
+  }
+  if(auto result = build_airfoil_profile(name, divisions, params, file)) {
+    return std::move(*result);
+  }
+  const auto height = std::max(params.thickness, 0.0f);
+  if(name == "point") {
+    return std::vector<Point>(divisions * 2);
+  }
+  if(name == "circle" || name == "ellipse" || name == "super_ellipse") {
+    const auto exponent = std::max(params.exponent, 0.1f);
+    return sample_ellipse(divisions, name == "circle" ? 1.0f : height, 2.0f / exponent, name == "super_ellipse");
+  }
+  if(name == "rounded_rectangle") {
+    return sample_rectangle(divisions, height, params.corner_radius);
+  }
+  if(name == "biconvex") {
+    std::vector<Point> section(divisions * 2 + 1);
+    for(std::size_t i = 0; i <= divisions; ++i) {
+      const auto beta = pi * static_cast<float>(i) / divisions;
+      const auto x = 0.5f * (1.0f - std::cos(beta));
+      const auto z = 2.0f * height * x * (1.0f - x);
+      section[divisions - i] = {x, z};
+      if(i > 0) {
+        section[divisions + i] = {x, -z};
+      }
+    }
+    return section;
+  }
+  if(name == "wedge") {
+    return sample_wedge(params);
+  }
+  if(name == "ac25_773") {
+    return sample_cockpit(params.cockpit_side);
+  }
+  if(name == "file_fuse" || name == "edit_curve") {
+    auto imported = name == "file_fuse" ? sample_file_fuse(file, divisions)
+      : sample_edit_curve(file, divisions, params.edit_curve_mode);
+    if(imported) {
+      return std::move(*imported);
+    }
+    return sample_ellipse(divisions, 1.0f, 1.0f, false);
+  }
+  if(name == "general_fuse") {
+    return sample_general_fuse(divisions, params);
+  }
+  return sample_naca_four(divisions, params.thickness, params.camber, params.camber_loc, params.sharp);
+}
+
+}  // namespace webvsp

@@ -1,0 +1,3203 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "WebVSP project version 1",
+  "$ref": "#/definitions/WvspFile",
+  "definitions": {
+    "WvspFile": {
+      "description": "Versioned WebVSP project. The geometry tree provides hierarchy, names, visibility, and rendering overrides.",
+      "type": "object",
+      "properties": {
+        "version": {
+          "description": "Native project format version, currently 1.",
+          "const": 1
+        },
+        "tree": {
+          "description": "Hierarchy and editor metadata for the project.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/GeometryState"
+            }
+          ]
+        },
+        "geometries": {
+          "description": "Component parameter records keyed by the matching tree-node ID.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/WvspGeometryData"
+          }
+        },
+        "displayMode": {
+          "description": "Overall drawing mode used when a tree node and its ancestors inherit.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DisplayMode"
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "tree",
+        "geometries"
+      ],
+      "additionalProperties": false
+    },
+    "GeometryState": {
+      "description": "Project geometry tree with saved editor selection and component numbering.",
+      "type": "object",
+      "properties": {
+        "root": {
+          "description": "The single vehicle root, with ID root and type vehicle.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/GeometryNode"
+            }
+          ]
+        },
+        "nextIndexByType": {
+          "description": "Per-kind next default label number. Omit to let WebVSP initialize the counters to 1.",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/GeometryType"
+          },
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "selectedId": {
+          "description": "ID of the selected node. Omit to select the root.",
+          "type": "string",
+          "default": "root"
+        }
+      },
+      "required": [
+        "root"
+      ],
+      "additionalProperties": false
+    },
+    "GeometryNode": {
+      "description": "A node in the project hierarchy. Component IDs link these nodes to the geometries map.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Unique non-empty node identifier. Reserve root for the top-level vehicle.",
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "description": "User-facing name displayed in the geometry browser.",
+          "type": "string"
+        },
+        "type": {
+          "description": "Geometry kind that determines the matching parameter block.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/GeometryType"
+            }
+          ]
+        },
+        "visible": {
+          "description": "Whether the component is drawn in the viewport.",
+          "type": "boolean"
+        },
+        "displayMode": {
+          "description": "Node override or inherit. Omission is treated as inherit.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DisplayModeSetting"
+            }
+          ],
+          "default": "inherit"
+        },
+        "children": {
+          "description": "Child nodes in the saved order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GeometryNode"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "type",
+        "visible",
+        "children"
+      ],
+      "additionalProperties": false
+    },
+    "GeometryType": {
+      "description": "Geometry kinds recognized by WebVSP. The vehicle kind is reserved for the project root.",
+      "enum": [
+        "vehicle",
+        "wing",
+        "fuselage",
+        "box",
+        "cone",
+        "disk",
+        "ellipsoid",
+        "pod",
+        "bor",
+        "human",
+        "duct",
+        "prop",
+        "image",
+        "external"
+      ]
+    },
+    "DisplayModeSetting": {
+      "description": "A node’s rendering override. Inherit uses the nearest ancestor override or the project display mode.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/DisplayMode"
+        },
+        {
+          "const": "inherit"
+        }
+      ]
+    },
+    "DisplayMode": {
+      "description": "Geometry display style. Solid draws filled surfaces, wireframe draws tessellation edges, and shaded-wire draws both.",
+      "enum": [
+        "solid",
+        "wireframe",
+        "shaded-wire"
+      ]
+    },
+    "WvspGeometryData": {
+      "description": "Parameters for the geometry node with the matching tree ID. Include only the component block for that node type.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Optional explicit kind. When present it must match the corresponding tree node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/GeometryType"
+            }
+          ]
+        },
+        "xform": {
+          "description": "Optional full component transformation. Omitting it uses the geometry type’s placement defaults.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/XFormParams"
+            }
+          ]
+        },
+        "appearance": {
+          "description": "Optional component colors and shading. Omitting it uses the default material.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/GeometryAppearance"
+            }
+          ]
+        },
+        "massProps": {
+          "description": "Optional component mass and geometry measurements.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/MassProps"
+            }
+          ]
+        },
+        "wing": {
+          "description": "Parameters for a wing node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/WingGeometryData"
+            }
+          ]
+        },
+        "fuselage": {
+          "description": "Parameters for a fuselage node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/FuselageGeometryData"
+            }
+          ]
+        },
+        "box": {
+          "description": "Parameters for a box node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BoxGeometryData"
+            }
+          ]
+        },
+        "cone": {
+          "description": "Parameters for a cone node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConeGeometryData"
+            }
+          ]
+        },
+        "disk": {
+          "description": "Parameters for a disk node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DiskGeometryData"
+            }
+          ]
+        },
+        "ellipsoid": {
+          "description": "Parameters for a ellipsoid node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/EllipsoidGeometryData"
+            }
+          ]
+        },
+        "pod": {
+          "description": "Parameters for a pod node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PodGeometryData"
+            }
+          ]
+        },
+        "bor": {
+          "description": "Parameters for a bor node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BorGeometryData"
+            }
+          ]
+        },
+        "human": {
+          "description": "Parameters for a human node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HumanGeometryData"
+            }
+          ]
+        },
+        "duct": {
+          "description": "Parameters for a duct node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DuctGeometryData"
+            }
+          ]
+        },
+        "prop": {
+          "description": "Parameters for a prop node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PropGeometryData"
+            }
+          ]
+        },
+        "image": {
+          "description": "Parameters for a image node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ImageGeometryData"
+            }
+          ]
+        },
+        "external": {
+          "description": "Parameters for a external node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ExternalGeometryData"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "XFormParams": {
+      "description": "Component translation, rotation, uniform scale, and symmetry. Rotations are degrees.",
+      "type": "object",
+      "properties": {
+        "xLoc": {
+          "description": "X translation in model length units.",
+          "type": "number",
+          "default": 0
+        },
+        "yLoc": {
+          "description": "Y translation in model length units.",
+          "type": "number",
+          "default": 0
+        },
+        "zLoc": {
+          "description": "Z translation in model length units.",
+          "type": "number",
+          "default": 0
+        },
+        "xRot": {
+          "description": "Rotation about X in degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "yRot": {
+          "description": "Rotation about Y in degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "zRot": {
+          "description": "Rotation about Z in degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "rotOriginX": {
+          "description": "Local X coordinate of the rotation origin in model length units.",
+          "type": "number",
+          "default": 0
+        },
+        "scale": {
+          "description": "Uniform scale factor. Use 1 to retain the nominal dimensions.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "symmetry": {
+          "description": "Plane reflections and axial repetition.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SymmetryParams"
+            }
+          ],
+          "default": {
+            "planarXY": false,
+            "planarXZ": true,
+            "planarYZ": false,
+            "axialAxis": "none",
+            "axialCount": 2
+          }
+        }
+      },
+      "required": [
+        "xLoc",
+        "yLoc",
+        "zLoc",
+        "xRot",
+        "yRot",
+        "zRot",
+        "rotOriginX",
+        "scale",
+        "symmetry"
+      ],
+      "additionalProperties": false
+    },
+    "SymmetryParams": {
+      "description": "Copies of a component reflected in coordinate planes or repeated about a coordinate axis.",
+      "type": "object",
+      "properties": {
+        "planarXY": {
+          "description": "Reflect across XY, negating Z.",
+          "type": "boolean",
+          "default": false
+        },
+        "planarXZ": {
+          "description": "Reflect across XZ, negating Y.",
+          "type": "boolean",
+          "default": true
+        },
+        "planarYZ": {
+          "description": "Reflect across YZ, negating X.",
+          "type": "boolean",
+          "default": false
+        },
+        "axialAxis": {
+          "description": "Axis for evenly spaced rotational copies. Use none to disable.",
+          "enum": [
+            "none",
+            "x",
+            "y",
+            "z"
+          ],
+          "default": "none"
+        },
+        "axialCount": {
+          "description": "Number of positions in one full axial pattern, including the original. The editor starts at 2.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 2
+        }
+      },
+      "required": [
+        "planarXY",
+        "planarXZ",
+        "planarYZ",
+        "axialAxis",
+        "axialCount"
+      ],
+      "additionalProperties": false
+    },
+    "GeometryAppearance": {
+      "description": "Component surface material and wireframe color.",
+      "type": "object",
+      "properties": {
+        "wireColor": {
+          "description": "Wireframe color in #RRGGBB notation.",
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "material": {
+          "description": "Surface shading values.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/GeometryMaterial"
+            }
+          ]
+        }
+      },
+      "required": [
+        "wireColor",
+        "material"
+      ],
+      "additionalProperties": false
+    },
+    "GeometryMaterial": {
+      "description": "Shading parameters for a component surface.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Editable material label.",
+          "type": "string"
+        },
+        "ambient": {
+          "description": "Material response to ambient light.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ColorRgb"
+            }
+          ]
+        },
+        "diffuse": {
+          "description": "Base surface color in directional lighting.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ColorRgb"
+            }
+          ]
+        },
+        "specular": {
+          "description": "Reflective highlight color.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ColorRgb"
+            }
+          ]
+        },
+        "emissive": {
+          "description": "Color emitted independently of the scene lights.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ColorRgb"
+            }
+          ]
+        },
+        "alpha": {
+          "description": "Opacity from 0 (transparent) to 1 (opaque).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "shininess": {
+          "description": "Phong highlight exponent. Higher values produce a smaller highlight.",
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "ambient",
+        "diffuse",
+        "specular",
+        "emissive",
+        "alpha",
+        "shininess"
+      ],
+      "additionalProperties": false
+    },
+    "ColorRgb": {
+      "description": "Red, green, and blue channels in the normalized 0 to 1 RGB range.",
+      "type": "object",
+      "properties": {
+        "r": {
+          "description": "Red channel.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "g": {
+          "description": "Green channel.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "b": {
+          "description": "Blue channel.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b"
+      ],
+      "additionalProperties": false
+    },
+    "MassProps": {
+      "description": "Component mass inputs and cached geometry measurements. Use consistent length and mass units across components.",
+      "type": "object",
+      "properties": {
+        "density": {
+          "description": "Mass per unit volume for solid geometry.",
+          "type": "number",
+          "default": 1
+        },
+        "massArea": {
+          "description": "Mass per unit surface area for shell geometry.",
+          "type": "number",
+          "default": 1
+        },
+        "shell": {
+          "description": "Use surface-density mode for the mass settings.",
+          "type": "boolean",
+          "default": false
+        },
+        "priority": {
+          "description": "Mass-model precedence value recorded by the editor.",
+          "type": "number",
+          "default": 0
+        },
+        "pointMass": {
+          "description": "Concentrated mass value associated with this component.",
+          "type": "number",
+          "default": 0
+        },
+        "cgX": {
+          "description": "X coordinate of the specified center of gravity.",
+          "type": "number",
+          "default": 0
+        },
+        "cgY": {
+          "description": "Y coordinate of the specified center of gravity.",
+          "type": "number",
+          "default": 0
+        },
+        "cgZ": {
+          "description": "Z coordinate of the specified center of gravity.",
+          "type": "number",
+          "default": 0
+        },
+        "ixx": {
+          "description": "XX mass moment of inertia in mass × length squared.",
+          "type": "number",
+          "default": 0
+        },
+        "iyy": {
+          "description": "YY mass moment of inertia in mass × length squared.",
+          "type": "number",
+          "default": 0
+        },
+        "izz": {
+          "description": "ZZ mass moment of inertia in mass × length squared.",
+          "type": "number",
+          "default": 0
+        },
+        "ixy": {
+          "description": "XY cross term of inertia in mass × length squared.",
+          "type": "number",
+          "default": 0
+        },
+        "ixz": {
+          "description": "XZ cross term of inertia in mass × length squared.",
+          "type": "number",
+          "default": 0
+        },
+        "iyz": {
+          "description": "YZ cross term of inertia in mass × length squared.",
+          "type": "number",
+          "default": 0
+        },
+        "mass": {
+          "description": "Component mass in the applicable model mass units.",
+          "type": "number",
+          "default": 0
+        },
+        "volume": {
+          "description": "Component volume in cubic model length units.",
+          "type": "number",
+          "default": 0
+        },
+        "area": {
+          "description": "Surface area in squared model length units.",
+          "type": "number",
+          "default": 0
+        }
+      },
+      "required": [
+        "density",
+        "massArea",
+        "shell",
+        "priority",
+        "pointMass",
+        "cgX",
+        "cgY",
+        "cgZ",
+        "ixx",
+        "iyy",
+        "izz",
+        "ixy",
+        "ixz",
+        "iyz",
+        "mass",
+        "volume",
+        "area"
+      ],
+      "additionalProperties": false
+    },
+    "WingGeometryData": {
+      "description": "Wing plan, panel shapes, and root-to-tip airfoils.",
+      "type": "object",
+      "properties": {
+        "plan": {
+          "description": "Plan-level tessellation and seed values.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/WingParams"
+            }
+          ]
+        },
+        "sections": {
+          "description": "Section records in mesh order.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/WingSectionState"
+            }
+          ]
+        },
+        "airfoils": {
+          "description": "Wing airfoils indexed by the adjoining wing stations.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/AirfoilsState"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "WingParams": {
+      "description": "Plan-level wing settings. Explicit wing sections and airfoils take precedence over their seed values when present.",
+      "type": "object",
+      "properties": {
+        "span": {
+          "description": "Spanwise length in model units. A mirrored semispan produces twice that total span.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 9
+        },
+        "rootChord": {
+          "description": "Root-edge chord length in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 4
+        },
+        "tipChord": {
+          "description": "Tip-edge chord length in model units.",
+          "type": "number",
+          "minimum": 0,
+          "default": 1
+        },
+        "sweep": {
+          "description": "Sweep angle in degrees. Positive angles move the panel tip aft.",
+          "type": "number",
+          "default": 30
+        },
+        "dihedral": {
+          "description": "Dihedral angle in degrees, positive for an upward panel.",
+          "type": "number",
+          "default": 0
+        },
+        "twist": {
+          "description": "Panel twist angle in degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "twistLoc": {
+          "description": "Chord fraction of the twist pivot.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.25
+        },
+        "camber": {
+          "description": "Camber parameter. For conventional cambered profiles this is camber divided by chord. Families such as NACA 6-series use it as a mean-line input.",
+          "type": "number",
+          "default": 0
+        },
+        "camberLoc": {
+          "description": "Chord fraction of maximum camber, measured aft from the leading edge.",
+          "type": "number",
+          "default": 0.2
+        },
+        "thickness": {
+          "description": "Maximum thickness divided by chord.",
+          "type": "number",
+          "default": 0.1
+        },
+        "sharpTE": {
+          "description": "Close the trailing edge to a sharp point.",
+          "type": "boolean",
+          "default": true
+        },
+        "chordDivs": {
+          "description": "Number of chordwise or profile sampling divisions used by the mesh.",
+          "type": "integer",
+          "minimum": 3,
+          "default": 33
+        },
+        "spanDivs": {
+          "description": "Default spanwise tessellation count used when seeding a new wing panel.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 31
+        }
+      },
+      "required": [
+        "span",
+        "rootChord",
+        "tipChord",
+        "sweep",
+        "dihedral",
+        "twist",
+        "twistLoc",
+        "camber",
+        "camberLoc",
+        "thickness",
+        "sharpTE",
+        "chordDivs",
+        "spanDivs"
+      ],
+      "additionalProperties": false
+    },
+    "WingSectionState": {
+      "description": "Ordered wing panels plus the section editor state.",
+      "type": "object",
+      "properties": {
+        "sections": {
+          "description": "Section records in mesh order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WingSection"
+          },
+          "minItems": 1
+        },
+        "activeIndex": {
+          "description": "Zero-based section currently selected in the editor.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "clipboard": {
+          "description": "Copied section held by the editor, or null for an empty clipboard.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/WingSection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "sections",
+        "activeIndex",
+        "clipboard"
+      ],
+      "additionalProperties": false
+    },
+    "WingSection": {
+      "description": "One root-to-tip wing panel. A mirrored wing has the corresponding panel on the opposite side.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Stable identifier for use by the editor.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Name shown in the editor.",
+          "type": "string"
+        },
+        "span": {
+          "description": "Spanwise length in model units. A mirrored semispan produces twice that total span.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rootChord": {
+          "description": "Root-edge chord length in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tipChord": {
+          "description": "Tip-edge chord length in model units.",
+          "type": "number",
+          "minimum": 0
+        },
+        "sweep": {
+          "description": "Sweep angle in degrees. Positive angles move the panel tip aft.",
+          "type": "number"
+        },
+        "sweepLoc": {
+          "description": "Primary sweep-reference chord fraction saved by the editor. The current mesh uses the sweep angle at the leading edge.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "secSweepLoc": {
+          "description": "Secondary sweep-reference chord fraction saved by the editor. The current mesh uses the sweep angle at the leading edge.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "dihedral": {
+          "description": "Dihedral angle in degrees, positive for an upward panel.",
+          "type": "number"
+        },
+        "twist": {
+          "description": "Panel twist angle in degrees.",
+          "type": "number"
+        },
+        "twistLoc": {
+          "description": "Chord fraction of the twist pivot.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sectUTess": {
+          "description": "Longitudinal subdivisions for this panel or the segment following this station.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "span",
+        "rootChord",
+        "tipChord",
+        "sweep",
+        "sweepLoc",
+        "secSweepLoc",
+        "dihedral",
+        "twist",
+        "twistLoc",
+        "sectUTess"
+      ],
+      "additionalProperties": false
+    },
+    "AirfoilsState": {
+      "description": "Wing profiles ordered from root to tip. The number of profiles is the number of panels plus one.",
+      "type": "object",
+      "properties": {
+        "sections": {
+          "description": "Profiles from root to tip, one per panel boundary.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AirfoilParams"
+          },
+          "minItems": 2
+        },
+        "activeIndex": {
+          "description": "Zero-based section currently selected in the editor.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sections",
+        "activeIndex"
+      ],
+      "additionalProperties": false
+    },
+    "AirfoilParams": {
+      "description": "Airfoil or blade profile definition. Optional settings apply only to the selected profile family.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Profile family. Irrelevant families’ optional fields are retained but do not influence the selected profile.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/AirfoilType"
+            }
+          ],
+          "default": "four_series"
+        },
+        "thickness": {
+          "description": "Maximum thickness divided by chord.",
+          "type": "number",
+          "default": 0.1
+        },
+        "camber": {
+          "description": "Camber parameter. For conventional cambered profiles this is camber divided by chord. Families such as NACA 6-series use it as a mean-line input.",
+          "type": "number",
+          "default": 0
+        },
+        "camberLoc": {
+          "description": "Chord fraction of maximum camber, measured aft from the leading edge.",
+          "type": "number",
+          "default": 0.2
+        },
+        "sharpTE": {
+          "description": "Close the trailing edge to a sharp point.",
+          "type": "boolean",
+          "default": true
+        },
+        "superEllipseN": {
+          "description": "Exponent shaping the superellipse. A value of 2 gives an ellipse.",
+          "type": "number",
+          "default": 2
+        },
+        "roundedRectRadius": {
+          "description": "Corner-radius parameter of the rounded-rectangle family.",
+          "type": "number",
+          "default": 0.1
+        },
+        "thickLoc": {
+          "description": "Chord fraction of maximum thickness for modified NACA profiles.",
+          "type": "number",
+          "default": 0.3
+        },
+        "leRadiusIndex": {
+          "description": "Leading-edge radius index of the modified NACA profile.",
+          "type": "number",
+          "default": 6
+        },
+        "sixSeries": {
+          "description": "Numeric NACA 6-series designation as chosen in the editor.",
+          "type": "number",
+          "default": 63
+        },
+        "sixSeriesA": {
+          "description": "NACA 6-series mean-line parameter a.",
+          "type": "number",
+          "default": 1
+        },
+        "sixSeriesVariant": {
+          "description": "Conventional or 6A thickness distribution.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SixSeriesVariant"
+            }
+          ],
+          "default": "standard"
+        },
+        "wedgeZCamber": {
+          "description": "Peak parabolic camber offset at midchord, expressed as a fraction of chord.",
+          "type": "number",
+          "default": 0
+        },
+        "wedgeSymmetric": {
+          "description": "Mirror the upper wedge settings onto the lower surface.",
+          "type": "boolean",
+          "default": true
+        },
+        "wedgeThickLocLow": {
+          "description": "Chord fraction of the lower wedge peak thickness.",
+          "type": "number",
+          "default": 0.5
+        },
+        "wedgeFlatUp": {
+          "description": "Chord fraction extending the upper flat region aft of maximum thickness.",
+          "type": "number",
+          "default": 0
+        },
+        "wedgeFlatLow": {
+          "description": "Chord fraction extending the lower flat region aft of maximum thickness.",
+          "type": "number",
+          "default": 0
+        },
+        "wedgeUForeUp": {
+          "description": "Stored upper-surface forward control. The current wedge generator does not apply it.",
+          "type": "number",
+          "default": 0.75
+        },
+        "wedgeUForeLow": {
+          "description": "Stored lower-surface forward control. The current wedge generator does not apply it.",
+          "type": "number",
+          "default": 0.25
+        },
+        "wedgeDuUp": {
+          "description": "Stored upper-surface control interval. The current wedge generator does not apply it.",
+          "type": "number",
+          "default": 0.1
+        },
+        "wedgeDuLow": {
+          "description": "Stored lower-surface control interval. The current wedge generator does not apply it.",
+          "type": "number",
+          "default": 0.1
+        },
+        "vktEpsilon": {
+          "description": "Von Kármán–Trefftz thickness parameter epsilon.",
+          "type": "number",
+          "default": 0.1
+        },
+        "vktKappa": {
+          "description": "Von Kármán–Trefftz camber parameter kappa.",
+          "type": "number",
+          "default": 0.1
+        },
+        "vktTau": {
+          "description": "Von Kármán–Trefftz trailing-edge angle parameter tau.",
+          "type": "number",
+          "default": 10
+        },
+        "cstDegreeUpper": {
+          "description": "Bernstein polynomial degree of the upper CST surface.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cstDegreeLower": {
+          "description": "Bernstein polynomial degree of the lower CST surface.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cstUpper": {
+          "description": "Upper surface CST coefficients ordered from leading edge to trailing edge.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cstLower": {
+          "description": "Lower surface CST coefficients ordered from leading edge to trailing edge.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "generalFuseMaxWidthLoc": {
+          "description": "Vertical station of maximum width for the general fuselage profile.",
+          "type": "number",
+          "default": 0
+        },
+        "generalFuseCornerRadius": {
+          "description": "Corner-rounding parameter for the general fuselage profile.",
+          "type": "number",
+          "default": 0
+        },
+        "generalFuseTopTanAngle": {
+          "description": "Upper tangent direction in degrees for the general fuselage profile.",
+          "type": "number",
+          "default": 90
+        },
+        "generalFuseBottomTanAngle": {
+          "description": "Lower tangent direction in degrees for the general fuselage profile.",
+          "type": "number",
+          "default": 90
+        },
+        "generalFuseTopStrength": {
+          "description": "Top tangent strength for the general fuselage profile.",
+          "type": "number",
+          "default": 0.83
+        },
+        "generalFuseBottomStrength": {
+          "description": "Bottom tangent strength for the general fuselage profile.",
+          "type": "number",
+          "default": 0.83
+        },
+        "generalFuseUpperStrength": {
+          "description": "Upper-side tangent strength for the general fuselage profile.",
+          "type": "number",
+          "default": 0.83
+        },
+        "generalFuseLowerStrength": {
+          "description": "Lower-side tangent strength for the general fuselage profile.",
+          "type": "number",
+          "default": 0.83
+        },
+        "editCurveType": {
+          "description": "Interpolation or control-point mode for an editable section.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CurveType"
+            }
+          ],
+          "default": "cedit"
+        },
+        "editCurvePoints": {
+          "description": "Embedded editable profile points in the section’s local 2D coordinates.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ProfilePoint"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cockpitSide": {
+          "description": "Side used by the AC 25.773 cockpit-visibility profile.",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "default": "left"
+        },
+        "fileName": {
+          "description": "Original imported filename for display. The file path is not needed to reconstruct the geometry.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "filePoints": {
+          "description": "Embedded point sequence for a file-supplied profile. Preserve the perimeter ordering produced by the WebVSP importer.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ProfilePoint"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "AirfoilType": {
+      "description": "Profile family as accepted by the mesh generator. Choose the family before setting its shape parameters.",
+      "enum": [
+        "four_series",
+        "four_digit_mod",
+        "five_digit",
+        "five_digit_mod",
+        "six_series",
+        "one_six_series",
+        "sixteen_series",
+        "biconvex",
+        "wedge",
+        "cst_airfoil",
+        "vkt_airfoil",
+        "point",
+        "circle",
+        "ellipse",
+        "super_ellipse",
+        "rounded_rectangle",
+        "general_fuse",
+        "file_fuse",
+        "edit_curve",
+        "ac25_773",
+        "af_file"
+      ]
+    },
+    "SixSeriesVariant": {
+      "description": "NACA 6-series thickness family. Use standard for the conventional section or a for the modified 6A section.",
+      "enum": [
+        "standard",
+        "a"
+      ]
+    },
+    "CurveType": {
+      "description": "Curve representation. Linear interpolates segments, pchip uses shape-preserving cubic interpolation, cedit uses editable cubic Bézier controls, and approx_cedit represents an approximated editable cubic curve.",
+      "enum": [
+        "linear",
+        "pchip",
+        "cedit",
+        "approx_cedit"
+      ]
+    },
+    "ProfilePoint": {
+      "description": "Two-dimensional point in a saved profile. The interpretation depends on the profile family.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "description": "First profile coordinate (chordwise for an airfoil).",
+          "type": "number"
+        },
+        "z": {
+          "description": "Second profile coordinate (vertical for an airfoil).",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "z"
+      ],
+      "additionalProperties": false
+    },
+    "FuselageGeometryData": {
+      "description": "Fuselage design parameters and station sequence.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Overall fuselage scaling and circumferential resolution.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/FuselageDesignParams"
+            }
+          ]
+        },
+        "xsecs": {
+          "description": "Ordered cross-section stations.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/XSecState"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "FuselageDesignParams": {
+      "description": "Overall fuselage scaling and circumferential resolution.",
+      "type": "object",
+      "properties": {
+        "length": {
+          "description": "Total length multiplier applied to normalized X station positions, in model length units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 30
+        },
+        "chordDivs": {
+          "description": "Number of chordwise or profile sampling divisions used by the mesh.",
+          "type": "integer",
+          "minimum": 3,
+          "default": 17
+        }
+      },
+      "required": [
+        "length",
+        "chordDivs"
+      ],
+      "additionalProperties": false
+    },
+    "XSecState": {
+      "description": "Ordered section stations. Body of revolution uses one station; fuselage uses a longitudinal sequence.",
+      "type": "object",
+      "properties": {
+        "sections": {
+          "description": "Section records in mesh order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/XSec"
+          },
+          "minItems": 1
+        },
+        "activeIndex": {
+          "description": "Zero-based section currently selected in the editor.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "clipboard": {
+          "description": "Copied section held by the editor, or null for an empty clipboard.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/XSec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "sections",
+        "activeIndex",
+        "clipboard"
+      ],
+      "additionalProperties": false
+    },
+    "XSec": {
+      "description": "A positioned cross-section station with profile and fuselage skinning.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Stable identifier for use by the editor.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Name shown in the editor.",
+          "type": "string"
+        },
+        "xLoc": {
+          "description": "Longitudinal station position as a fraction of the fuselage length.",
+          "type": "number"
+        },
+        "yLoc": {
+          "description": "Transverse offset as a fraction of the fuselage length.",
+          "type": "number"
+        },
+        "zLoc": {
+          "description": "Vertical offset as a fraction of the fuselage length.",
+          "type": "number"
+        },
+        "sectUTess": {
+          "description": "Longitudinal subdivisions for this panel or the segment following this station.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "shape": {
+          "description": "Cross-section family, dimensions, and family-specific profile fields.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CrossSectionParams"
+            }
+          ]
+        },
+        "skinning": {
+          "description": "Surface controls at this cross-section station.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SkinningParams"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "xLoc",
+        "yLoc",
+        "zLoc",
+        "sectUTess",
+        "shape",
+        "skinning"
+      ],
+      "additionalProperties": false
+    },
+    "CrossSectionParams": {
+      "description": "Fuselage or body-of-revolution profile. Width and height are model lengths; airfoil-family settings use chord fractions.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Profile family used to construct the cross section.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CrossSectionType"
+            }
+          ],
+          "default": "ellipse"
+        },
+        "width": {
+          "description": "Total horizontal size of the local profile in model length units.",
+          "type": "number",
+          "minimum": 0,
+          "default": 1
+        },
+        "height": {
+          "description": "Total vertical size in model length units.",
+          "type": "number",
+          "minimum": 0,
+          "default": 1
+        },
+        "thickness": {
+          "description": "Maximum thickness divided by chord.",
+          "type": "number",
+          "default": 1
+        },
+        "camber": {
+          "description": "Camber parameter. For conventional cambered profiles this is camber divided by chord. Families such as NACA 6-series use it as a mean-line input.",
+          "type": "number",
+          "default": 0
+        },
+        "camberLoc": {
+          "description": "Chord fraction of maximum camber, measured aft from the leading edge.",
+          "type": "number",
+          "default": 0.2
+        },
+        "sharpTE": {
+          "description": "Close the trailing edge to a sharp point.",
+          "type": "boolean",
+          "default": true
+        },
+        "superEllipseN": {
+          "description": "Exponent shaping the superellipse. A value of 2 gives an ellipse.",
+          "type": "number",
+          "default": 2
+        },
+        "roundedRectRadius": {
+          "description": "Corner-radius parameter of the rounded-rectangle family.",
+          "type": "number",
+          "default": 0.1
+        },
+        "thickLoc": {
+          "description": "Chord fraction of maximum thickness for modified NACA profiles.",
+          "type": "number",
+          "default": 0.3
+        },
+        "leRadiusIndex": {
+          "description": "Leading-edge radius index of the modified NACA profile.",
+          "type": "number",
+          "default": 6
+        },
+        "sixSeries": {
+          "description": "Numeric NACA 6-series designation as chosen in the editor.",
+          "type": "number",
+          "default": 63
+        },
+        "sixSeriesA": {
+          "description": "NACA 6-series mean-line parameter a.",
+          "type": "number",
+          "default": 1
+        },
+        "sixSeriesVariant": {
+          "description": "Conventional or 6A thickness distribution.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SixSeriesVariant"
+            }
+          ],
+          "default": "standard"
+        },
+        "wedgeZCamber": {
+          "description": "Peak parabolic camber offset at midchord, expressed as a fraction of chord.",
+          "type": "number",
+          "default": 0
+        },
+        "wedgeSymmetric": {
+          "description": "Mirror the upper wedge settings onto the lower surface.",
+          "type": "boolean",
+          "default": true
+        },
+        "wedgeThickLocLow": {
+          "description": "Chord fraction of the lower wedge peak thickness.",
+          "type": "number",
+          "default": 0.5
+        },
+        "wedgeFlatUp": {
+          "description": "Chord fraction extending the upper flat region aft of maximum thickness.",
+          "type": "number",
+          "default": 0
+        },
+        "wedgeFlatLow": {
+          "description": "Chord fraction extending the lower flat region aft of maximum thickness.",
+          "type": "number",
+          "default": 0
+        },
+        "wedgeUForeUp": {
+          "description": "Stored upper-surface forward control. The current wedge generator does not apply it.",
+          "type": "number",
+          "default": 0.75
+        },
+        "wedgeUForeLow": {
+          "description": "Stored lower-surface forward control. The current wedge generator does not apply it.",
+          "type": "number",
+          "default": 0.25
+        },
+        "wedgeDuUp": {
+          "description": "Stored upper-surface control interval. The current wedge generator does not apply it.",
+          "type": "number",
+          "default": 0.1
+        },
+        "wedgeDuLow": {
+          "description": "Stored lower-surface control interval. The current wedge generator does not apply it.",
+          "type": "number",
+          "default": 0.1
+        },
+        "vktEpsilon": {
+          "description": "Von Kármán–Trefftz thickness parameter epsilon.",
+          "type": "number",
+          "default": 0.1
+        },
+        "vktKappa": {
+          "description": "Von Kármán–Trefftz camber parameter kappa.",
+          "type": "number",
+          "default": 0.1
+        },
+        "vktTau": {
+          "description": "Von Kármán–Trefftz trailing-edge angle parameter tau.",
+          "type": "number",
+          "default": 10
+        },
+        "cstDegreeUpper": {
+          "description": "Bernstein polynomial degree of the upper CST surface.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cstDegreeLower": {
+          "description": "Bernstein polynomial degree of the lower CST surface.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cstUpper": {
+          "description": "Upper surface CST coefficients ordered from leading edge to trailing edge.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cstLower": {
+          "description": "Lower surface CST coefficients ordered from leading edge to trailing edge.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "generalFuseMaxWidthLoc": {
+          "description": "Vertical station of maximum width for the general fuselage profile.",
+          "type": "number",
+          "default": 0
+        },
+        "generalFuseCornerRadius": {
+          "description": "Corner-rounding parameter for the general fuselage profile.",
+          "type": "number",
+          "default": 0
+        },
+        "generalFuseTopTanAngle": {
+          "description": "Upper tangent direction in degrees for the general fuselage profile.",
+          "type": "number",
+          "default": 90
+        },
+        "generalFuseBottomTanAngle": {
+          "description": "Lower tangent direction in degrees for the general fuselage profile.",
+          "type": "number",
+          "default": 90
+        },
+        "generalFuseTopStrength": {
+          "description": "Top tangent strength for the general fuselage profile.",
+          "type": "number",
+          "default": 0.83
+        },
+        "generalFuseBottomStrength": {
+          "description": "Bottom tangent strength for the general fuselage profile.",
+          "type": "number",
+          "default": 0.83
+        },
+        "generalFuseUpperStrength": {
+          "description": "Upper-side tangent strength for the general fuselage profile.",
+          "type": "number",
+          "default": 0.83
+        },
+        "generalFuseLowerStrength": {
+          "description": "Lower-side tangent strength for the general fuselage profile.",
+          "type": "number",
+          "default": 0.83
+        },
+        "editCurveType": {
+          "description": "Interpolation or control-point mode for an editable section.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CurveType"
+            }
+          ],
+          "default": "cedit"
+        },
+        "editCurvePoints": {
+          "description": "Embedded editable profile points in the section’s local 2D coordinates.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ProfilePoint"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cockpitSide": {
+          "description": "Side used by the AC 25.773 cockpit-visibility profile.",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "default": "left"
+        },
+        "fileName": {
+          "description": "Original imported filename for display. The file path is not needed to reconstruct the geometry.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "filePoints": {
+          "description": "Embedded point sequence for a file-supplied profile. Preserve the perimeter ordering produced by the WebVSP importer.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ProfilePoint"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "CrossSectionType": {
+      "description": "Profile families available for cross sections. Shape-family values match AirfoilType.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/AirfoilType"
+        }
+      ]
+    },
+    "SkinningParams": {
+      "description": "Fuselage station surface controls and symmetry links between cardinal sides.",
+      "type": "object",
+      "properties": {
+        "allSym": {
+          "description": "Link all four cardinal points to a common skin setting.",
+          "type": "boolean"
+        },
+        "tbSym": {
+          "description": "Link top and bottom skin settings.",
+          "type": "boolean"
+        },
+        "rlSym": {
+          "description": "Link right and left cardinal skin controls.",
+          "type": "boolean"
+        },
+        "top": {
+          "description": "Skin controls at the top cardinal point.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SkinSide"
+            }
+          ]
+        },
+        "right": {
+          "description": "Skin controls at the right cardinal point.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SkinSide"
+            }
+          ]
+        },
+        "bottom": {
+          "description": "Skin controls at the bottom cardinal point.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SkinSide"
+            }
+          ]
+        },
+        "left": {
+          "description": "Skin controls at the left cardinal point.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SkinSide"
+            }
+          ]
+        }
+      },
+      "required": [
+        "allSym",
+        "tbSym",
+        "rlSym",
+        "top",
+        "right",
+        "bottom",
+        "left"
+      ],
+      "additionalProperties": false
+    },
+    "SkinSide": {
+      "description": "Surface control at one cardinal side of a station.",
+      "type": "object",
+      "properties": {
+        "continuity": {
+          "description": "Continuity order across the station: 0 for position, 1 for tangent, and 2 for curvature.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "left": {
+          "description": "Longitudinal skin control on the incoming side of the station.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SkinControl"
+            }
+          ]
+        },
+        "right": {
+          "description": "Longitudinal skin control on the outgoing side of the station.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SkinControl"
+            }
+          ]
+        },
+        "equal": {
+          "description": "Per-quantity links between the two segment controls.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SkinEquality"
+            }
+          ]
+        }
+      },
+      "required": [
+        "continuity",
+        "left",
+        "right",
+        "equal"
+      ],
+      "additionalProperties": false
+    },
+    "SkinControl": {
+      "description": "Tangent and curvature controls on one longitudinal side of a fuselage station.",
+      "type": "object",
+      "properties": {
+        "angle": {
+          "description": "Angle in degrees. Its reference and effect depend on the owning profile or control.",
+          "type": "number"
+        },
+        "slew": {
+          "description": "Skin tangent’s circumferential deflection in degrees.",
+          "type": "number"
+        },
+        "strength": {
+          "description": "Tangent magnitude control of the longitudinal surface fit.",
+          "type": "number"
+        },
+        "curvature": {
+          "description": "Second-derivative control of the longitudinal surface fit.",
+          "type": "number"
+        },
+        "angleSet": {
+          "description": "Use the supplied angle instead of the computed angle.",
+          "type": "boolean"
+        },
+        "slewSet": {
+          "description": "Use the supplied slew instead of the computed slew.",
+          "type": "boolean"
+        },
+        "strengthSet": {
+          "description": "Use the supplied tangent strength instead of the computed strength.",
+          "type": "boolean"
+        },
+        "curvatureSet": {
+          "description": "Use the supplied curvature instead of the computed curvature.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "angle",
+        "slew",
+        "strength",
+        "curvature",
+        "angleSet",
+        "slewSet",
+        "strengthSet",
+        "curvatureSet"
+      ],
+      "additionalProperties": false
+    },
+    "SkinEquality": {
+      "description": "Per-quantity links between the incoming and outgoing skin controls of a station.",
+      "type": "object",
+      "properties": {
+        "angle": {
+          "description": "Enforce the same angle on both sides.",
+          "type": "boolean"
+        },
+        "slew": {
+          "description": "Enforce the same slew on both sides.",
+          "type": "boolean"
+        },
+        "strength": {
+          "description": "Enforce the same tangent strength on both sides.",
+          "type": "boolean"
+        },
+        "curvature": {
+          "description": "Enforce the same curvature on both sides.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "angle",
+        "slew",
+        "strength",
+        "curvature"
+      ],
+      "additionalProperties": false
+    },
+    "BoxGeometryData": {
+      "description": "Rectangular solid definition.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Dimensions of a rectangular solid along X, Y, and Z.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BoxDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "BoxDesignParams": {
+      "description": "Dimensions of a rectangular solid along X, Y, and Z.",
+      "type": "object",
+      "properties": {
+        "length": {
+          "description": "Longitudinal length along local X in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 5
+        },
+        "breadth": {
+          "description": "Transverse dimension along local Y in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 7
+        },
+        "height": {
+          "description": "Total vertical size in model length units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 3
+        }
+      },
+      "required": [
+        "length",
+        "breadth",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "ConeGeometryData": {
+      "description": "Conical solid definition.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Axisymmetric cone with a circular base.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConeDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ConeDesignParams": {
+      "description": "Axisymmetric cone with a circular base.",
+      "type": "object",
+      "properties": {
+        "height": {
+          "description": "Total vertical size in model length units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 4
+        },
+        "diameter": {
+          "description": "Full diameter in model length units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 8
+        }
+      },
+      "required": [
+        "height",
+        "diameter"
+      ],
+      "additionalProperties": false
+    },
+    "DiskGeometryData": {
+      "description": "Circular disk definition.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Diameter of a circular disk.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DiskDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "DiskDesignParams": {
+      "description": "Diameter of a circular disk.",
+      "type": "object",
+      "properties": {
+        "diameter": {
+          "description": "Full diameter in model length units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 10
+        }
+      },
+      "required": [
+        "diameter"
+      ],
+      "additionalProperties": false
+    },
+    "EllipsoidGeometryData": {
+      "description": "Ellipsoid definition.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Three semi-axis lengths of an ellipsoid.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/EllipsoidDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "EllipsoidDesignParams": {
+      "description": "Three semi-axis lengths of an ellipsoid.",
+      "type": "object",
+      "properties": {
+        "aRadius": {
+          "description": "Semi-axis length along local X.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "bRadius": {
+          "description": "Semi-axis length along local Y.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "cRadius": {
+          "description": "Semi-axis length along local Z.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        }
+      },
+      "required": [
+        "aRadius",
+        "bRadius",
+        "cRadius"
+      ],
+      "additionalProperties": false
+    },
+    "PodGeometryData": {
+      "description": "Streamlined pod definition.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Pod length and fineness ratio.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PodDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "PodDesignParams": {
+      "description": "Pod length and fineness ratio.",
+      "type": "object",
+      "properties": {
+        "length": {
+          "description": "Longitudinal length along local X in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 10
+        },
+        "fineRatio": {
+          "description": "Pod fineness ratio, length divided by maximum diameter.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 15
+        }
+      },
+      "required": [
+        "length",
+        "fineRatio"
+      ],
+      "additionalProperties": false
+    },
+    "BorGeometryData": {
+      "description": "Body of revolution generated from one revolved profile.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Revolution placement of a single section around the longitudinal axis.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BorDesignParams"
+            }
+          ]
+        },
+        "xsecs": {
+          "description": "Ordered cross-section stations.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/XSecState"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "BorDesignParams": {
+      "description": "Revolution placement of a single section around the longitudinal axis.",
+      "type": "object",
+      "properties": {
+        "diameter": {
+          "description": "Diameter of the revolution path for the profile.",
+          "type": "number",
+          "minimum": 0,
+          "default": 2
+        },
+        "angle": {
+          "description": "Clocking angle about the body’s longitudinal axis, in degrees.",
+          "type": "number",
+          "default": 0
+        }
+      },
+      "required": [
+        "diameter",
+        "angle"
+      ],
+      "additionalProperties": false
+    },
+    "HumanGeometryData": {
+      "description": "Human body model and joint pose.",
+      "type": "object",
+      "properties": {
+        "anthropometric": {
+          "description": "Body dimensions and mass parameters.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HumanAnthropometricParams"
+            }
+          ]
+        },
+        "pose": {
+          "description": "Joint rotations and pose editor settings.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HumanPoseParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "HumanAnthropometricParams": {
+      "description": "Human body dimensions, demographic inputs, and mass settings.",
+      "type": "object",
+      "properties": {
+        "lengthUnit": {
+          "description": "Unit selected by the Human length controls.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HumanLengthUnit"
+            }
+          ],
+          "default": "m"
+        },
+        "massUnit": {
+          "description": "Unit selected by the Human mass controls.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HumanMassUnit"
+            }
+          ],
+          "default": "kg"
+        },
+        "gender": {
+          "description": "Anthropometric dataset selection.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HumanGender"
+            }
+          ],
+          "default": "male"
+        },
+        "stature": {
+          "description": "Standing height in the selected lengthUnit. The editor clamps it to the equivalent of 1500 to 2000 mm.",
+          "type": "number",
+          "default": 1.755
+        },
+        "staturePct": {
+          "description": "Stature percentile as a fraction. The editor clamps it to 0.05 to 0.95.",
+          "type": "number",
+          "default": 0.5
+        },
+        "bmi": {
+          "description": "Body mass index in kg/m².",
+          "type": "number",
+          "default": 20
+        },
+        "bmiPct": {
+          "description": "BMI percentile as a fraction. The editor clamps it to 0.05 to 0.95.",
+          "type": "number",
+          "default": 0.5
+        },
+        "mass": {
+          "description": "Body mass in the selected massUnit.",
+          "type": "number",
+          "default": 61.6
+        },
+        "volume": {
+          "description": "Computed body volume, in cubic metres. The editor converts it for display.",
+          "type": "number",
+          "default": 0
+        },
+        "autoDensity": {
+          "description": "Automatically use body dimensions to calculate density in the Human mass editor.",
+          "type": "boolean",
+          "default": true
+        },
+        "age": {
+          "description": "Age in years used by the anthropometric model, clamped to 18 to 80.",
+          "type": "number",
+          "default": 30
+        },
+        "sitFrac": {
+          "description": "Sitting height divided by stature, clamped to 0.4 to 0.6.",
+          "type": "number",
+          "default": 0.51
+        },
+        "showSkeleton": {
+          "description": "Show the skeletal guide in the viewport.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "lengthUnit",
+        "massUnit",
+        "gender",
+        "stature",
+        "staturePct",
+        "bmi",
+        "bmiPct",
+        "mass",
+        "volume",
+        "autoDensity",
+        "age",
+        "sitFrac",
+        "showSkeleton"
+      ],
+      "additionalProperties": false
+    },
+    "HumanLengthUnit": {
+      "description": "Display units for stature and other lengths in the human editor.",
+      "enum": [
+        "mm",
+        "cm",
+        "m",
+        "in",
+        "ft",
+        "yd"
+      ]
+    },
+    "HumanMassUnit": {
+      "description": "Display units for mass in the human editor.",
+      "enum": [
+        "g",
+        "kg",
+        "tonne",
+        "lbm",
+        "slug",
+        "lbfsec2in"
+      ]
+    },
+    "HumanGender": {
+      "description": "Anthropometric reference dataset used to generate the Human component.",
+      "enum": [
+        "male",
+        "female"
+      ]
+    },
+    "HumanPoseParams": {
+      "description": "Human joint rotations in degrees. Lt and Rt suffixes refer to the subject’s left and right sides.",
+      "type": "object",
+      "properties": {
+        "presetPose": {
+          "description": "Name of the last selected standing or sitting preset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HumanPresetPose"
+            }
+          ],
+          "default": "standing"
+        },
+        "rlSym": {
+          "description": "Use the right-side angles on both sides. Supply independent Lt values when false.",
+          "type": "boolean",
+          "default": true
+        },
+        "wristRt": {
+          "description": "Wrist rotation on the right, in degrees. The editor clamps it to -90 to 90 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "forearmRt": {
+          "description": "Forearm rotation on the right, in degrees. The editor clamps it to -90 to 90 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "elbowRt": {
+          "description": "Elbow flexion on the right, in degrees. The editor clamps it to 0 to 150 degrees.",
+          "type": "number",
+          "default": 15
+        },
+        "shoulderAbadRt": {
+          "description": "Shoulder abduction/adduction on the right, in degrees. The editor clamps it to -40 to 170 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "shoulderFeRt": {
+          "description": "Shoulder flexion/extension on the right, in degrees. The editor clamps it to -30 to 180 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "shoulderIeRt": {
+          "description": "Shoulder internal/external rotation on the right, in degrees. The editor clamps it to -30 to 100 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "hipAbadRt": {
+          "description": "Hip abduction/adduction on the right, in degrees. The editor clamps it to -45 to 45 degrees.",
+          "type": "number",
+          "default": 0.5
+        },
+        "hipFeRt": {
+          "description": "Hip flexion/extension on the right, in degrees. The editor clamps it to -15 to 130 degrees.",
+          "type": "number",
+          "default": 2.5
+        },
+        "kneeRt": {
+          "description": "Knee flexion on the right, in degrees. The editor clamps it to 0 to 140 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "ankleRt": {
+          "description": "Ankle flexion on the right, in degrees. The editor clamps it to -15 to 15 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "wristLt": {
+          "description": "Wrist rotation on the left, in degrees. The editor clamps it to -90 to 90 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "forearmLt": {
+          "description": "Forearm rotation on the left, in degrees. The editor clamps it to -90 to 90 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "elbowLt": {
+          "description": "Elbow flexion on the left, in degrees. The editor clamps it to 0 to 150 degrees.",
+          "type": "number",
+          "default": 15
+        },
+        "shoulderAbadLt": {
+          "description": "Shoulder abduction/adduction on the left, in degrees. The editor clamps it to -40 to 170 degrees.",
+          "type": "number",
+          "default": 15
+        },
+        "shoulderFeLt": {
+          "description": "Shoulder flexion/extension on the left, in degrees. The editor clamps it to -30 to 180 degrees.",
+          "type": "number",
+          "default": 1
+        },
+        "shoulderIeLt": {
+          "description": "Shoulder internal/external rotation on the left, in degrees. The editor clamps it to -30 to 100 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "hipAbadLt": {
+          "description": "Hip abduction/adduction on the left, in degrees. The editor clamps it to -45 to 45 degrees.",
+          "type": "number",
+          "default": 0.5
+        },
+        "hipFeLt": {
+          "description": "Hip flexion/extension on the left, in degrees. The editor clamps it to -15 to 130 degrees.",
+          "type": "number",
+          "default": 2.5
+        },
+        "kneeLt": {
+          "description": "Knee flexion on the left, in degrees. The editor clamps it to 0 to 140 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "ankleLt": {
+          "description": "Ankle flexion on the left, in degrees. The editor clamps it to -15 to 15 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "back": {
+          "description": "Back flexion angle in degrees. The editor clamps it to -15 to 45 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "waist": {
+          "description": "Waist rotation angle in degrees. The editor clamps it to -15 to 45 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "nod": {
+          "description": "Head nod angle in degrees. The editor clamps it to -40 to 50 degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "rotateHead": {
+          "description": "Head swivel angle in degrees. The editor clamps it to -80 to 80 degrees.",
+          "type": "number",
+          "default": 0
+        }
+      },
+      "required": [
+        "presetPose",
+        "rlSym",
+        "wristRt",
+        "forearmRt",
+        "elbowRt",
+        "shoulderAbadRt",
+        "shoulderFeRt",
+        "shoulderIeRt",
+        "hipAbadRt",
+        "hipFeRt",
+        "kneeRt",
+        "ankleRt",
+        "wristLt",
+        "forearmLt",
+        "elbowLt",
+        "shoulderAbadLt",
+        "shoulderFeLt",
+        "shoulderIeLt",
+        "hipAbadLt",
+        "hipFeLt",
+        "kneeLt",
+        "ankleLt",
+        "back",
+        "waist",
+        "nod",
+        "rotateHead"
+      ],
+      "additionalProperties": false
+    },
+    "HumanPresetPose": {
+      "description": "Pose preset identifier tracked by the editor. The joint fields supply the saved geometry.",
+      "enum": [
+        "standing",
+        "sitting"
+      ]
+    },
+    "DuctGeometryData": {
+      "description": "Duct geometry definition.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Duct centerline shape, swept section, and tessellation.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DuctDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "DuctDesignParams": {
+      "description": "Duct centerline shape, swept section, and tessellation.",
+      "type": "object",
+      "properties": {
+        "spine": {
+          "description": "Cross-flow centerline profile.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DuctSpineParams"
+            }
+          ],
+          "default": {
+            "width": 1,
+            "height": 1,
+            "shape": 0
+          }
+        },
+        "airfoil": {
+          "description": "Airfoil profile parameters at this station.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/DuctAirfoilParams"
+            }
+          ],
+          "default": {
+            "chord": 1,
+            "thickness": 0.2,
+            "camber": 0,
+            "camberLoc": 0.2,
+            "invert": false
+          }
+        },
+        "chordDivs": {
+          "description": "Number of chordwise or profile sampling divisions used by the mesh.",
+          "type": "integer",
+          "minimum": 3,
+          "default": 33
+        }
+      },
+      "required": [
+        "spine",
+        "airfoil",
+        "chordDivs"
+      ],
+      "additionalProperties": false
+    },
+    "DuctSpineParams": {
+      "description": "Shape and dimensions of the duct spine in its cross-flow plane.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "Horizontal diameter of the spine in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "height": {
+          "description": "Vertical diameter of the spine in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "shape": {
+          "description": "Vertical position of the widest spine station as a fraction of half the spine height, from -1 to 1.",
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "default": 0
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "shape"
+      ],
+      "additionalProperties": false
+    },
+    "DuctAirfoilParams": {
+      "description": "Profile swept around the duct spine.",
+      "type": "object",
+      "properties": {
+        "chord": {
+          "description": "Chord length in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "thickness": {
+          "description": "Maximum thickness divided by chord.",
+          "type": "number",
+          "default": 0.2
+        },
+        "camber": {
+          "description": "Camber parameter. For conventional cambered profiles this is camber divided by chord. Families such as NACA 6-series use it as a mean-line input.",
+          "type": "number",
+          "default": 0
+        },
+        "camberLoc": {
+          "description": "Chord fraction of maximum camber, measured aft from the leading edge.",
+          "type": "number",
+          "default": 0.2
+        },
+        "invert": {
+          "description": "Invert the section airfoil orientation.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "chord",
+        "thickness",
+        "camber",
+        "camberLoc",
+        "invert"
+      ],
+      "additionalProperties": false
+    },
+    "PropGeometryData": {
+      "description": "Propeller layout, radial distributions, blade sections, and folding.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Propeller disk and blade layout settings.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PropDesignParams"
+            }
+          ]
+        },
+        "curves": {
+          "description": "Radial distributions for the blade geometry.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PropCurves"
+            }
+          ]
+        },
+        "sections": {
+          "description": "Section records in mesh order.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PropSectionState"
+            }
+          ]
+        },
+        "more": {
+          "description": "Fold axis and folding parameters.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PropMoreParams"
+            }
+          ]
+        }
+      },
+      "required": [
+        "design",
+        "curves",
+        "sections",
+        "more"
+      ],
+      "additionalProperties": false
+    },
+    "PropDesignParams": {
+      "description": "Propeller disk and blade layout settings.",
+      "type": "object",
+      "properties": {
+        "diameter": {
+          "description": "Full diameter in model length units.",
+          "type": "number",
+          "minimum": 0.1,
+          "default": 30
+        },
+        "numBlades": {
+          "description": "Number of equally spaced blades.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 3
+        },
+        "rotate": {
+          "description": "Overall blade clocking angle in degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "beta34": {
+          "description": "Blade angle at 75% radius in degrees when useBeta34 is enabled.",
+          "type": "number",
+          "default": 20
+        },
+        "feather": {
+          "description": "Collective blade pitch offset in degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "useBeta34": {
+          "description": "Derive collective pitch from beta34 at 75% radius.",
+          "type": "boolean",
+          "default": true
+        },
+        "precone": {
+          "description": "Blade precone angle in degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "construct": {
+          "description": "Chord fraction of the blade construction axis.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "featherAxis": {
+          "description": "Chord fraction of the pitch rotation axis.",
+          "type": "number",
+          "default": 0.5
+        },
+        "featherOffset": {
+          "description": "Pitch-axis offset parameter.",
+          "type": "number",
+          "default": 0
+        },
+        "reverse": {
+          "description": "Reverse the handedness of the propeller.",
+          "type": "boolean",
+          "default": false
+        },
+        "cylindricalSections": {
+          "description": "Wrap blade sections on cylinders around the propeller axis.",
+          "type": "boolean",
+          "default": false
+        },
+        "propMode": {
+          "description": "Choose blade geometry, a disk, or both.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PropMode"
+            }
+          ],
+          "default": "blades"
+        },
+        "afLimit": {
+          "description": "Inboard airfoil transition radius as a fraction of the propeller radius.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.2
+        },
+        "chordDivs": {
+          "description": "Number of chordwise or profile sampling divisions used by the mesh.",
+          "type": "integer",
+          "minimum": 4,
+          "default": 33
+        }
+      },
+      "required": [
+        "diameter",
+        "numBlades",
+        "rotate",
+        "beta34",
+        "feather",
+        "useBeta34",
+        "precone",
+        "construct",
+        "featherAxis",
+        "featherOffset",
+        "reverse",
+        "cylindricalSections",
+        "propMode",
+        "afLimit",
+        "chordDivs"
+      ],
+      "additionalProperties": false
+    },
+    "PropMode": {
+      "description": "Propeller representation. Blades shows individual blades, disk shows the actuator disk, and both shows both forms.",
+      "enum": [
+        "blades",
+        "both",
+        "disk"
+      ]
+    },
+    "PropCurves": {
+      "description": "Radial distributions for blade geometry. The value units depend on the quantity.",
+      "type": "object",
+      "properties": {
+        "chord": {
+          "description": "Local chord divided by the propeller tip radius.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        },
+        "twist": {
+          "description": "Local blade twist in degrees.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        },
+        "rake": {
+          "description": "Blade axial rake displacement normalized by radius.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        },
+        "skew": {
+          "description": "Blade circumferential skew displacement normalized by radius.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        },
+        "sweep": {
+          "description": "Local blade sweep distribution.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        },
+        "axial": {
+          "description": "Additional axial displacement normalized by radius.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        },
+        "tangential": {
+          "description": "Additional tangential displacement normalized by radius.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        },
+        "thickness": {
+          "description": "Local thickness-to-chord ratio.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        },
+        "cli": {
+          "description": "Airfoil ideal lift-coefficient distribution (dimensionless).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Curve"
+            }
+          ]
+        }
+      },
+      "required": [
+        "chord",
+        "twist",
+        "rake",
+        "skew",
+        "sweep",
+        "axial",
+        "tangential",
+        "thickness",
+        "cli"
+      ],
+      "additionalProperties": false
+    },
+    "Curve": {
+      "description": "Radial distribution used by the propeller mesh generator.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Curve representation used to interpret its point sequence.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CurveType"
+            }
+          ]
+        },
+        "points": {
+          "description": "Control points sorted by radius; cubic editable curves use one start point followed by groups of three.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CurvePoint"
+          },
+          "minItems": 2
+        }
+      },
+      "required": [
+        "type",
+        "points"
+      ],
+      "additionalProperties": false
+    },
+    "CurvePoint": {
+      "description": "A radial coordinate and its corresponding blade-curve value.",
+      "type": "object",
+      "properties": {
+        "r": {
+          "description": "Normalized radial coordinate. A value of 1 is the blade tip.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "value": {
+          "description": "Curve ordinate in the units of the particular radial distribution.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "r",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "PropSectionState": {
+      "description": "Ordered blade profile stations plus the section editor state.",
+      "type": "object",
+      "properties": {
+        "sections": {
+          "description": "Section records in mesh order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropSection"
+          },
+          "minItems": 2
+        },
+        "activeIndex": {
+          "description": "Zero-based section currently selected in the editor.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "clipboard": {
+          "description": "Copied section held by the editor, or null for an empty clipboard.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PropSection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "sections",
+        "activeIndex",
+        "clipboard"
+      ],
+      "additionalProperties": false
+    },
+    "PropSection": {
+      "description": "Profile and placement at one normalized blade radius.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Stable identifier for use by the editor.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Name shown in the editor.",
+          "type": "string"
+        },
+        "radiusFrac": {
+          "description": "Station radius divided by tip radius.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sectUTess": {
+          "description": "Longitudinal subdivisions for this panel or the segment following this station.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "airfoil": {
+          "description": "Airfoil profile parameters at this station.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/AirfoilParams"
+            }
+          ]
+        },
+        "transform": {
+          "description": "Local profile translation, rotation, scaling and leading-edge shift.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PropSectionTransform"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "radiusFrac",
+        "sectUTess",
+        "airfoil",
+        "transform"
+      ],
+      "additionalProperties": false
+    },
+    "PropSectionTransform": {
+      "description": "Local transformation of one propeller airfoil before placing it on the blade.",
+      "type": "object",
+      "properties": {
+        "deltaX": {
+          "description": "Local chordwise translation as a fraction of chord.",
+          "type": "number"
+        },
+        "deltaY": {
+          "description": "Local airfoil height translation as a fraction of chord.",
+          "type": "number"
+        },
+        "theta": {
+          "description": "Section rotation in degrees.",
+          "type": "number"
+        },
+        "scale": {
+          "description": "Multiplier for the section profile before placement.",
+          "type": "number",
+          "minimum": 0.01
+        },
+        "shiftLE": {
+          "description": "Chordwise leading-edge shift parameter.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "deltaX",
+        "deltaY",
+        "theta",
+        "scale",
+        "shiftLE"
+      ],
+      "additionalProperties": false
+    },
+    "PropMoreParams": {
+      "description": "Blade folding angle, pivot, and axis orientation.",
+      "type": "object",
+      "properties": {
+        "foldAngle": {
+          "description": "Rotation about the blade fold axis in degrees.",
+          "type": "number",
+          "default": 0
+        },
+        "radFoldAxis": {
+          "description": "Radial fold pivot position normalized by propeller radius.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.2
+        },
+        "axialFoldAxis": {
+          "description": "Axial fold pivot offset normalized by propeller radius.",
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "default": 0
+        },
+        "offsetFoldAxis": {
+          "description": "Transverse fold pivot offset normalized by propeller radius.",
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "default": 0
+        },
+        "azimuthFoldDir": {
+          "description": "Fold axis azimuth in degrees.",
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90,
+          "default": 0
+        },
+        "elevationFoldDir": {
+          "description": "Fold axis elevation in degrees.",
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90,
+          "default": 0
+        }
+      },
+      "required": [
+        "foldAngle",
+        "radFoldAxis",
+        "axialFoldAxis",
+        "offsetFoldAxis",
+        "azimuthFoldDir",
+        "elevationFoldDir"
+      ],
+      "additionalProperties": false
+    },
+    "ImageGeometryData": {
+      "description": "Embedded reference image and the dimensions of its plane in model space.",
+      "type": "object",
+      "properties": {
+        "src": {
+          "description": "Embedded image data URL, or null to leave the image plane without a texture. WebVSP embeds image files as base64.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fileName": {
+          "description": "Original imported filename for display. The file path is not needed to reconstruct the geometry.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "description": "Plane width in model length units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 10
+        },
+        "height": {
+          "description": "Plane height in model length units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 10
+        },
+        "keepAspect": {
+          "description": "Lock the source image aspect ratio when resizing the plane in the editor.",
+          "type": "boolean",
+          "default": true
+        },
+        "imageAspect": {
+          "description": "Source pixel width divided by source pixel height, or null before loading an image.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "src",
+        "fileName",
+        "width",
+        "height",
+        "keepAspect",
+        "imageAspect"
+      ],
+      "additionalProperties": false
+    },
+    "ExternalGeometryData": {
+      "description": "Flattened triangle mesh imported from STL or GLB. The project contains the mesh data.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "Format of the original imported file. Geometry is embedded as triangles for both formats.",
+          "enum": [
+            "stl",
+            "glb"
+          ]
+        },
+        "fileName": {
+          "description": "Original imported filename for display. The file path is not needed to reconstruct the geometry.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "positions": {
+          "description": "Flat sequence of X, Y, Z vertex coordinates in model units.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "indices": {
+          "description": "Zero-based vertex indices grouped in triples. An empty array uses consecutive triples of vertices.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "format",
+        "fileName",
+        "positions",
+        "indices"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

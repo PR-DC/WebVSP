@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "tree": {
+    "root": {
+      "id": "root",
+      "label": "Human geometry references",
+      "type": "vehicle",
+      "visible": true,
+      "children": [
+        {
+          "id": "male-standing",
+          "label": "male standing",
+          "type": "human",
+          "visible": true,
+          "children": []
+        },
+        {
+          "id": "male-asymmetric",
+          "label": "male asymmetric",
+          "type": "human",
+          "visible": true,
+          "children": []
+        },
+        {
+          "id": "female-standing",
+          "label": "female standing",
+          "type": "human",
+          "visible": true,
+          "children": []
+        },
+        {
+          "id": "female-asymmetric",
+          "label": "female asymmetric",
+          "type": "human",
+          "visible": true,
+          "children": []
+        }
+      ]
+    }
+  },
+  "geometries": {
+    "male-standing": {
+      "human": {
+        "anthropometric": {
+          "lengthUnit": "m",
+          "massUnit": "kg",
+          "gender": "male",
+          "stature": 1.755,
+          "staturePct": 0.5,
+          "bmi": 20,
+          "bmiPct": 0.5,
+          "mass": 61.6,
+          "volume": 0,
+          "autoDensity": true,
+          "age": 30,
+          "sitFrac": 0.51,
+          "showSkeleton": false
+        },
+        "pose": {
+          "presetPose": "standing",
+          "rlSym": true,
+          "wristRt": 0,
+          "forearmRt": 0,
+          "elbowRt": 15,
+          "shoulderAbadRt": 0,
+          "shoulderFeRt": 0,
+          "shoulderIeRt": 0,
+          "hipAbadRt": 0.5,
+          "hipFeRt": 2.5,
+          "kneeRt": 0,
+          "ankleRt": 0,
+          "wristLt": 0,
+          "forearmLt": 0,
+          "elbowLt": 15,
+          "shoulderAbadLt": 15,
+          "shoulderFeLt": 1,
+          "shoulderIeLt": 0,
+          "hipAbadLt": 0.5,
+          "hipFeLt": 2.5,
+          "kneeLt": 0,
+          "ankleLt": 0,
+          "back": 0,
+          "waist": 0,
+          "nod": 0,
+          "rotateHead": 0
+        }
+      }
+    },
+    "male-asymmetric": {
+      "human": {
+        "anthropometric": {
+          "lengthUnit": "m",
+          "massUnit": "kg",
+          "gender": "male",
+          "stature": 1.755,
+          "staturePct": 0.5,
+          "bmi": 20,
+          "bmiPct": 0.5,
+          "mass": 61.6,
+          "volume": 0,
+          "autoDensity": true,
+          "age": 30,
+          "sitFrac": 0.51,
+          "showSkeleton": false
+        },
+        "pose": {
+          "presetPose": "standing",
+          "rlSym": false,
+          "wristRt": 0,
+          "forearmRt": 0,
+          "elbowRt": 15,
+          "shoulderAbadRt": 0,
+          "shoulderFeRt": 0,
+          "shoulderIeRt": 0,
+          "hipAbadRt": 0.5,
+          "hipFeRt": 34,
+          "kneeRt": 56,
+          "ankleRt": 0,
+          "wristLt": 0,
+          "forearmLt": 0,
+          "elbowLt": 72,
+          "shoulderAbadLt": 15,
+          "shoulderFeLt": 1,
+          "shoulderIeLt": 0,
+          "hipAbadLt": 0.5,
+          "hipFeLt": 2.5,
+          "kneeLt": 0,
+          "ankleLt": 0,
+          "back": 0,
+          "waist": 0,
+          "nod": -13,
+          "rotateHead": 0
+        }
+      }
+    },
+    "female-standing": {
+      "human": {
+        "anthropometric": {
+          "lengthUnit": "m",
+          "massUnit": "kg",
+          "gender": "female",
+          "stature": 1.755,
+          "staturePct": 0.5,
+          "bmi": 20,
+          "bmiPct": 0.5,
+          "mass": 61.6,
+          "volume": 0,
+          "autoDensity": true,
+          "age": 30,
+          "sitFrac": 0.51,
+          "showSkeleton": false
+        },
+        "pose": {
+          "presetPose": "standing",
+          "rlSym": true,
+          "wristRt": 0,
+          "forearmRt": 0,
+          "elbowRt": 15,
+          "shoulderAbadRt": 0,
+          "shoulderFeRt": 0,
+          "shoulderIeRt": 0,
+          "hipAbadRt": 0.5,
+          "hipFeRt": 2.5,
+          "kneeRt": 0,
+          "ankleRt": 0,
+          "wristLt": 0,
+          "forearmLt": 0,
+          "elbowLt": 15,
+          "shoulderAbadLt": 15,
+          "shoulderFeLt": 1,
+          "shoulderIeLt": 0,
+          "hipAbadLt": 0.5,
+          "hipFeLt": 2.5,
+          "kneeLt": 0,
+          "ankleLt": 0,
+          "back": 0,
+          "waist": 0,
+          "nod": 0,
+          "rotateHead": 0
+        }
+      }
+    },
+    "female-asymmetric": {
+      "human": {
+        "anthropometric": {
+          "lengthUnit": "m",
+          "massUnit": "kg",
+          "gender": "female",
+          "stature": 1.755,
+          "staturePct": 0.5,
+          "bmi": 20,
+          "bmiPct": 0.5,
+          "mass": 61.6,
+          "volume": 0,
+          "autoDensity": true,
+          "age": 30,
+          "sitFrac": 0.51,
+          "showSkeleton": false
+        },
+        "pose": {
+          "presetPose": "standing",
+          "rlSym": false,
+          "wristRt": 0,
+          "forearmRt": 0,
+          "elbowRt": 15,
+          "shoulderAbadRt": 0,
+          "shoulderFeRt": 0,
+          "shoulderIeRt": 0,
+          "hipAbadRt": 0.5,
+          "hipFeRt": 34,
+          "kneeRt": 56,
+          "ankleRt": 0,
+          "wristLt": 0,
+          "forearmLt": 0,
+          "elbowLt": 72,
+          "shoulderAbadLt": 15,
+          "shoulderFeLt": 1,
+          "shoulderIeLt": 0,
+          "hipAbadLt": 0.5,
+          "hipFeLt": 2.5,
+          "kneeLt": 0,
+          "ankleLt": 0,
+          "back": 0,
+          "waist": 0,
+          "nod": -13,
+          "rotateHead": 0
+        }
+      }
+    }
+  }
+}

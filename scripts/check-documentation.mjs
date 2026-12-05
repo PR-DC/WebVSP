@@ -1,5 +1,5 @@
 /**
- * @file Enforces source documentation coverage for TypeScript classes and Rust declarations.
+ * @file Checks JavaScript class JSDoc and C++ author and implementation documentation.
  * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
  * @license LGPL-3.0-or-later
  */
@@ -7,10 +7,11 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import ts from 'typescript';
+import { parse } from 'acorn';
+import { WEBVSP_CPP_DOCUMENTATION } from './cpp-documentation.mjs';
 
 /**
- * Documentation coverage checker for TypeScript and Rust sources.
+ * Documentation coverage checker for JavaScript and C++ sources.
  */
 class WEBVSP_DOCUMENTATION_CHECKER {
 
@@ -26,12 +27,10 @@ class WEBVSP_DOCUMENTATION_CHECKER {
    * Checks all supported source files and reports missing documentation.
    */
   async run() {
-    const typeScriptFiles = await this.collectFiles(path.join(this.root, 'src'), '.ts');
-    const rustFiles = await this.collectFiles(path.join(this.root, 'rust', 'src'), '.rs');
-    const failures = [
-      ...await this.checkTypeScript(typeScriptFiles),
-      ...await this.checkRust(rustFiles)
-    ];
+    const javaScriptFiles = await this.collectFiles(path.join(this.root, 'src'), /\.[cm]?js$/);
+    const cppFiles = await this.collectFiles(path.join(this.root, 'cpp'), /\.(cpp|h)$/);
+    const cpp = await this.checkCpp(cppFiles);
+    const failures = [...await this.checkJavaScript(javaScriptFiles), ...cpp.failures];
 
     if(failures.length > 0) {
       console.error(`Documentation check failed with ${failures.length} issue(s):`);
@@ -41,14 +40,14 @@ class WEBVSP_DOCUMENTATION_CHECKER {
     }
 
     console.log(
-      `Documentation check passed (${typeScriptFiles.length} TypeScript files, ${rustFiles.length} Rust files).`
+      `Documentation check passed (${javaScriptFiles.length} JavaScript files, ${cpp.count} implementations in ${cppFiles.length} C++ files).`
     );
   }
 
   /**
    * Recursively collects files with the requested extension.
    * @param {string} directory Directory to scan.
-   * @param {string} extension File extension to include.
+   * @param {RegExp} extension File extension to include.
    * @returns {Promise<string[]>} Matching absolute file paths.
    */
   async collectFiles(directory, extension) {
@@ -59,7 +58,7 @@ class WEBVSP_DOCUMENTATION_CHECKER {
       const entryPath = path.join(directory, entry.name);
       if(entry.isDirectory()) {
         files.push(...await this.collectFiles(entryPath, extension));
-      } else if(entry.name.endsWith(extension)) {
+      } else if(extension.test(entry.name)) {
         files.push(entryPath);
       }
     }
@@ -68,136 +67,97 @@ class WEBVSP_DOCUMENTATION_CHECKER {
   }
 
   /**
-   * Returns the display name for a TypeScript class member.
-   * @param {import('typescript').ClassElement} member Class member declaration.
-   * @param {import('typescript').SourceFile} sourceFile Owning source file.
-   * @returns {string} Human-readable member name.
-   */
-  getMemberName(member, sourceFile) {
-    if(ts.isConstructorDeclaration(member)) {
-      return 'constructor';
-    }
-    return member.name?.getText(sourceFile) ?? '<anonymous>';
-  }
-
-  /**
-   * Checks whether a TypeScript node has a leading JSDoc block.
-   * @param {import('typescript').Node} node Node to inspect.
-   * @param {import('typescript').SourceFile} sourceFile Owning source file.
-   * @returns {boolean} True when a JSDoc block directly precedes the node.
-   */
-  hasTypeScriptDocumentation(node, sourceFile) {
-    const leadingText = sourceFile.text.slice(node.getFullStart(), node.getStart(sourceFile));
-    return /\/\*\*[\s\S]*?\*\/\s*$/.test(leadingText);
-  }
-
-  /**
-   * Visits a syntax node and records undocumented TypeScript class members.
-   * @param {import('typescript').Node} node Syntax node to visit.
-   * @param {import('typescript').SourceFile} sourceFile Owning source file.
+   * Visits the syntax tree and checks each class member's leading comment.
+   * @param {object} node JavaScript syntax node.
+   * @param {string} source Source text.
    * @param {string} file Source file path.
+   * @param {Map<number, object>} docEndings JSDoc blocks indexed by their end offset.
    * @param {string[]} failures Documentation failures.
    */
-  visitTypeScriptNode(node, sourceFile, file, failures) {
-    if(ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
-      const className = node.name?.getText(sourceFile) ?? '<anonymous class>';
-      for(const member of node.members) {
-        const isFunctionProperty = ts.isPropertyDeclaration(member)
-          && (
-            (member.initializer && (
-              ts.isArrowFunction(member.initializer)
-              || ts.isFunctionExpression(member.initializer)
-            ))
-            || (member.type && ts.isFunctionTypeNode(member.type))
-          );
-        const isMethod = ts.isConstructorDeclaration(member)
-          || ts.isMethodDeclaration(member)
-          || ts.isGetAccessorDeclaration(member)
-          || ts.isSetAccessorDeclaration(member)
-          || isFunctionProperty;
-        if(isMethod && !this.hasTypeScriptDocumentation(member, sourceFile)) {
-          const position = sourceFile.getLineAndCharacterOfPosition(member.getStart(sourceFile));
-          failures.push(
-            `${path.relative(this.root, file)}:${position.line + 1} ${className}.${this.getMemberName(member, sourceFile)}`
-          );
+  visitJavaScriptNode(node, source, file, docEndings, failures) {
+    if(node.type === 'ClassDeclaration' || node.type === 'ClassExpression') {
+      const name = node.id?.name ?? '<anonymous class>';
+      for(const member of node.body.body) {
+        let offset = member.start;
+        while(offset > 0 && /\s/.test(source[offset - 1])) {
+          offset -= 1;
+        }
+        if(!docEndings.has(offset)) {
+          const key = member.key ? source.slice(member.key.start, member.key.end) : member.type;
+          failures.push(`${path.relative(this.root, file)}:${member.loc.start.line} ${name}.${key}`);
         }
       }
     }
-    ts.forEachChild(node, (child) => this.visitTypeScriptNode(child, sourceFile, file, failures));
-  }
-
-  /**
-   * Reports undocumented constructors, methods, and accessors in TypeScript classes.
-   * @param {string[]} files TypeScript files to inspect.
-   * @returns {Promise<string[]>} Documentation failures.
-   */
-  async checkTypeScript(files) {
-    const failures = [];
-
-    for(const file of files) {
-      const sourceText = await readFile(file, 'utf8');
-      const sourceFile = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true);
-      this.visitTypeScriptNode(sourceFile, sourceFile, file, failures);
-    }
-
-    return failures;
-  }
-
-  /**
-   * Checks whether a Rust source line declares a documented item.
-   * @param {string} line Source line to inspect.
-   * @returns {boolean} True for functions, named types, traits, and modules.
-   */
-  isRustDeclaration(line) {
-    const visibility = '(?:pub(?:\\([^)]*\\))?\\s+)?';
-    const functionPrefix = '(?:(?:async|const|unsafe)\\s+)*(?:extern\\s+[^\\s]+\\s+)?';
-    const functionPattern = new RegExp(
-      `^\\s*${visibility}${functionPrefix}fn\\s+[A-Za-z_][A-Za-z0-9_]*`
-    );
-    const itemPattern = new RegExp(
-      `^\\s*${visibility}(?:struct|enum|trait|type|mod)\\s+[A-Za-z_][A-Za-z0-9_]*`
-    );
-    return functionPattern.test(line) || itemPattern.test(line);
-  }
-
-  /**
-   * Checks whether a Rust declaration has a directly associated doc comment.
-   * @param {string[]} lines Source lines.
-   * @param {number} declarationIndex Declaration line index.
-   * @returns {boolean} True when the declaration is preceded by a Rust doc comment.
-   */
-  hasRustDocumentation(lines, declarationIndex) {
-    let index = declarationIndex - 1;
-    while(index >= 0 && /^\s*#\[/.test(lines[index])) {
-      index -= 1;
-    }
-    return index >= 0 && /^\s*\/\/\//.test(lines[index]);
-  }
-
-  /**
-   * Reports missing module and declaration documentation in Rust sources.
-   * @param {string[]} files Rust files to inspect.
-   * @returns {Promise<string[]>} Documentation failures.
-   */
-  async checkRust(files) {
-    const failures = [];
-
-    for(const file of files) {
-      const sourceText = await readFile(file, 'utf8');
-      const lines = sourceText.split(/\r?\n/);
-      const firstContent = lines.find((line) => line.trim().length > 0) ?? '';
-      if(!firstContent.trimStart().startsWith('//!')) {
-        failures.push(`${path.relative(this.root, file)}:1 missing module documentation`);
+    for(const value of Object.values(node)) {
+      const children = Array.isArray(value) ? value : [value];
+      for(const child of children) {
+        if(child && typeof child.type === 'string') {
+          this.visitJavaScriptNode(child, source, file, docEndings, failures);
+        }
       }
+    }
+  }
 
-      lines.forEach((line, index) => {
-        if(this.isRustDeclaration(line) && !this.hasRustDocumentation(lines, index)) {
-          failures.push(`${path.relative(this.root, file)}:${index + 1} ${line.trim()}`);
+  /**
+   * Reports missing class member documentation in JavaScript sources.
+   * @param {string[]} files JavaScript files to inspect.
+   * @returns {Promise<string[]>} Documentation failures.
+   */
+  async checkJavaScript(files) {
+    const failures = [];
+    for(const file of files) {
+      const source = await readFile(file, 'utf8');
+      const docEndings = new Map();
+      const tree = parse(source, {
+        ecmaVersion: 'latest',
+        sourceType: file.endsWith('.cjs') ? 'script' : 'module',
+        locations: true,
+        onComment: (isBlock, text, start, end) => {
+          if(isBlock && text.startsWith('*')) {
+            docEndings.set(end, { start, text });
+          }
         }
       });
+      this.visitJavaScriptNode(tree, source, file, docEndings, failures);
     }
-
     return failures;
+  }
+
+  /**
+   * Checks author credits and implementation documentation in C++ sources and headers.
+   * @param {string[]} files C++ files to inspect.
+   * @returns {Promise<{failures: string[], count: number}>} Diagnostics and implementation count.
+   */
+  async checkCpp(files) {
+    const failures = [];
+    let count = 0;
+    for(const file of files) {
+      const source = await readFile(file, 'utf8');
+      const label = path.relative(this.root, file);
+      const header = /^\s*\/\*\*[\s\S]*?\*\//.exec(source)?.[0] ?? '';
+      if(!/^\s*\* @file\s+\S/m.test(header) || !/^\s*\* @author\s+\S/m.test(header)) {
+        failures.push(label + ':1 needs a file description and author credit.');
+      }
+      const entries = WEBVSP_CPP_DOCUMENTATION.implementations(source);
+      count += entries.length;
+      for(const { line, name, comment, args = [], templates = [], returns } of entries) {
+        const report = (issue) => failures.push(`${label}:${line} ${name} ${issue}`);
+        if(!comment.startsWith('/**') || !/^\s*\*\s+(?:@brief\s+)?[^\s@*]/m.test(comment)) {
+          report('needs a Doxygen block with a description.');
+        }
+        for(const [tag, expected] of [['param', args], ['tparam', templates]]) {
+          const documented = [...comment.matchAll(new RegExp(`^\\s*\\* @${tag}(?:\\[[^\\]]+\\])?\\s+(\\w+)\\s+[^\\s@*]`, 'gm'))]
+            .map(([, name]) => name);
+          if(documented.join(' ') !== expected.join(' ')) {
+            report(`needs matching @${tag} descriptions in declaration order (${expected.join(', ') || 'none'}).`);
+          }
+        }
+        if(returns && !/^\s*\* @returns?\s+[^\s@*]/m.test(comment)) {
+          report('needs a @return description.');
+        }
+      }
+    }
+    return { failures, count };
   }
 }
 

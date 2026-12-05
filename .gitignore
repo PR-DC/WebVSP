@@ -2,5 +2,4 @@
 /release
 /node_modules
 /package-lock.json
-/rust/target
 /git.txt

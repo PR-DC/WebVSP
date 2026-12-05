@@ -28,8 +28,8 @@ And because WebVSP is **web-first**, you can run it **directly in a browser** - 
 ### ⚙️ Fast, Parametric Aircraft Sketching
 Create aircraft concepts using predefined, parameterized geometry (wings, fuselage, etc.) and iterate in seconds.
 
-### 🦀 Rust/WebAssembly Performance
-A Rust/WASM core powers geometry updates while keeping the UI responsive.
+### WebAssembly Geometry
+WebAssembly powers geometry updates. C++ generates aircraft and anthropometric human geometry and evaluates design curves. Desktop and browser builds share the JavaScript renderer.
 
 ### 🌐 Works in the Browser (No Install)
 Open WebVSP and start sketching immediately, ideal for classrooms, quick reviews, and lightweight workflows.
@@ -74,29 +74,18 @@ Grab the latest installer/portable build from the repo’s **Releases** page:
 
 ---
 
+### Text models and command-line previews
+
+WebVSP projects are editable JSON. Use the CLI to validate a project, render a PNG preview, or export visible geometry to GLB. The same commands work from a checkout and from the installed desktop executable. See the [authoring guide](docs/model-format.md) and [model properties](docs/model-properties.md).
+
 ## 🛠️ Build from Source
 
 ### ✅ Prerequisites
 
 - Node.js + npm (recommended: LTS) 🟩
-- Rust toolchain (stable) 🦀
-- wasm-pack 🧩
+- Emscripten SDK for the C++ WebAssembly module
 
-Install Rust (if needed):
-
-- 👉 https://www.rust-lang.org/tools/install
-
-Install wasm-pack:
-
-```bash
-cargo install wasm-pack
-````
-
-Add WASM target (if needed):
-
-```bash
-rustup target add wasm32-unknown-unknown
-```
+Activate Emscripten using its SDK environment script before building. On Windows, set `EMSDK` to the SDK directory and make Python available on `PATH`, or point `EMSDK_PYTHON` to the SDK's Python executable.
 
 ### ▶️ Build & Run (Desktop)
 
@@ -111,6 +100,12 @@ npm run dev
 ```bash
 npm run build:web
 ```
+
+### Geometry tests
+
+Run `npm test` to build and exercise the Electron editor through its GUI. The suite checks editor inputs, compares rendered topology and coordinates against the [frozen shape reference](tester/fixtures/shape-baseline.json), and exercises file round trips and session recovery. Its control inventory and case results are written to `dist/test-result.json`.
+
+Run `npm run test:web` for browser fullscreen, geometry creation, project Save and Open, and mesh downloads. Run `npm run test:packaged` after building the unpacked Windows application to check the packaged editor through its GUI. Set `WEBVSP_GUI_FILTER` to part of a workflow name to rerun matching desktop workflows.
 
 ---
 

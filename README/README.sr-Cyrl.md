@@ -28,8 +28,8 @@ WebVSP је **web-first**, **WebAssembly‑погоњени** едитор ге�
 ### ⚙️ Брзо, параметарско скицирање летелица
 Креирајте концепте летелица користећи предефинисану, параметризовану геометрију (крила, труп итд.) и прођите кроз инсталације за неколико секунди.
 
-### 🦀 Rust/WebAssembly перформансе
-Rust/WASM језгро програма покреће ажурирања геометрије док интерфејс остаје респонзиван.
+### C++ и WebAssembly
+C++ језгро ажурира геометрију преко WebAssembly-ја.
 
 ### 🌐 Ради у прегледачу (без инсталације)
 Отворите WebVSP и одмах крените са скицирањем, идеално за учионице, брзе прегледе и токове рада.
@@ -79,24 +79,7 @@ WebVSP је тренутно **alpha** фази 🧪 — употребљив з
 ### ✅ Предуслови
 
 - Node.js + npm (препоручено: LTS) 🟩
-- Rust (стабилан) 🦀
-- wasm-pack 🧩
-
-Инсталирајте Rust (ако је потребно):
-
-- 👉 https://www.rust-lang.org/tools/install
-
-Инсталирајте wasm-pack:
-
-```bash
-cargo install wasm-pack
-````
-
-Додајте WASM target (ако је потребно):
-
-```bash
-rustup target add wasm32-unknown-unknown
-```
+- [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) (C++ / WebAssembly)
 
 ### ▶️ Компајлирање и покретање (Desktop)
 

@@ -10,7 +10,11 @@ import { copyFile, mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path';
 
 const projectRoot = path.resolve(process.cwd());
-const distDir = path.join(projectRoot, 'dist', 'renderer');
+const target = process.argv[2] ?? 'renderer';
+if(target !== 'renderer' && target !== 'web') {
+  throw new Error('Expected an asset target of renderer or web.');
+}
+const distDir = path.join(projectRoot, 'dist', target);
 const srcHtml = path.join(projectRoot, 'src', 'renderer', 'index.html');
 const destHtml = path.join(distDir, 'index.html');
 const srcCss = path.join(projectRoot, 'src', 'renderer', 'styles.css');
@@ -173,6 +177,14 @@ await mkdir(linesDir, { recursive: true });
 await copyFile(srcHtml, destHtml);
 await copyFile(srcCss, destCss);
 await Promise.all(iconFiles.map((file) => copyFile(path.join(iconDir, file), path.join(destIconDir, file))));
+if(target === 'web') {
+  const appIcons = path.join(projectRoot, 'icons');
+  const output = path.join(distDir, 'icons');
+  await mkdir(output, { recursive: true });
+  const entries = await readdir(appIcons, { withFileTypes: true });
+  await Promise.all(entries.filter((entry) => entry.isFile()).map(({ name }) =>
+    copyFile(path.join(appIcons, name), path.join(output, name))));
+}
 await Promise.all(imgFiles.map((file) => copyFile(path.join(imgDir, file), path.join(destImgDir, file))));
 await copyFile(pickrJsSrc, pickrJsDest);
 await copyFile(pickrCssSrc, pickrCssDest);
@@ -227,7 +239,7 @@ const tunedViewHelper = viewHelperSource
   );
 await writeFile(viewHelperDest, tunedViewHelper);
 
-const humanDataSrc = path.join(projectRoot, 'rust', 'assets', 'human_data');
+const humanDataSrc = path.join(projectRoot, 'src', 'renderer', 'assets', 'human_data');
 const humanDataDest = path.join(distDir, 'assets', 'human_data');
 await mkdir(humanDataDest, { recursive: true });
 const humanDataFiles = await readdir(humanDataSrc);

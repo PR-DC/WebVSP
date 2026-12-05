@@ -28,8 +28,8 @@ Y porque WebVSP es **web-first**, puedes ejecutarlo **directamente en un navegad
 ### ⚙️ Bocetado aeronáutico paramétrico y rápido
 Crea conceptos de aeronaves usando geometría predefinida y parametrizada (alas, fuselaje, etc.) e itera en segundos.
 
-### 🦀 Rendimiento Rust/WebAssembly
-Un núcleo Rust/WASM impulsa las actualizaciones de geometría manteniendo la interfaz ágil.
+### C++ y WebAssembly
+El motor en C++ actualiza la geometría mediante WebAssembly.
 
 ### 🌐 Funciona en el navegador (sin instalación)
 Abre WebVSP y empieza a bocetar inmediatamente, ideal para aulas, revisiones rápidas y flujos de trabajo ligeros.
@@ -79,24 +79,7 @@ Obtén el último instalador/portable desde la página de **Releases** del repo:
 ### ✅ Requisitos previos
 
 - Node.js + npm (recomendado: LTS) 🟩
-- Toolchain de Rust (estable) 🦀
-- wasm-pack 🧩
-
-Instala Rust (si es necesario):
-
-- 👉 https://www.rust-lang.org/tools/install
-
-Instala wasm-pack:
-
-```bash
-cargo install wasm-pack
-````
-
-Agrega el target WASM (si es necesario):
-
-```bash
-rustup target add wasm32-unknown-unknown
-```
+- [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) (C++ / WebAssembly)
 
 ### ▶️ Compilar y ejecutar (escritorio)
 
