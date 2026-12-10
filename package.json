@@ -29,7 +29,7 @@
     "dist": "npm run clean:release && electron-builder --win",
     "dist:portable": "npm run clean:release && electron-builder --win portable",
     "start": "electron .",
-    "cli": "node src/cli.js",
+    "cli": "node js/cli.js",
     "build:model-schema": "node scripts/generate-model-schema.mjs",
     "check:model-schema": "node scripts/generate-model-schema.mjs --check"
   },
@@ -43,36 +43,37 @@
     "files": [
       "dist/main/**",
       "dist/renderer/**",
+      "dist/model.schema.json",
       "package.json",
-      "icons/**"
+      "assets/**"
     ],
     "compression": "maximum",
     "mac": {
       "category": "public.app-category.utilities",
-      "icon": "icons/icon.icns",
+      "icon": "assets/icons/icon.icns",
       "target": "dmg"
     },
     "win": {
-      "icon": "icons/icon.ico",
+      "icon": "assets/icons/icon.ico",
       "target": "nsis"
     },
     "linux": {
-      "icon": "icons/",
+      "icon": "assets/icons/",
       "target": "AppImage"
     },
     "portable": {
-      "splashImage": "icons/splash.bmp"
+      "splashImage": "assets/icons/splash.bmp"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": true,
       "allowToChangeInstallationDirectory": true,
-      "installerIcon": "icons/nsis_in_icon.ico",
-      "uninstallerIcon": "icons/nsis_un_icon.ico",
-      "installerHeader": "img/nsis_in_header.bmp",
-      "installerHeaderIcon": "icons/icon.ico",
-      "installerSidebar": "img/nsis_in_welcom.bmp",
-      "uninstallerSidebar": "img/nsis_un_welcom.bmp",
+      "installerIcon": "assets/icons/nsis_in_icon.ico",
+      "uninstallerIcon": "assets/icons/nsis_un_icon.ico",
+      "installerHeader": "assets/img/nsis_in_header.bmp",
+      "installerHeaderIcon": "assets/icons/icon.ico",
+      "installerSidebar": "assets/img/nsis_in_welcom.bmp",
+      "uninstallerSidebar": "assets/img/nsis_un_welcom.bmp",
       "uninstallDisplayName": "WebVSP ${version}",
       "shortcutName": "WebVSP",
       "language": "1033",
@@ -106,14 +107,14 @@
   },
   "type": "module",
   "bin": {
-    "webvsp": "src/cli.js"
+    "webvsp": "js/cli.js"
   },
   "files": [
     "dist/main",
     "dist/renderer",
-    "src/cli.js",
-    "src/project-validation.js",
-    "src/model.schema.json",
-    "icons"
+    "js/cli.js",
+    "js/project-validation.js",
+    "model.schema.json",
+    "assets"
   ]
 }

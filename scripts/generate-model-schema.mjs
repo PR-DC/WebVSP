@@ -5,8 +5,8 @@
  */
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { WEBVSP_CLI } from '../src/cli.js';
-import * as defaults from '../src/renderer/geometry/geometry-defaults.js';
+import { WEBVSP_CLI } from '../js/cli.js';
+import * as defaults from '../js/geometry/geometry-defaults.js';
 
 /** Converts the JSON-compatible model typedefs to a portable JSON Schema. */
 class WEBVSP_MODEL_SCHEMA {
@@ -22,6 +22,7 @@ class WEBVSP_MODEL_SCHEMA {
     XFormParams: defaults.xformDefaults,
     SymmetryParams: defaults.xformDefaults.symmetry,
     FuselageDesignParams: defaults.fuselageDesignDefaults,
+    RocketBodyDesignParams: defaults.rocketBodyDesignDefaults,
     BoxDesignParams: defaults.boxDesignDefaults,
     ConeDesignParams: defaults.coneDesignDefaults,
     DiskDesignParams: defaults.diskDesignDefaults,
@@ -50,7 +51,7 @@ class WEBVSP_MODEL_SCHEMA {
    */
   async run(check) {
     for(const name of ['types.js', 'geometry/geometry-types.js', 'ui/geometry-browser-panel.js']) {
-      const file = new URL('../src/renderer/' + name, import.meta.url);
+      const file = new URL('../js/' + name, import.meta.url);
       const text = await readFile(file, 'utf8');
       const blocks = text.matchAll(/\/\*\*\s*\n([\s\S]*?)\*\//g);
       for(const [, block] of blocks) {
@@ -72,7 +73,7 @@ class WEBVSP_MODEL_SCHEMA {
       definitions: this.definitions
     };
     const files = [
-      ['../src/model.schema.json', JSON.stringify(result, null, 2) + '\n'],
+      ['../model.schema.json', JSON.stringify(result, null, 2) + '\n'],
       ['../docs/model-format.md', this.formatGuide()],
       ['../docs/model-properties.md', this.propertyReference()]
     ];
@@ -104,7 +105,7 @@ class WEBVSP_MODEL_SCHEMA {
       'A `.wvsp` file is a UTF-8 JSON project. Save a project in WebVSP to get a starting point you can edit as text.',
       '',
       '- [Model properties](model-properties.md) documents fields, units, constraints, and editor defaults.',
-      '- [JSON Schema](../src/model.schema.json) provides validation and completion in editors that support JSON Schema.',
+      '- [JSON Schema](../model.schema.json) provides validation and completion in editors that support JSON Schema.',
       '',
       '## Project structure',
       '',
@@ -154,7 +155,7 @@ class WEBVSP_MODEL_SCHEMA {
       '# WebVSP model properties',
       '',
       'See [the model format guide](model-format.md) for authoring and CLI examples.',
-      'The [JSON Schema](../src/model.schema.json) provides these definitions for editors and scripts.',
+      'The [JSON Schema](../model.schema.json) provides these definitions for editors and scripts.',
       'The defaults column shows typical editor seed values. See the guide for rules on omitting fields.'
     ];
     for(const [name, schema] of Object.entries(this.definitions)) {

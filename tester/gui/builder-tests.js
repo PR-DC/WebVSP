@@ -71,6 +71,94 @@ export const builderTests = [
     gui.closeTo(mesh.boundingBox.max.x, 14, 'Rendered fuselage length');
   }],
 
+  ['Fuselage rectangle-to-circle loft keeps section symmetry and node correspondence', async (gui) => {
+    const { id } = await gui.add('fuselage');
+    gui.tab('xsec');
+    gui.enter('#xsec-index', 2);
+    gui.choose('#xsec-type', 'rectangle');
+    await gui.editPair('#xsec-width', 2, 2, () => {
+      const state = gui.app.geometry.getFuselageXSecState(id);
+      return state.sections[state.activeIndex].shape.width;
+    });
+    await gui.editPair('#xsec-height', 2, 2, () => {
+      const state = gui.app.geometry.getFuselageXSecState(id);
+      return state.sections[state.activeIndex].shape.height;
+    });
+    await gui.editPair('#xsec-utess', 2, 2, () => {
+      const state = gui.app.geometry.getFuselageXSecState(id);
+      return state.sections[state.activeIndex].sectUTess;
+    });
+
+    gui.enter('#xsec-index', 3);
+    gui.choose('#xsec-type', 'circle');
+    await gui.editPair('#xsec-width', 2, 2, () => {
+      const state = gui.app.geometry.getFuselageXSecState(id);
+      return state.sections[state.activeIndex].shape.width;
+    });
+
+    const state = gui.app.geometry.getFuselageXSecState(id);
+    const design = gui.app.geometry.getFuselageDesignParams(id);
+    const mesh = await gui.validMesh(id, 'fuselage rectangle-to-circle loft');
+    const position = mesh.getAttribute('position');
+    const collectRing = (x) => {
+      let distance = Number.POSITIVE_INFINITY;
+      const ring = [];
+      for(let vertex = 0; vertex < position.count; vertex += 1) {
+        const currentDistance = Math.abs(position.getX(vertex) - x);
+        if(currentDistance < distance - 1.0e-5) {
+          distance = currentDistance;
+          ring.length = 0;
+        }
+        if(Math.abs(currentDistance - distance) < 1.0e-5) {
+          ring.push([position.getY(vertex), position.getZ(vertex)]);
+        }
+      }
+      return ring;
+    };
+    const firstX = state.sections[1].xLoc * design.length;
+    const secondX = state.sections[2].xLoc * design.length;
+    const rectangleRing = collectRing(firstX);
+    const circleRing = collectRing(secondX);
+    const midpointRing = collectRing((firstX + secondX) * 0.5);
+    const distanceToSegment = (point, start, end) => {
+      const dx = end[0] - start[0];
+      const dz = end[1] - start[1];
+      const lengthSquared = dx * dx + dz * dz;
+      const t = lengthSquared > 0
+        ? Math.max(0, Math.min(1, ((point[0] - start[0]) * dx + (point[1] - start[1]) * dz) / lengthSquared))
+        : 0;
+      return Math.hypot(point[0] - (start[0] + t * dx), point[1] - (start[1] + t * dz));
+    };
+    const boundaryDistance = (ring, point) => Math.min(...ring.map((start, index) =>
+      distanceToSegment(point, start, ring[(index + 1) % ring.length])));
+    const assertSymmetric = (ring, label) => {
+      gui.ok(ring.length > 8, label + ' is missing perimeter samples');
+      ring.forEach(([y, z]) => {
+        gui.ok(boundaryDistance(ring, [-y, z]) < 2.0e-3 && boundaryDistance(ring, [y, -z]) < 2.0e-3,
+          label + ' is symmetric about both section axes at [' + y + ', ' + z + ']' +
+            ' (mirrors ' + boundaryDistance(ring, [-y, z]) + ', ' + boundaryDistance(ring, [y, -z]) + ')');
+      });
+    };
+    assertSymmetric(rectangleRing, 'Rectangle station');
+    assertSymmetric(circleRing, 'Circle station');
+    assertSymmetric(midpointRing, 'Rectangle-to-circle midpoint');
+
+    const rectangleCorners = new Set();
+    gui.ok(rectangleRing.some(([y, z]) => Math.abs(y + 1) < 2.0e-4 && Math.abs(z) < 2.0e-4),
+      'Rectangle station retains its opposite center landmark');
+    rectangleRing.forEach(([y, z]) => {
+      gui.ok(Math.min(Math.abs(Math.abs(y) - 1), Math.abs(Math.abs(z) - 1)) < 2.0e-4,
+        'Rectangle station contains only its four straight edges');
+      if(Math.abs(Math.abs(y) - 1) < 2.0e-4 && Math.abs(Math.abs(z) - 1) < 2.0e-4) {
+        rectangleCorners.add(Math.sign(y) + ':' + Math.sign(z));
+      }
+    });
+    gui.equal(rectangleCorners.size, 4, 'Rectangle station retains all mandatory corner nodes');
+    circleRing.forEach(([y, z]) => {
+      gui.closeTo(Math.hypot(y, z), 1, 'Circle station remains circular', 1.0e-2);
+    });
+  }],
+
   ['Body of revolution diameter and angle controls rebuild its surface', async (gui) => {
     const { id } = await gui.add('bor');
     gui.tab('design');

@@ -15,14 +15,15 @@ class WEBVSP_SOURCE_BUILD {
    * @param {string} target Distribution target.
    */
   async run(target) {
+    const mainFiles = ['cli.js', 'json-ipc.js', 'main.js', 'preload.js', 'preview.js', 'project-validation.js'];
     if(target === 'main') {
       const destination = path.join('dist', 'main');
+      const schemaDestination = path.join('dist', 'model.schema.json');
       await mkdir(destination, { recursive: true });
-      const entries = await readdir('src', { withFileTypes: true });
-      await Promise.all(entries.filter((entry) => entry.isFile() && (/\.[cm]?js$/.test(entry.name) || entry.name === 'model.schema.json'))
-        .map((entry) => copyFile(path.join('src', entry.name), path.join(destination, entry.name))));
+      await Promise.all(mainFiles.map((name) => copyFile(path.join('js', name), path.join(destination, name))));
+      await copyFile('model.schema.json', schemaDestination);
     } else if(target === 'renderer' || target === 'web') {
-      await this.copyModules(path.join('src', 'renderer'), path.join('dist', target));
+      await this.copyModules('js', path.join('dist', target), new Set(mainFiles));
     } else {
       throw new Error('Expected a build target of main, renderer, or web.');
     }
@@ -33,7 +34,7 @@ class WEBVSP_SOURCE_BUILD {
    * @param {string} source Source directory.
    * @param {string} destination Distribution directory.
    */
-  async copyModules(source, destination) {
+  async copyModules(source, destination, excludedFiles = new Set()) {
     const entries = await readdir(source, { withFileTypes: true });
     await mkdir(destination, { recursive: true });
     await Promise.all(entries.map(async (entry) => {
@@ -41,7 +42,7 @@ class WEBVSP_SOURCE_BUILD {
       const to = path.join(destination, entry.name);
       if(entry.isDirectory()) {
         await this.copyModules(from, to);
-      } else if(entry.isFile() && entry.name.endsWith('.js')) {
+      } else if(entry.isFile() && entry.name.endsWith('.js') && !excludedFiles.has(entry.name)) {
         await copyFile(from, to);
       }
     }));

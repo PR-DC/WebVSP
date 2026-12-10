@@ -14,6 +14,6 @@ WebVSP is a parametric geometry editor for aircraft concept sketching. The deskt
 
 - Treat `.wvsp` files as versioned JSON. Preserve the ability to load historical projects when changing serialization. Document saved fields, units, and constraints in the model JSDoc. Run `npm run build:model-schema` to update the JSON Schema and property reference.
 - Put host file I/O, command-line handling, and Electron window management in the desktop host. Keep mesh generation and camera behavior in their existing geometry and scene modules.
-- Add user-visible editor text to the translation dictionaries in `src/renderer/i18n`. Use `npm run check:translations` when editing them.
+- Add user-visible editor text to the translation dictionaries in `js/i18n`. Use `npm run check:translations` when editing them.
 - Use `npm test` for the Electron GUI suite and `npm run test:web` for browser-only controls. Drive geometry changes through rendered controls and compare the resulting mesh or saved project. Use `npm run build` or `npm run build:web` for distribution output, and verify CLI previews with the compiled WASM modules.
 - Exercise user-facing entry points and use existing injectable boundaries where useful. Keep generated output, local settings, and temporary files out of commits. This guidance belongs in the public source repository and stays outside the application distributions.

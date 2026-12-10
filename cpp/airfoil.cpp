@@ -182,6 +182,13 @@ std::vector<Point> sample_airfoil(std::size_t divisions, Thickness thickness, Ca
       section[divisions + i] = {x + dx, y - dz};
     }
   }
+  // A blunt trailing edge has two distinct endpoints. Close it with the
+  // physical trailing-edge segment so every airfoil remains a closed section
+  // and the shared node resampler can retain its extrema and landmarks.
+  if(std::abs(section.front()[0] - section.back()[0]) > 1.0e-6f
+    || std::abs(section.front()[1] - section.back()[1]) > 1.0e-6f) {
+    section.push_back(section.front());
+  }
   return section;
 }
 

@@ -109,7 +109,7 @@ export const editorTests = [
       gui.equal(read().symmetry[key], false, 'Planar symmetry removed for ' + plane);
     }
     for(const axis of ['x', 'y', 'z', 'none']) {
-      gui.click('input[name="sym-axial-axis"][value="' + axis + '"]');
+      gui.click('#sym-axial-' + axis);
       gui.equal(read().symmetry.axialAxis, axis, 'Axial symmetry axis');
       if(axis === 'x') {
         await gui.editPair('#sym-axial-n', 3, 4, () => read().symmetry.axialCount);
@@ -119,6 +119,12 @@ export const editorTests = [
       }
     }
     gui.equal(rendered().length, 1, 'Mesh count with symmetry disabled');
+    gui.contextMenu('#xform-xloc');
+    gui.click('#input-context-reset');
+    gui.closeTo(read().xLoc, 0, 'Shared xform reset');
+    gui.contextMenu('#sym-axial-x');
+    gui.click('#input-context-reset');
+    gui.equal(read().symmetry.axialAxis, 'none', 'Shared radio reset');
   }],
 
   ['Mass tab updates density, shell properties, and all specified mass fields', async (gui) => {

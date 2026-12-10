@@ -6,7 +6,7 @@
  * @version 0.1.0
  */
 
-import { copyFile, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const projectRoot = path.resolve(process.cwd());
@@ -15,24 +15,15 @@ if(target !== 'renderer' && target !== 'web') {
   throw new Error('Expected an asset target of renderer or web.');
 }
 const distDir = path.join(projectRoot, 'dist', target);
-const srcHtml = path.join(projectRoot, 'src', 'renderer', 'index.html');
+const srcHtml = path.join(projectRoot, 'js', 'index.html');
 const destHtml = path.join(distDir, 'index.html');
-const srcCss = path.join(projectRoot, 'src', 'renderer', 'styles.css');
+const srcCss = path.join(projectRoot, 'js', 'styles.css');
 const destCss = path.join(distDir, 'styles.css');
 const vendorDir = path.join(distDir, 'vendor');
-const iconDir = path.join(projectRoot, 'src', 'renderer', 'assets', 'icons');
+const iconDir = path.join(projectRoot, 'assets', 'icons');
 const destIconDir = path.join(distDir, 'assets', 'icons');
-const iconFiles = [
-  'layout-grid.svg',
-  'hard-drive.svg',
-  'settings.svg',
-  'info.svg',
-  'support.svg',
-  'github.svg',
-  'eye.svg',
-  'eye-off.svg'
-];
-const imgDir = path.join(projectRoot, 'src', 'renderer', 'assets', 'img');
+const iconFiles = (await readdir(iconDir)).filter((file) => file !== 'splash.bmp');
+const imgDir = path.join(projectRoot, 'assets', 'img');
 const destImgDir = path.join(distDir, 'assets', 'img');
 const imgFiles = ['icon.svg', 'og-image.png'];
 const pickrJsSrc = path.join(projectRoot, 'node_modules', '@simonwep', 'pickr', 'dist', 'pickr.min.js');
@@ -178,7 +169,7 @@ await copyFile(srcHtml, destHtml);
 await copyFile(srcCss, destCss);
 await Promise.all(iconFiles.map((file) => copyFile(path.join(iconDir, file), path.join(destIconDir, file))));
 if(target === 'web') {
-  const appIcons = path.join(projectRoot, 'icons');
+  const appIcons = path.join(projectRoot, 'assets', 'icons');
   const output = path.join(distDir, 'icons');
   await mkdir(output, { recursive: true });
   const entries = await readdir(appIcons, { withFileTypes: true });
@@ -193,23 +184,6 @@ await copyFile(driverJsSrc, driverJsDest);
 await copyFile(threeModuleSrc, threeModuleDest);
 await copyFile(threeCoreSrc, threeCoreDest);
 await copyFile(orbitSrc, orbitDest);
-await copyFile(effectComposerSrc, effectComposerDest);
-await copyFile(renderPassSrc, renderPassDest);
-await copyFile(outlinePassSrc, outlinePassDest);
-await copyFile(passSrc, passDest);
-await copyFile(shaderPassSrc, shaderPassDest);
-await copyFile(maskPassSrc, maskPassDest);
-await copyFile(copyShaderSrc, copyShaderDest);
-await copyFile(bufferGeometryUtilsSrc, bufferGeometryUtilsDest);
-await copyFile(line2Src, line2Dest);
-await copyFile(lineSegments2Src, lineSegments2Dest);
-await copyFile(lineSegmentsGeometrySrc, lineSegmentsGeometryDest);
-await copyFile(lineMaterialSrc, lineMaterialDest);
-await copyFile(lineGeometrySrc, lineGeometryDest);
-await copyFile(stlExporterSrc, stlExporterDest);
-await copyFile(gltfExporterSrc, gltfExporterDest);
-await copyFile(stlLoaderSrc, stlLoaderDest);
-await copyFile(gltfLoaderSrc, gltfLoaderDest);
 const viewHelperSource = await readFile(viewHelperSrc, 'utf8');
 const tunedViewHelper = viewHelperSource
   .replace("const color4 = new Color( '#000000' );", "const color4 = new Color( '#2b3540' );")
@@ -238,8 +212,24 @@ const tunedViewHelper = viewHelperSource
     'mouse.y = - ( ( event.clientY - offsetY ) / dim ) * 2 + 1;'
   );
 await writeFile(viewHelperDest, tunedViewHelper);
-
-const humanDataSrc = path.join(projectRoot, 'src', 'renderer', 'assets', 'human_data');
+await copyFile(effectComposerSrc, effectComposerDest);
+await copyFile(renderPassSrc, renderPassDest);
+await copyFile(outlinePassSrc, outlinePassDest);
+await copyFile(passSrc, passDest);
+await copyFile(shaderPassSrc, shaderPassDest);
+await copyFile(maskPassSrc, maskPassDest);
+await copyFile(copyShaderSrc, copyShaderDest);
+await copyFile(bufferGeometryUtilsSrc, bufferGeometryUtilsDest);
+await copyFile(line2Src, line2Dest);
+await copyFile(lineSegments2Src, lineSegments2Dest);
+await copyFile(lineSegmentsGeometrySrc, lineSegmentsGeometryDest);
+await copyFile(lineMaterialSrc, lineMaterialDest);
+await copyFile(lineGeometrySrc, lineGeometryDest);
+await copyFile(stlExporterSrc, stlExporterDest);
+await copyFile(gltfExporterSrc, gltfExporterDest);
+await copyFile(stlLoaderSrc, stlLoaderDest);
+await copyFile(gltfLoaderSrc, gltfLoaderDest);
+const humanDataSrc = path.join(projectRoot, 'assets', 'human_data');
 const humanDataDest = path.join(distDir, 'assets', 'human_data');
 await mkdir(humanDataDest, { recursive: true });
 const humanDataFiles = await readdir(humanDataSrc);
@@ -269,6 +259,7 @@ console.log(`Copied ${gltfLoaderSrc} -> ${gltfLoaderDest}`);
 console.log(`Copied ${threeModuleSrc} -> ${threeModuleDest}`);
 console.log(`Copied ${threeCoreSrc} -> ${threeCoreDest}`);
 console.log(`Copied ${orbitSrc} -> ${orbitDest}`);
+console.log(`Copied ${viewHelperSrc} -> ${viewHelperDest}`);
 console.log(`Copied ${effectComposerSrc} -> ${effectComposerDest}`);
 console.log(`Copied ${renderPassSrc} -> ${renderPassDest}`);
 console.log(`Copied ${outlinePassSrc} -> ${outlinePassDest}`);
@@ -282,4 +273,3 @@ console.log(`Copied ${lineSegments2Src} -> ${lineSegments2Dest}`);
 console.log(`Copied ${lineSegmentsGeometrySrc} -> ${lineSegmentsGeometryDest}`);
 console.log(`Copied ${lineMaterialSrc} -> ${lineMaterialDest}`);
 console.log(`Copied ${lineGeometrySrc} -> ${lineGeometryDest}`);
-console.log(`Copied ${viewHelperSrc} -> ${viewHelperDest}`);

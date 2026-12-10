@@ -43,7 +43,10 @@ std::vector<Point> sample_ellipse(std::size_t divisions, float thickness, float 
 }
 
 /**
- * Samples a rectangle with circular corners, preserving its trailing seam.
+ * Samples a rectangle with circular corners, preserving the right-side midpoint
+ * as the trailing seam used by ellipse-like profiles. Keeping this seam and
+ * winding consistent is required when a loft interpolates a rectangle into a
+ * circle or another cross-section family.
  * @param divisions Requested subdivision count.
  * @param thickness Height-to-width ratio.
  * @param radius Normalized corner radius.
@@ -52,35 +55,50 @@ std::vector<Point> sample_ellipse(std::size_t divisions, float thickness, float 
 std::vector<Point> sample_rectangle(std::size_t divisions, float thickness, float radius) {
   const auto height = 0.5f * thickness;
   const auto r = std::clamp(radius, 0.0f, std::min(0.5f, height));
-  const auto steps = (divisions + 3) / 4;
-  const auto arc_steps = std::max(steps, std::size_t{2});
+  const auto pieces = r <= 1.0e-6f ? std::size_t{6} : std::size_t{9};
+  // Keep an interior sample beside every rounded junction so the shared
+  // structural-node detector can identify the junction even at low U.
+  const auto subdivisions = std::max(divisions, r <= 1.0e-6f ? pieces : pieces * 2);
+  const auto base = subdivisions / pieces;
+  const auto remainder = subdivisions % pieces;
   std::vector<Point> points;
-  const auto line = [&](Point a, Point b, bool include_start = false) {
-    for(std::size_t i = include_start ? 0 : 1; i <= steps; ++i) {
-      const auto t = static_cast<float>(i) / steps;
+  const auto line = [&](Point a, Point b, std::size_t count) {
+    for(std::size_t i = 1; i <= count; ++i) {
+      const auto t = static_cast<float>(i) / count;
       points.push_back({a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t});
     }
   };
-  const auto arc = [&](Point center, float from, float to) {
-    for(std::size_t i = 1; i <= arc_steps; ++i) {
-      const auto theta = from + (to - from) * static_cast<float>(i) / arc_steps;
+  const auto arc = [&](Point center, float from, float to, std::size_t count) {
+    for(std::size_t i = 1; i <= count; ++i) {
+      const auto theta = from + (to - from) * static_cast<float>(i) / count;
       points.push_back({center[0] + r * std::cos(theta), center[1] + r * std::sin(theta)});
     }
   };
   if(r <= 1.0e-6f) {
-    line({1, -height}, {0, -height}, true);
-    line({0, -height}, {0, height});
-    line({0, height}, {1, height});
-    line({1, height}, {1, -height});
+    const std::array<std::pair<Point, Point>, 6> segments{{
+      {{1, 0}, {1, height}}, {{1, height}, {0, height}},
+      {{0, height}, {0, 0}}, {{0, 0}, {0, -height}},
+      {{0, -height}, {1, -height}}, {{1, -height}, {1, 0}}
+    }};
+    points.push_back(segments.front().first);
+    for(std::size_t piece = 0; piece < segments.size(); ++piece) {
+      const auto count = base + (piece < remainder ? 1 : 0);
+      line(segments[piece].first, segments[piece].second, count);
+    }
   } else {
-    line({1 - r, -height}, {r, -height}, true);
-    arc({r, -height + r}, -pi / 2, -pi);
-    line({0, -height + r}, {0, height - r});
-    arc({r, height - r}, pi, pi / 2);
-    line({r, height}, {1 - r, height});
-    arc({1 - r, height - r}, pi / 2, 0);
-    line({1, height - r}, {1, -height + r});
-    arc({1 - r, -height + r}, 0, -pi / 2);
+    points.push_back({1, 0});
+    const auto line_count = [&](std::size_t piece) {
+      return base + (piece < remainder ? 1 : 0);
+    };
+    line({1, 0}, {1, height - r}, line_count(0));
+    arc({1 - r, height - r}, 0, pi / 2, line_count(1));
+    line({1 - r, height}, {r, height}, line_count(2));
+    arc({r, height - r}, pi / 2, pi, line_count(3));
+    line({0, height - r}, {0, -height + r}, line_count(4));
+    arc({r, -height + r}, pi, 3 * pi / 2, line_count(5));
+    line({r, -height}, {1 - r, -height}, line_count(6));
+    arc({1 - r, -height + r}, -pi / 2, 0, line_count(7));
+    line({1, -height + r}, {1, 0}, line_count(8));
   }
   if(points.front() != points.back()) {
     points.push_back(points.front());
@@ -102,11 +120,12 @@ void close_loop(std::vector<Point>& points) {
 }
 
 /**
- * Resamples a wedge with optional flats and parabolic camber by arc length.
+ * Samples a wedge with optional flats and parabolic camber while retaining its vertices.
+ * @param divisions Requested perimeter subdivisions.
  * @param params Wedge thickness, flat and camber settings.
  * @return Normalized perimeter of the wedge section.
  */
-std::vector<Point> sample_wedge(const ProfileParams& params) {
+std::vector<Point> sample_wedge(std::size_t divisions, const ProfileParams& params) {
   const auto half = 0.5f * std::max(params.thickness, 0.0f);
   const auto upper = std::clamp(params.thickness_loc, 0.0f, 1.0f);
   const auto lower = params.wedge_symmetric ? upper : std::clamp(params.wedge_lower_loc, 0.0f, 1.0f);
@@ -128,32 +147,25 @@ std::vector<Point> sample_wedge(const ProfileParams& params) {
   }
   close_loop(corners);
 
-  std::vector<float> lengths(corners.size());
-  for(std::size_t i = 1; i < corners.size(); ++i) {
-    const auto dx = corners[i][0] - corners[i - 1][0];
-    const auto dz = corners[i][1] - corners[i - 1][1];
-    lengths[i] = lengths[i - 1] + std::sqrt(dx * dx + dz * dz);
-  }
-  const auto total = lengths.back();
-  if(total < epsilon) {
+  if(corners.size() < 2) {
     return corners;
   }
-  const auto count = std::max<std::size_t>(16, (corners.size() - 1) * 8);
+  const auto segments = corners.size() - 1;
+  const auto subdivisions = std::max(divisions, segments * 2);
+  const auto base = subdivisions / segments;
+  const auto remainder = subdivisions % segments;
   std::vector<Point> result;
-  result.reserve(count + 1);
-  std::size_t segment = 0;
-  for(std::size_t i = 0; i <= count; ++i) {
-    const auto target = total * (static_cast<float>(i) / count);
-    while(segment + 2 < lengths.size() && lengths[segment + 1] < target) {
-      ++segment;
-    }
-    const auto distance = std::max(lengths[segment + 1] - lengths[segment], epsilon);
-    const auto t = std::clamp((target - lengths[segment]) / distance, 0.0f, 1.0f);
+  result.reserve(subdivisions + 1);
+  for(std::size_t segment = 0; segment < segments; ++segment) {
+    const auto count = base + (segment < remainder ? 1 : 0);
     const auto& a = corners[segment];
     const auto& b = corners[segment + 1];
-    result.push_back({a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t});
+    for(std::size_t step = 0; step < count; ++step) {
+      const auto t = static_cast<float>(step) / count;
+      result.push_back({a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t});
+    }
   }
-  close_loop(result);
+  result.push_back(corners.back());
   return result;
 }
 
@@ -250,8 +262,8 @@ std::vector<Point> build_profile(std::string_view name, std::uint32_t chord_divs
     const auto exponent = std::max(params.exponent, 0.1f);
     return sample_ellipse(divisions, name == "circle" ? 1.0f : height, 2.0f / exponent, name == "super_ellipse");
   }
-  if(name == "rounded_rectangle") {
-    return sample_rectangle(divisions, height, params.corner_radius);
+  if(name == "rectangle" || name == "rounded_rectangle") {
+    return sample_rectangle(divisions, height, name == "rectangle" ? 0.0f : params.corner_radius);
   }
   if(name == "biconvex") {
     std::vector<Point> section(divisions * 2 + 1);
@@ -267,7 +279,7 @@ std::vector<Point> build_profile(std::string_view name, std::uint32_t chord_divs
     return section;
   }
   if(name == "wedge") {
-    return sample_wedge(params);
+    return sample_wedge(divisions, params);
   }
   if(name == "ac25_773") {
     return sample_cockpit(params.cockpit_side);

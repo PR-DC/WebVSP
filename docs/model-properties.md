@@ -3,7 +3,7 @@
 # WebVSP model properties
 
 See [the model format guide](model-format.md) for authoring and CLI examples.
-The [JSON Schema](../src/model.schema.json) provides these definitions for editors and scripts.
+The [JSON Schema](../model.schema.json) provides these definitions for editors and scripts.
 The defaults column shows typical editor seed values. See the guide for rules on omitting fields.
 
 ## WvspFile
@@ -44,7 +44,7 @@ A node in the project hierarchy. Component IDs link these nodes to the geometrie
 
 Geometry kinds recognized by WebVSP. The vehicle kind is reserved for the project root.
 
-`'vehicle' \| 'wing' \| 'fuselage' \| 'box' \| 'cone' \| 'disk' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
+`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'cone' \| 'disk' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
 
 ## DisplayModeSetting
 
@@ -70,6 +70,7 @@ Parameters for the geometry node with the matching tree ID. Include only the com
 | `massProps` | `MassProps` | No | None listed | Optional component mass and geometry measurements. |
 | `wing` | `WingGeometryData` | No | None listed | Parameters for a wing node. |
 | `fuselage` | `FuselageGeometryData` | No | None listed | Parameters for a fuselage node. |
+| `rocketBody` | `RocketBodyGeometryData` | No | None listed | Parameters for a rocket-body node. |
 | `box` | `BoxGeometryData` | No | None listed | Parameters for a box node. |
 | `cone` | `ConeGeometryData` | No | None listed | Parameters for a cone node. |
 | `disk` | `DiskGeometryData` | No | None listed | Parameters for a disk node. |
@@ -287,7 +288,7 @@ Airfoil or blade profile definition. Optional settings apply only to the selecte
 
 Profile family as accepted by the mesh generator. Choose the family before setting its shape parameters.
 
-`'four_series' \| 'four_digit_mod' \| 'five_digit' \| 'five_digit_mod' \| 'six_series' \| 'one_six_series' \| 'sixteen_series' \| 'biconvex' \| 'wedge' \| 'cst_airfoil' \| 'vkt_airfoil' \| 'point' \| 'circle' \| 'ellipse' \| 'super_ellipse' \| 'rounded_rectangle' \| 'general_fuse' \| 'file_fuse' \| 'edit_curve' \| 'ac25_773' \| 'af_file'`
+`'four_series' \| 'four_digit_mod' \| 'five_digit' \| 'five_digit_mod' \| 'six_series' \| 'one_six_series' \| 'sixteen_series' \| 'biconvex' \| 'wedge' \| 'cst_airfoil' \| 'vkt_airfoil' \| 'point' \| 'circle' \| 'ellipse' \| 'super_ellipse' \| 'rectangle' \| 'rounded_rectangle' \| 'general_fuse' \| 'file_fuse' \| 'edit_curve' \| 'ac25_773' \| 'af_file'`
 
 ## SixSeriesVariant
 
@@ -347,6 +348,7 @@ A positioned cross-section station with profile and fuselage skinning.
 | `id` | `string` | Yes | None listed | Stable identifier for use by the editor. |
 | `name` | `string` | Yes | None listed | Name shown in the editor. |
 | `xLoc` | `number` | Yes | None listed | Longitudinal station position as a fraction of the fuselage length. |
+| `radius` | `number` | No | None listed | Axisymmetric rocket station radius in model units. |
 | `yLoc` | `number` | Yes | None listed | Transverse offset as a fraction of the fuselage length. |
 | `zLoc` | `number` | Yes | None listed | Vertical offset as a fraction of the fuselage length. |
 | `sectUTess` | `number` | Yes | None listed | Longitudinal subdivisions for this panel or the segment following this station. Minimum 1. |
@@ -459,6 +461,64 @@ Per-quantity links between the incoming and outgoing skin controls of a station.
 | `slew` | `boolean` | Yes | None listed | Enforce the same slew on both sides. |
 | `strength` | `boolean` | Yes | None listed | Enforce the same tangent strength on both sides. |
 | `curvature` | `boolean` | Yes | None listed | Enforce the same curvature on both sides. |
+
+## RocketBodyGeometryData
+
+Rocket body geometry with an integrated longitudinal nose profile.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `design` | `RocketBodyDesignParams` | No | None listed | Body length, tessellation, and nose-profile settings. |
+| `profile` | `RocketProfileState` | No | None listed | Dedicated longitudinal rocket profile. |
+
+## RocketBodyDesignParams
+
+Rocket body design parameters. Nose profiles use normalized axial and radial coordinates, where the profile starts at the tip (0, 0) and ends at the body radius (1, 1).
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `length` | `number` | Yes | `30` | Total rocket-body length in model length units. Greater than 0. |
+| `chordDivs` | `number` | Yes | `17` | Profile sampling divisions used by the mesh. Minimum 3. |
+| `noseU` | `number` | Yes | `24` | Nose perimeter subdivisions used by the generated nose. |
+| `noseProfile` | `'conical' \| 'ogive' \| 'elliptical' \| 'parabolic' \| 'power' \| 'haack' \| 'none' \| 'custom'` | Yes | `"conical"` | Nose profile family. |
+| `noseLengthFrac` | `number` | Yes | `0.2` | Nose length as a fraction of total body length. Greater than 0. Maximum 1. |
+| `parabolicK` | `number` | Yes | `1` | Parabolic shape parameter from 0 (conical limit) to 1 (full parabola). Minimum 0. Maximum 1. |
+| `powerExponent` | `number` | Yes | `0.7` | Exponent used by the power-law nose profile. Greater than 0. |
+| `blendMode` | `'linear' \| 'smooth' \| 'cubic'` | Yes | `"linear"` | Radius/thickness interpolation between stations. |
+| `customNoseCurveType` | `CurveType` | Yes | `"pchip"` | Interpolation/control-point mode for the custom nose profile. |
+| `customNosePoints` | `RocketNosePoint[]` | Yes | None listed | Custom normalized axial-radius points. Minimum items 2. |
+
+## RocketNosePoint
+
+One normalized point in a custom rocket nose profile.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `x` | `number` | Yes | None listed | Axial position from 0 at the tip to 1 at the shoulder. Minimum 0. Maximum 1. |
+| `radius` | `number` | Yes | None listed | Radius from 0 at the tip to 1 at the shoulder. Minimum 0. Maximum 1. |
+
+## RocketProfileState
+
+Ordered body stations forming the rocket's longitudinal profile. The generated nose is not stored here; it is created from RocketBodyDesignParams before the first station so XSec edits never modify the nose curve.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `stations` | `RocketStation[]` | Yes | None listed | Ordered longitudinal radius stations. |
+| `activeIndex` | `number` | Yes | None listed | Selected station index. |
+| `endCap` | `'open' \| 'closed'` | Yes | None listed | Whether the aft station is open or capped. |
+
+## RocketStation
+
+One axial station in a rocket profile.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | Yes | None listed | Stable station identifier. |
+| `x` | `number` | Yes | None listed | Axial position from 0 at the nose tip to 1 at the aft end. The first editable station is the nose shoulder. |
+| `radius` | `number` | Yes | None listed | Station outer radius in model units. |
+| `thickness` | `number` | Yes | None listed | Wall thickness at this station in model units. |
+| `tessellation` | `number` | Yes | None listed | Longitudinal subdivisions after this station. |
+| `shape` | `CrossSectionParams` | Yes | None listed | Cross-section profile and dimensions at this station. |
 
 ## BoxGeometryData
 

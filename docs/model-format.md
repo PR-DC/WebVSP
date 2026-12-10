@@ -5,7 +5,7 @@
 A `.wvsp` file is a UTF-8 JSON project. Save a project in WebVSP to get a starting point you can edit as text.
 
 - [Model properties](model-properties.md) documents fields, units, constraints, and editor defaults.
-- [JSON Schema](../src/model.schema.json) provides validation and completion in editors that support JSON Schema.
+- [JSON Schema](../model.schema.json) provides validation and completion in editors that support JSON Schema.
 
 ## Project structure
 

@@ -209,6 +209,37 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
     return copy_buffer(coordinates);
   });
   /**
+   * Samples a named profile using the complete packed cross-section controls.
+   * @param name Profile identifier used by the model format.
+   * @param divisions Requested subdivision count.
+   * @param input Packed 32-value cross-section controls.
+   * @param file_input Optional embedded file or edit-curve point coordinates.
+   * @return JavaScript typed array of alternating planar coordinates.
+   */
+  emscripten::function("build_cross_section_points_full", +[](const std::string& name, std::uint32_t divisions,
+    const val& input, const val& file_input) {
+    const auto parameters = emscripten::convertJSArrayToNumberVector<float>(input);
+    const auto coordinates = emscripten::convertJSArrayToNumberVector<float>(file_input);
+    std::vector<Point> file;
+    if(coordinates.size() % 2 == 0) {
+      file.reserve(coordinates.size() / 2);
+      for(std::size_t i = 1; i < coordinates.size(); i += 2) {
+        file.push_back({coordinates[i - 1], coordinates[i]});
+      }
+    }
+    auto profile = align_anisotropic(build_profile(name, divisions, read_profile_params(parameters), file));
+    const auto policy = section_node_policy(name);
+    const auto count = std::max(static_cast<std::size_t>(divisions) + 1,
+      section_required_count(profile, policy));
+    profile = resample_section(std::move(profile), count, policy);
+    std::vector<float> result;
+    result.reserve(profile.size() * 2);
+    for(const auto& [x, z] : profile) {
+      append(result, {x, z});
+    }
+    return copy_buffer(result);
+  });
+  /**
    * Copies the packed wing definition and lofts the wing in WebAssembly.
    * @param types Packed profile types in station order.
    * @param shape Packed per-section profile settings.
@@ -278,6 +309,43 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
       result.set("skinGuides", copy_buffer(mesh.guides));
     }
     return result;
+  });
+  /**
+   * Generates a true axisymmetric rocket body from longitudinal station triples.
+   * @param stations Packed X/outer-radius/inner-radius station triples.
+   * @param count Number of station triples.
+   * @param chord Circumferential tessellation count.
+   * @param closed Whether to cap the aft end with a disc or annulus.
+   * @return Indexed rocket mesh buffers.
+   */
+  emscripten::function("generate_rocket_body", +[](const val& stations, std::uint32_t count, std::uint32_t chord, bool closed) {
+    return mesh_object(generate_rocket_body(emscripten::convertJSArrayToNumberVector<float>(stations), count, chord, closed));
+  });
+  /**
+   * Generates a Rocket Body using the shared cross-section profile kernel.
+   * @param types Cross-section type IDs.
+   * @param shape Packed 32-value cross-section parameter records.
+   * @param stations Packed X/width/height/thickness records.
+   * @param count Number of station records.
+   * @param chord Circumferential tessellation count.
+   * @param closed Whether to close the aft end.
+   * @param file Flattened embedded profile coordinates.
+   * @param counts Embedded profile point counts by station.
+   * @param profiles Flattened normalized perimeter profiles by station.
+   * @param profile_counts Normalized profile point counts by station.
+   * @return Indexed shaped rocket mesh buffers.
+   */
+  emscripten::function("generate_rocket_body_sections", +[](const val& types, const val& shape,
+    const val& stations, std::uint32_t count, std::uint32_t chord, bool closed,
+    const val& file, const val& counts, const val& profiles, const val& profile_counts) {
+    return mesh_object(generate_rocket_body_sections(
+      emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
+      emscripten::convertJSArrayToNumberVector<float>(shape),
+      emscripten::convertJSArrayToNumberVector<float>(stations), count, chord, closed,
+      emscripten::convertJSArrayToNumberVector<float>(file),
+      emscripten::convertJSArrayToNumberVector<std::uint32_t>(counts),
+      emscripten::convertJSArrayToNumberVector<float>(profiles),
+      emscripten::convertJSArrayToNumberVector<std::uint32_t>(profile_counts)));
   });
   /**
    * Copies the packed blade sections, design settings and curves, then builds the propeller.

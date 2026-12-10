@@ -10,6 +10,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <optional>
+#include <string_view>
 
 namespace webvsp {
 namespace {
@@ -59,9 +62,9 @@ void normalize(std::vector<Point>& points, bool split_axes) {
   const auto dx = std::max(width, section_epsilon);
   const auto dz = split_axes ? std::max(height, section_epsilon) : dx;
   const auto center = split_axes ? (min_z + max_z) * 0.5f : 0.0f;
-  for(auto& [x, z] : points) {
-    x = (x - min_x) / dx;
-    z = (z - center) / dz;
+  for(auto& point : points) {
+    point[0] = (point[0] - min_x) / dx;
+    point[1] = (point[1] - center) / dz;
   }
 }
 
@@ -90,6 +93,609 @@ Point mix(Point a, Point b, float length, float offset) {
   return {a[0] + (b[0] - a[0]) * fraction, a[1] + (b[1] - a[1]) * fraction};
 }
 
+constexpr std::string_view section_names[] = {
+  "point", "circle", "ellipse", "super_ellipse", "rounded_rectangle", "general_fuse", "file_fuse",
+  "four_series", "six_series", "biconvex", "wedge", "edit_curve", "af_file", "cst_airfoil",
+  "vkt_airfoil", "four_digit_mod", "five_digit", "five_digit_mod", "one_six_series", "ac25_773", "rectangle"
+};
+
+/**
+ * Resolves the renderer's packed section type to its profile family name.
+ * @param type Packed cross-section type identifier.
+ * @return Profile family name, or the default family for an unknown type.
+ */
+std::string_view section_name(std::uint32_t type) {
+  return type < std::size(section_names) ? section_names[type] : "four_series";
+}
+
+/**
+ * Measures the normalized turn at one closed-polyline vertex.
+ * @param previous Previous perimeter vertex.
+ * @param current Current perimeter vertex.
+ * @param next Next perimeter vertex.
+ * @return Absolute sine of the turn angle, or zero for a collapsed edge.
+ */
+float turn_measure(Point previous, Point current, Point next) {
+  const Point incoming{current[0] - previous[0], current[1] - previous[1]};
+  const Point outgoing{next[0] - current[0], next[1] - current[1]};
+  const auto incoming_length = distance(previous, current);
+  const auto outgoing_length = distance(current, next);
+  if(incoming_length <= section_epsilon || outgoing_length <= section_epsilon) {
+    return 0;
+  }
+  return std::abs(incoming[0] * outgoing[1] - incoming[1] * outgoing[0])
+    / (incoming_length * outgoing_length);
+}
+
+/**
+ * Finds hard corners and line/arc junctions in a sampled closed perimeter.
+ * A junction is identified by a turn next to a locally straight run. Smooth
+ * curves have turns on both neighboring samples and are intentionally ignored.
+ * @param points Unique perimeter samples without the repeated seam.
+ * @return Ordered indices of structural nodes.
+ */
+std::vector<std::size_t> structural_indices(std::span<const Point> points) {
+  constexpr auto turn_epsilon = 1.0e-3f;
+  if(points.size() < 3) {
+    return {};
+  }
+  std::vector<float> turns(points.size());
+  for(std::size_t i = 0; i < points.size(); ++i) {
+    turns[i] = turn_measure(points[(i + points.size() - 1) % points.size()], points[i],
+      points[(i + 1) % points.size()]);
+  }
+  std::vector<std::size_t> result;
+  for(std::size_t i = 0; i < points.size(); ++i) {
+    if(turns[i] > turn_epsilon
+      && (turns[(i + points.size() - 1) % points.size()] <= turn_epsilon
+        || turns[(i + 1) % points.size()] <= turn_epsilon)) {
+      result.push_back(i);
+    }
+  }
+  return result;
+}
+
+/**
+ * Finds the axis-limit landmarks of a normalized perimeter.
+ * The seam is handled separately by the resampler. Keeping all four planar
+ * extrema is important for round and elliptical sections: a low-U resample
+ * must still contain the X and Z limits so a loft cannot turn a circle into
+ * an asymmetric polygon while it transitions to another section family.
+ * @param points Unique perimeter samples without the repeated seam.
+ * @return Ordered indices of the X/Z extrema.
+ */
+std::vector<std::size_t> axis_limit_indices(std::span<const Point> points) {
+  if(points.empty()) {
+    return {};
+  }
+  const auto pick = [&](auto compare) {
+    return static_cast<std::size_t>(std::distance(points.begin(),
+      std::min_element(points.begin(), points.end(), compare)));
+  };
+  std::vector<std::size_t> result;
+  result.reserve(4);
+  result.push_back(pick([](Point a, Point b) {
+    return a[0] < b[0] || (a[0] == b[0] && std::abs(a[1]) < std::abs(b[1]));
+  }));
+  result.push_back(pick([](Point a, Point b) {
+    return a[0] > b[0] || (a[0] == b[0] && std::abs(a[1]) < std::abs(b[1]));
+  }));
+  result.push_back(pick([](Point a, Point b) {
+    return a[1] < b[1] || (a[1] == b[1] && std::abs(a[0] - 0.5f) < std::abs(b[0] - 0.5f));
+  }));
+  result.push_back(pick([](Point a, Point b) {
+    return a[1] > b[1] || (a[1] == b[1] && std::abs(a[0] - 0.5f) < std::abs(b[0] - 0.5f));
+  }));
+  std::sort(result.begin(), result.end());
+  result.erase(std::unique(result.begin(), result.end()), result.end());
+  return result;
+}
+
+/**
+ * Returns seam-relative indices used as mandatory correspondence anchors.
+ * @param points Unique perimeter samples without the repeated seam.
+ * @param policy Node policy for the profile family.
+ * @return Ordered anchor indices including the seam.
+ */
+std::vector<std::size_t> anchor_indices(std::span<const Point> points, SectionNodePolicy policy) {
+  if(policy == SectionNodePolicy::none) {
+    return {};
+  }
+  // Every non-degenerate closed section keeps all four in-plane extrema.
+  // Structural families add their corners and line/arc junctions below;
+  // extrema are never optional because they define the section envelope.
+  auto features = axis_limit_indices(points);
+  if(policy == SectionNodePolicy::structural || policy == SectionNodePolicy::symmetric_structural) {
+    const auto structural = structural_indices(points);
+    features.insert(features.end(), structural.begin(), structural.end());
+    std::sort(features.begin(), features.end());
+    features.erase(std::unique(features.begin(), features.end()), features.end());
+  }
+  if(features.empty()) {
+    return {};
+  }
+  std::vector<std::size_t> anchors{0};
+  for(const auto index : features) {
+    if(index != 0 && index != anchors.back()) {
+      anchors.push_back(index);
+    }
+  }
+  return anchors;
+}
+
+/**
+ * Samples one point from a closed perimeter at an accumulated arc distance.
+ * @param points Unique perimeter samples without the repeated seam.
+ * @param cumulative Cumulative edge distances with one trailing total entry.
+ * @param total Total perimeter length.
+ * @param target Requested distance from the seam.
+ * @return Interpolated perimeter point.
+ */
+Point sample_closed_distance(std::span<const Point> points, std::span<const float> cumulative,
+  float total, float target) {
+  if(target >= total - section_epsilon) {
+    return points.front();
+  }
+  const auto upper = std::upper_bound(cumulative.begin(), cumulative.end(), target);
+  const auto cursor = std::min<std::size_t>(
+    upper == cumulative.begin() ? 0 : static_cast<std::size_t>(upper - cumulative.begin() - 1),
+    points.size() - 1);
+  const auto length = cumulative[cursor + 1] - cumulative[cursor];
+  return mix(points[cursor], points[(cursor + 1) % points.size()], length,
+    target - cumulative[cursor]);
+}
+
+/**
+ * Resamples a closed perimeter while preserving detected structural nodes.
+ * @param points Closed perimeter, with a repeated seam.
+ * @param count Requested count including the seam.
+ * @param policy Node correspondence policy for the profile family.
+ * @return Resampled perimeter, or no value when no structural nodes exist.
+ */
+std::optional<std::vector<Point>> resample_structural_section(const std::vector<Point>& points,
+  std::size_t count, SectionNodePolicy policy) {
+  if(points.size() < 4 || count < 2 || !same_point(points.front(), points.back())) {
+    return std::nullopt;
+  }
+  auto unique = points;
+  unique.pop_back();
+  if(unique.size() < 3) {
+    return std::nullopt;
+  }
+  const auto anchors = anchor_indices(unique, policy);
+  if(anchors.size() < 2 || count - 1 < anchors.size()) {
+    return std::nullopt;
+  }
+  std::vector<float> cumulative(unique.size() + 1);
+  for(std::size_t i = 0; i < unique.size(); ++i) {
+    cumulative[i + 1] = cumulative[i] + distance(unique[i], unique[(i + 1) % unique.size()]);
+  }
+  const auto total = cumulative.back();
+  if(total <= section_epsilon) {
+    return std::nullopt;
+  }
+  // Symmetric polygonal profiles need a common quarter topology. Keeping the
+  // same canonical quarter on all four sides places rectangle axis nodes at
+  // the same indices as circular profiles during a loft.
+  if(policy == SectionNodePolicy::symmetric_structural && (count - 1) % 4 == 0) {
+    const auto pick = [&](auto compare) {
+      return static_cast<std::size_t>(std::distance(unique.begin(),
+        std::min_element(unique.begin(), unique.end(), compare)));
+    };
+    const auto right = pick([](Point a, Point b) {
+      return a[0] > b[0] || (a[0] == b[0] && std::abs(a[1]) < std::abs(b[1]));
+    });
+    const auto left = pick([](Point a, Point b) {
+      return a[0] < b[0] || (a[0] == b[0] && std::abs(a[1]) < std::abs(b[1]));
+    });
+    const auto top = pick([](Point a, Point b) {
+      return a[1] > b[1] || (a[1] == b[1] && std::abs(a[0] - 0.5f) < std::abs(b[0] - 0.5f));
+    });
+    const auto bottom = pick([](Point a, Point b) {
+      return a[1] < b[1] || (a[1] == b[1] && std::abs(a[0] - 0.5f) < std::abs(b[0] - 0.5f));
+    });
+    const auto forward = [uniqueCount = unique.size()](std::size_t start, std::size_t end) {
+      return (end + uniqueCount - start) % uniqueCount;
+    };
+    const auto first = forward(right, top) < forward(right, bottom) ? top : bottom;
+    const std::array<std::size_t, 4> axis{{right, first, left, first == top ? bottom : top}};
+    const auto quarter = (count - 1) / 4;
+    const auto axisSpan = forward(axis[0], axis[1]);
+    std::vector<std::size_t> quarterAnchors;
+    for(const auto anchor : anchors) {
+      if(forward(axis[0], anchor) <= axisSpan) {
+        quarterAnchors.push_back(anchor);
+      }
+    }
+    std::sort(quarterAnchors.begin(), quarterAnchors.end(), [&](std::size_t a, std::size_t b) {
+      return forward(axis[0], a) < forward(axis[0], b);
+    });
+    quarterAnchors.erase(std::unique(quarterAnchors.begin(), quarterAnchors.end()), quarterAnchors.end());
+    if(quarterAnchors.size() >= 2 && quarter >= quarterAnchors.size() - 1) {
+      std::vector<float> quarterSpans(quarterAnchors.size() - 1);
+      for(std::size_t i = 0; i + 1 < quarterAnchors.size(); ++i) {
+        quarterSpans[i] = cumulative[quarterAnchors[i + 1]] - cumulative[quarterAnchors[i]];
+      }
+      std::vector<std::size_t> quarterSubdivisions(quarterSpans.size(), 1);
+      auto remaining = quarter - quarterSpans.size();
+      while(remaining > 0) {
+        const auto best = static_cast<std::size_t>(std::distance(quarterSubdivisions.begin(),
+          std::min_element(quarterSubdivisions.begin(), quarterSubdivisions.end(), [&](std::size_t a, std::size_t b) {
+            return quarterSpans[a] / quarterSubdivisions[a] > quarterSpans[b] / quarterSubdivisions[b];
+          })));
+        ++quarterSubdivisions[best];
+        --remaining;
+      }
+      std::vector<Point> quarterPoints;
+      quarterPoints.reserve(quarter + 1);
+      for(std::size_t i = 0; i + 1 < quarterAnchors.size(); ++i) {
+        const auto startDistance = cumulative[quarterAnchors[i]];
+        for(std::size_t step = 0; step < quarterSubdivisions[i]; ++step) {
+          quarterPoints.push_back(sample_closed_distance(unique, cumulative, total,
+            startDistance + quarterSpans[i] * static_cast<float>(step) / quarterSubdivisions[i]));
+        }
+      }
+      quarterPoints.push_back(unique[quarterAnchors.back()]);
+      const auto minXIt = std::min_element(unique.begin(), unique.end(), [](Point a, Point b) { return a[0] < b[0]; });
+      const auto maxXIt = std::max_element(unique.begin(), unique.end(), [](Point a, Point b) { return a[0] < b[0]; });
+      const auto minZIt = std::min_element(unique.begin(), unique.end(), [](Point a, Point b) { return a[1] < b[1]; });
+      const auto maxZIt = std::max_element(unique.begin(), unique.end(), [](Point a, Point b) { return a[1] < b[1]; });
+      quarterPoints.front() = {(*maxXIt)[0], 0};
+      quarterPoints.back() = {0.5f, first == top ? (*maxZIt)[1] : (*minZIt)[1]};
+      const auto reflectHorizontal = [](Point point) { return Point{point[0], -point[1]}; };
+      const auto reflectVertical = [](Point point) { return Point{1.0f - point[0], point[1]}; };
+      const auto reflectBoth = [](Point point) { return Point{1.0f - point[0], -point[1]}; };
+      std::vector<Point> result;
+      result.reserve(count);
+      result.insert(result.end(), quarterPoints.begin(), quarterPoints.end());
+      for(auto i = quarterPoints.size() - 2; i > 0; --i) {
+        result.push_back(reflectVertical(quarterPoints[i]));
+      }
+      for(const auto point : quarterPoints) {
+        result.push_back(reflectBoth(point));
+      }
+      for(auto i = quarterPoints.size() - 2; i > 0; --i) {
+        result.push_back(reflectHorizontal(quarterPoints[i]));
+      }
+      result.push_back(result.front());
+      if(result.size() == count) {
+        return result;
+      }
+    }
+  }
+  std::vector<float> spans(anchors.size());
+  for(std::size_t anchor = 0; anchor < anchors.size(); ++anchor) {
+    const auto start_index = anchors[anchor];
+    const auto end_index = anchors[(anchor + 1) % anchors.size()];
+    const auto start = cumulative[start_index];
+    const auto end = end_index > start_index ? cumulative[end_index] : total;
+    spans[anchor] = end - start;
+  }
+
+  // Allocate by perimeter length rather than round-robin. Round-robin makes
+  // a rectangle with an odd number of line spans sample its upper and lower
+  // sides differently, which breaks point correspondence during a loft into
+  // a smooth section. Mirrored structural spans share an allocation whenever
+  // the source perimeter is symmetric about either section axis.
+  std::vector<std::size_t> subdivisions(anchors.size(), 1);
+  std::vector<std::size_t> parent(anchors.size());
+  for(std::size_t i = 0; i < parent.size(); ++i) {
+    parent[i] = i;
+  }
+  const auto root = [&](std::size_t index) {
+    auto result = index;
+    while(parent[result] != result) {
+      result = parent[result];
+    }
+    return result;
+  };
+  const auto unite = [&](std::size_t a, std::size_t b) {
+    const auto rootA = root(a);
+    const auto rootB = root(b);
+    if(rootA != rootB) {
+      parent[rootB] = rootA;
+    }
+  };
+  const auto find_anchor = [&](Point target) {
+    for(std::size_t i = 0; i < anchors.size(); ++i) {
+      const auto point = unique[anchors[i]];
+      if(std::abs(point[0] - target[0]) <= 1.0e-4f
+        && std::abs(point[1] - target[1]) <= 1.0e-4f) {
+        return i;
+      }
+    }
+    return anchors.size();
+  };
+  const auto find_span = [&](std::size_t first, std::size_t second) {
+    for(std::size_t i = 0; i < anchors.size(); ++i) {
+      const auto next = (i + 1) % anchors.size();
+      if((anchors[i] == first && anchors[next] == second)
+        || (anchors[i] == second && anchors[next] == first)) {
+        return i;
+      }
+    }
+    return anchors.size();
+  };
+  const auto group_reflections = [&](bool flip_chord) {
+    std::vector<std::size_t> mapped(anchors.size(), anchors.size());
+    for(std::size_t i = 0; i < anchors.size(); ++i) {
+      auto target = unique[anchors[i]];
+      if(flip_chord) {
+        target[0] = 1.0f - target[0];
+      } else {
+        target[1] = -target[1];
+      }
+      mapped[i] = find_anchor(target);
+      if(mapped[i] == anchors.size()) {
+        return;
+      }
+    }
+    for(std::size_t i = 0; i < anchors.size(); ++i) {
+      const auto next = (i + 1) % anchors.size();
+      const auto mappedSpan = find_span(mapped[i], mapped[next]);
+      if(mappedSpan == anchors.size()) {
+        return;
+      }
+      unite(i, mappedSpan);
+    }
+  };
+  // The transforms are attempted independently. If an asymmetric profile has
+  // no matching landmark, that transform contributes no groups.
+  group_reflections(false);
+  group_reflections(true);
+
+  std::vector<std::vector<std::size_t>> groups;
+  for(std::size_t i = 0; i < anchors.size(); ++i) {
+    const auto representative = root(i);
+    auto group = std::find_if(groups.begin(), groups.end(), [&](const auto& values) {
+      return !values.empty() && root(values.front()) == representative;
+    });
+    if(group == groups.end()) {
+      groups.push_back({i});
+    } else {
+      group->push_back(i);
+    }
+  }
+  auto remaining = count - 1 - anchors.size();
+  while(remaining > 0) {
+    std::size_t best = groups.size();
+    std::size_t best_cost = 0;
+    float best_score = -1.0f;
+    for(std::size_t i = 0; i < groups.size(); ++i) {
+      const auto cost = groups[i].size();
+      if(cost > remaining) {
+        continue;
+      }
+      const auto representative = groups[i].front();
+      const auto score = spans[representative] / static_cast<float>(subdivisions[representative]);
+      if(score > best_score + section_epsilon
+        || (std::abs(score - best_score) <= section_epsilon && cost > best_cost)) {
+        best = i;
+        best_cost = cost;
+        best_score = score;
+      }
+    }
+    if(best == groups.size()) {
+      // A requested count can leave an unpaired interval. This is only a
+      // fallback for incompatible parity; every interval is still emitted.
+      for(std::size_t i = 0; i < anchors.size(); ++i) {
+        const auto score = spans[i] / static_cast<float>(subdivisions[i]);
+        if(score > best_score) {
+          best = i;
+          best_cost = 1;
+          best_score = score;
+        }
+      }
+      ++subdivisions[best];
+      --remaining;
+      continue;
+    }
+    for(const auto member : groups[best]) {
+      ++subdivisions[member];
+    }
+    remaining -= best_cost;
+  }
+  std::vector<Point> result;
+  result.reserve(count);
+  for(std::size_t anchor = 0; anchor < anchors.size(); ++anchor) {
+    const auto start_index = anchors[anchor];
+    const auto end_index = anchors[(anchor + 1) % anchors.size()];
+    const auto start = cumulative[start_index];
+    const auto end = end_index > start_index ? cumulative[end_index] : total;
+    const auto span = end - start;
+    for(std::size_t step = 0; step < subdivisions[anchor]; ++step) {
+      const auto fraction = static_cast<float>(step) / subdivisions[anchor];
+      result.push_back(sample_closed_distance(unique, cumulative, total, start + span * fraction));
+    }
+  }
+  result.push_back(result.front());
+  const auto symmetric_policy = policy == SectionNodePolicy::symmetric_landmarks;
+  if(symmetric_policy && (count - 1) % 4 == 0) {
+    const auto unique_count = count - 1;
+    const auto half = unique_count / 2;
+    std::vector<Point> symmetric(result);
+    const auto wrap = [unique_count](std::size_t index) {
+      return index % unique_count;
+    };
+    const auto reflect_horizontal = [](Point point) {
+      return Point{point[0], -point[1]};
+    };
+    const auto reflect_vertical = [](Point point) {
+      return Point{1.0f - point[0], point[1]};
+    };
+    const auto reflect_both = [&](Point point) {
+      return Point{1.0f - point[0], -point[1]};
+    };
+    for(std::size_t index = 0; index < unique_count; ++index) {
+      const auto horizontal = wrap(unique_count - index);
+      const auto vertical = wrap(half + unique_count - index);
+      const auto both = wrap(half + index);
+      const auto a = result[index];
+      const auto b = reflect_horizontal(result[horizontal]);
+      const auto c = reflect_vertical(result[vertical]);
+      const auto d = reflect_both(result[both]);
+      symmetric[index] = Point{
+        (a[0] + b[0] + c[0] + d[0]) * 0.25f,
+        (a[1] + b[1] + c[1] + d[1]) * 0.25f
+      };
+    }
+    symmetric.back() = symmetric.front();
+    return symmetric;
+  }
+  return result;
+}
+
+/**
+ * Resamples a closed perimeter against a shared normalized anchor topology.
+ * @param points Closed perimeter, with a repeated seam.
+ * @param count Requested count including the seam.
+ * @param fractions Sorted seam-relative anchor positions in [0, 1).
+ * @return Resampled perimeter, or no value when the requested count cannot
+ * represent all anchors.
+ */
+std::optional<std::vector<Point>> resample_shared_section(const std::vector<Point>& points,
+  std::size_t count, std::span<const float> fractions) {
+  if(points.size() < 4 || count < 2 || fractions.size() < 2
+    || count - 1 < fractions.size() || !same_point(points.front(), points.back())) {
+    return std::nullopt;
+  }
+  auto unique = points;
+  unique.pop_back();
+  if(unique.size() < 3) {
+    return std::nullopt;
+  }
+  std::vector<float> cumulative(unique.size() + 1);
+  for(std::size_t i = 0; i < unique.size(); ++i) {
+    cumulative[i + 1] = cumulative[i] + distance(unique[i], unique[(i + 1) % unique.size()]);
+  }
+  const auto total = cumulative.back();
+  if(total <= section_epsilon) {
+    return std::nullopt;
+  }
+  std::vector<float> spans(fractions.size());
+  for(std::size_t i = 0; i < fractions.size(); ++i) {
+    const auto fraction = fractions[i];
+    if(!std::isfinite(fraction) || fraction < -section_epsilon || fraction >= 1.0f + section_epsilon) {
+      return std::nullopt;
+    }
+    const auto end = i + 1 < fractions.size() ? fractions[i + 1] : 1.0f;
+    if(end <= fraction + section_epsilon) {
+      return std::nullopt;
+    }
+    spans[i] = end - fraction;
+  }
+  if(std::abs(fractions.front()) > section_epsilon) {
+    return std::nullopt;
+  }
+  std::vector<std::vector<std::size_t>> groups;
+  for(std::size_t i = 0; i < spans.size(); ++i) {
+    auto group = std::find_if(groups.begin(), groups.end(), [&](const auto& members) {
+      return std::abs(spans[members.front()] - spans[i]) <= 1.0e-5f;
+    });
+    if(group == groups.end()) {
+      groups.push_back({i});
+    } else {
+      group->push_back(i);
+    }
+  }
+  std::vector<std::size_t> subdivisions(fractions.size(), 1);
+  auto remaining = count - 1 - fractions.size();
+  while(remaining > 0) {
+    std::size_t best = groups.size();
+    std::size_t best_cost = 0;
+    float best_score = -1.0f;
+    for(std::size_t i = 0; i < groups.size(); ++i) {
+      const auto cost = groups[i].size();
+      if(cost > remaining) {
+        continue;
+      }
+      const auto representative = groups[i].front();
+      const auto score = spans[representative] / static_cast<float>(subdivisions[representative]);
+      if(score > best_score + section_epsilon
+        || (std::abs(score - best_score) <= section_epsilon && cost > best_cost)) {
+        best = i;
+        best_cost = cost;
+        best_score = score;
+      }
+    }
+    if(best == groups.size()) {
+      break;
+    }
+    for(const auto member : groups[best]) {
+      ++subdivisions[member];
+    }
+    remaining -= best_cost;
+  }
+  if(remaining != 0) {
+    return std::nullopt;
+  }
+  std::vector<Point> result;
+  result.reserve(count);
+  for(std::size_t anchor = 0; anchor < fractions.size(); ++anchor) {
+    const auto start = fractions[anchor];
+    const auto end = anchor + 1 < fractions.size() ? fractions[anchor + 1] : 1.0f;
+    const auto subdivision = subdivisions[anchor];
+    for(std::size_t step = 0; step < subdivision; ++step) {
+      const auto fraction = start + (end - start) * static_cast<float>(step) / subdivision;
+      result.push_back(sample_closed_distance(unique, cumulative, total, fraction * total));
+    }
+  }
+  result.push_back(result.front());
+  return result.size() == count ? std::optional{std::move(result)} : std::nullopt;
+}
+
+/**
+ * Restores mandatory source nodes after any interpolation path.
+ *
+ * Arc-length sampling can place a low-resolution sample very close to, but
+ * not exactly on, a source extremum. The replacement is deliberately done
+ * after the selected resampling strategy so all profile families share the
+ * same hard guarantee, including asymmetric analytic and imported sections.
+ * @param result Mutable resampled closed perimeter.
+ * @param source Original closed perimeter containing the mandatory nodes.
+ * @param policy Node policy for the profile family.
+ */
+void restore_mandatory_nodes(std::vector<Point>& result, std::span<const Point> source,
+  SectionNodePolicy policy) {
+  if(policy == SectionNodePolicy::none || policy == SectionNodePolicy::symmetric_landmarks
+    || policy == SectionNodePolicy::symmetric_structural || source.size() < 4 || result.size() < 4
+    || !same_point(source.front(), source.back()) || !same_point(result.front(), result.back())) {
+    return;
+  }
+  const auto source_end = source.size() - 1;
+  const auto result_end = result.size() - 1;
+  if(result_end < 2) {
+    return;
+  }
+  const auto anchors = anchor_indices(source.first(source_end), policy);
+  if(anchors.empty() || anchors.size() > result_end) {
+    return;
+  }
+  std::vector<bool> used(result_end);
+  for(const auto anchor : anchors) {
+    const auto target = source[anchor];
+    auto best = result_end;
+    auto best_distance = std::numeric_limits<float>::max();
+    for(std::size_t index = 0; index < result_end; ++index) {
+      if(used[index]) {
+        continue;
+      }
+      const auto dx = result[index][0] - target[0];
+      const auto dz = result[index][1] - target[1];
+      const auto candidate = dx * dx + dz * dz;
+      if(candidate < best_distance) {
+        best = index;
+        best_distance = candidate;
+      }
+    }
+    if(best < result_end) {
+      result[best] = target;
+      used[best] = true;
+    }
+  }
+  result.back() = result.front();
+}
+
 }  // namespace
 
 /**
@@ -100,6 +706,58 @@ Point mix(Point a, Point b, float length, float offset) {
  */
 bool same_point(Point a, Point b) {
   return std::abs(a[0] - b[0]) < section_epsilon && std::abs(a[1] - b[1]) < section_epsilon;
+}
+
+/**
+ * Computes the minimum closed-ring size that can contain every mandatory
+ * node and the repeated seam sample.
+ * @param points Ordered closed perimeter samples.
+ * @param policy Node correspondence policy for the profile family.
+ * @return Minimum number of samples including the repeated seam, or zero when
+ * the profile has no mandatory nodes.
+ */
+std::size_t section_required_count(std::span<const Point> points, SectionNodePolicy policy) {
+  if(policy == SectionNodePolicy::none || points.size() < 4
+    || !same_point(points.front(), points.back())) {
+    return 0;
+  }
+  std::vector<Point> unique(points.begin(), points.end() - 1);
+  const auto anchors = anchor_indices(unique, policy);
+  // Landmark families also have mandatory extrema. In particular, circles,
+  // ellipses, and superellipses must retain their X/Z limits even when the
+  // requested U resolution is lower than the four-axis topology.
+  return anchors.size() > 1 ? anchors.size() + 1 : 0;
+}
+
+/**
+ * Returns normalized perimeter positions of mandatory section nodes.
+ * @param points Ordered closed perimeter samples.
+ * @param policy Node policy for the profile family.
+ * @return Sorted seam-relative positions in [0, 1).
+ */
+std::vector<float> section_anchor_fractions(std::span<const Point> points, SectionNodePolicy policy) {
+  if(points.size() < 4 || !same_point(points.front(), points.back())) {
+    return {};
+  }
+  std::vector<Point> unique(points.begin(), points.end() - 1);
+  const auto anchors = anchor_indices(unique, policy);
+  if(anchors.empty()) {
+    return {};
+  }
+  std::vector<float> cumulative(unique.size() + 1);
+  for(std::size_t i = 0; i < unique.size(); ++i) {
+    cumulative[i + 1] = cumulative[i] + distance(unique[i], unique[(i + 1) % unique.size()]);
+  }
+  const auto total = cumulative.back();
+  if(total <= section_epsilon) {
+    return {};
+  }
+  std::vector<float> result;
+  result.reserve(anchors.size());
+  for(const auto anchor : anchors) {
+    result.push_back(cumulative[anchor] / total);
+  }
+  return result;
 }
 
 /**
@@ -164,11 +822,32 @@ std::vector<Point> align_anisotropic(std::vector<Point> points, float reference_
  * Resamples the perimeter by arc length while retaining the seam.
  * @param points Ordered sample or control point coordinates.
  * @param count Requested count including the seam.
+ * @param policy Node correspondence policy for the profile family.
+ * @param anchor_fractions Shared normalized perimeter anchors used for loft correspondence.
  * @return Resampled perimeter with the requested sample count.
  */
-std::vector<Point> resample_section(std::vector<Point> points, std::size_t count) {
-  if(points.size() == count || points.size() < 2 || count < 2) {
-    return points;
+std::vector<Point> resample_section(std::vector<Point> points, std::size_t count,
+  SectionNodePolicy policy, std::span<const float> anchor_fractions) {
+  const auto source = points;
+  const auto finalize = [&](std::vector<Point> result) {
+    restore_mandatory_nodes(result, source, policy);
+    return result;
+  };
+  const auto symmetric_policy = policy == SectionNodePolicy::symmetric_landmarks
+    || policy == SectionNodePolicy::symmetric_structural;
+  const auto canonical_symmetric = symmetric_policy && count > 1 && (count - 1) % 4 == 0;
+  if((points.size() == count && !canonical_symmetric) || points.size() < 2 || count < 2) {
+    return finalize(std::move(points));
+  }
+  if(!anchor_fractions.empty()) {
+    if(const auto result = resample_shared_section(points, count, anchor_fractions)) {
+      return finalize(*result);
+    }
+  }
+  if(policy != SectionNodePolicy::none) {
+    if(const auto result = resample_structural_section(points, count, policy)) {
+      return finalize(*result);
+    }
   }
   const auto closed = same_point(points.front(), points.back());
   std::vector<Point> samples;
@@ -179,7 +858,7 @@ std::vector<Point> resample_section(std::vector<Point> points, std::size_t count
       distances[i] = distances[i - 1] + distance(points[i - 1], points[i]);
     }
     if(distances.back() <= 0) {
-      return std::vector<Point>(count, points.front());
+      return finalize(std::vector<Point>(count, points.front()));
     }
     const auto step = distances.back() / (static_cast<float>(count) - 1.0f);
     std::size_t cursor = 0;
@@ -191,7 +870,7 @@ std::vector<Point> resample_section(std::vector<Point> points, std::size_t count
       samples.push_back(mix(points[cursor], points[cursor + 1],
         distances[cursor + 1] - distances[cursor], target - distances[cursor]));
     }
-    return samples;
+    return finalize(std::move(samples));
   }
   if(points.size() > 2) {
     points.pop_back();
@@ -204,7 +883,7 @@ std::vector<Point> resample_section(std::vector<Point> points, std::size_t count
     total += lengths.back();
   }
   if(total <= 0 || count < 3) {
-    return std::vector<Point>(count, points.front());
+    return finalize(std::vector<Point>(count, points.front()));
   }
   const auto step = total / (count - 1);
   std::size_t cursor = 0;
@@ -217,7 +896,45 @@ std::vector<Point> resample_section(std::vector<Point> points, std::size_t count
     samples.push_back(mix(points[cursor], points[(cursor + 1) % points.size()], lengths[cursor], target - start));
   }
   samples.push_back(samples.front());
-  return samples;
+  return finalize(std::move(samples));
+}
+
+/**
+ * Resolves the correspondence policy for a profile family.
+ * @param name Profile family name.
+ * @return Node policy used when resampling the family.
+ */
+SectionNodePolicy section_node_policy(std::string_view name) {
+  if(name == "rectangle") {
+    return SectionNodePolicy::symmetric_structural;
+  }
+  if(name == "rounded_rectangle") {
+    return SectionNodePolicy::symmetric_structural;
+  }
+  if(name == "wedge"
+    || name == "general_fuse" || name == "file_fuse" || name == "edit_curve"
+    || name == "af_file" || name == "ac25_773") {
+    return SectionNodePolicy::structural;
+  }
+  if(name == "circle" || name == "ellipse" || name == "super_ellipse") {
+    return SectionNodePolicy::symmetric_landmarks;
+  }
+  if(name == "biconvex"
+    || name == "four_series" || name == "six_series" || name == "four_digit_mod"
+    || name == "five_digit" || name == "five_digit_mod" || name == "one_six_series"
+    || name == "sixteen_series" || name == "cst_airfoil" || name == "vkt_airfoil") {
+    return SectionNodePolicy::landmarks;
+  }
+  return SectionNodePolicy::none;
+}
+
+/**
+ * Resolves the correspondence policy for a packed profile type.
+ * @param type Packed cross-section type identifier.
+ * @return Node policy used when resampling the family.
+ */
+SectionNodePolicy section_node_policy(std::uint32_t type) {
+  return section_node_policy(section_name(type));
 }
 
 /**
@@ -230,12 +947,7 @@ std::vector<Point> resample_section(std::vector<Point> points, std::size_t count
  */
 std::vector<Point> read_section_profile(std::uint32_t type, std::uint32_t divisions,
   std::span<const float> parameters, std::span<const float> coordinates) {
-  constexpr std::string_view names[] = {
-    "point", "circle", "ellipse", "super_ellipse", "rounded_rectangle", "general_fuse", "file_fuse",
-    "four_series", "six_series", "biconvex", "wedge", "edit_curve", "af_file", "cst_airfoil",
-    "vkt_airfoil", "four_digit_mod", "five_digit", "five_digit_mod", "one_six_series", "ac25_773"
-  };
-  const auto name = type < std::size(names) ? names[type] : "four_series";
+  const auto name = section_name(type);
   std::vector<Point> file;
   if(name == "file_fuse" || name == "edit_curve" || name == "af_file" || name == "cst_airfoil") {
     file.reserve(coordinates.size() / 2);

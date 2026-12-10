@@ -134,6 +134,8 @@ struct BladeSection {
   std::size_t divisions;
   bool circle;
   std::vector<Point> perimeter;
+  /// Packed section family used to preserve mandatory nodes during lofting.
+  std::uint32_t type = 0;
 };
 
 /**
@@ -278,7 +280,7 @@ std::vector<BladeSection> read_blade(std::span<const std::uint32_t> types, std::
     samples = std::max(samples, perimeter.size());
     const auto p = controls.subspan(i * section_stride, section_stride);
     stations.push_back({std::clamp(p[0], 0.0f, 1.0f), finite(p[2], 0), finite(p[3], 0), finite(p[4], 0),
-      std::max(finite(p[5], 1), 0.01f), finite(p[6], 0), divisions(p[1]), type == 1, std::move(perimeter)});
+      std::max(finite(p[5], 1), 0.01f), finite(p[6], 0), divisions(p[1]), type == 1, std::move(perimeter), type});
   }
   if(cursor != files.size()) {
     return {};
@@ -287,7 +289,14 @@ std::vector<BladeSection> read_blade(std::span<const std::uint32_t> types, std::
     return !std::isnan(a.radius) && (std::isnan(b.radius) || a.radius < b.radius);
   });
   for(auto& station : stations) {
-    station.perimeter = resample_section(std::move(station.perimeter), samples);
+    // Keep the established arc-length sampling for smooth blade profiles. The
+    // shared structural policy is required only for families whose corners or
+    // line/arc junctions are mandatory correspondence nodes.
+    const auto policy = section_node_policy(station.type);
+    const auto structural = policy == SectionNodePolicy::structural
+      || policy == SectionNodePolicy::symmetric_structural;
+    station.perimeter = resample_section(std::move(station.perimeter), samples,
+      structural ? policy : SectionNodePolicy::none);
   }
   return stations;
 }

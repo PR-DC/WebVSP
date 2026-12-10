@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace webvsp {
 namespace {
@@ -314,9 +315,40 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     close(profile);
     columns = std::max(columns, profile.size());
   }
+  // A mirrored closed section needs an odd ring size (including the repeated
+  // seam) so the opposite axis can retain its center landmark. Without this,
+  // an even-sized ring leaves one side between vertices and a rectangle can
+  // twist asymmetrically while it transitions into a circle.
+  const auto has_structural_section = std::any_of(stations.begin(), stations.end(), [](const auto& station) {
+    const auto policy = section_node_policy(station.type);
+    return policy == SectionNodePolicy::structural || policy == SectionNodePolicy::symmetric_structural;
+  });
+  if(has_structural_section && columns % 2 == 0) {
+    ++columns;
+  }
+  // Landmark sections, including circles and ellipses, carry four axis
+  // extrema. Keep the number of perimeter intervals divisible by four so
+  // those extrema receive the same number of samples in every quadrant. A
+  // low-U ring such as seven samples otherwise has two leftover intervals
+  // that must be assigned to only one side, which visibly turns a circle
+  // asymmetric during a loft.
+  const auto has_landmark_section = std::any_of(stations.begin(), stations.end(), [](const auto& station) {
+    const auto policy = section_node_policy(station.type);
+    return policy == SectionNodePolicy::landmarks || policy == SectionNodePolicy::symmetric_landmarks;
+  });
+  if(has_structural_section && has_landmark_section && columns > 1) {
+    const auto remainder = (columns - 1) % 4;
+    if(remainder != 0) {
+      columns += 4 - remainder;
+    }
+  }
   for(std::size_t i = 0; i < section_count; ++i) {
     auto& station = stations[i];
-    auto scaled = resample_section(std::move(profiles[i]), columns);
+    // Each profile keeps its own mandatory topology. Point index order is
+    // already the shared loft correspondence, while merging unrelated
+    // rectangle corner fractions into a circle would move the circle's
+    // extrema off-axis and make a symmetric ring impossible.
+    auto scaled = resample_section(std::move(profiles[i]), columns, section_node_policy(station.type));
     const auto width = std::abs(station.width) > ep ? station.width : 0;
     for(auto& [y, z] : scaled) {
       y = (y - 0.5f) * width + station.y;
@@ -456,6 +488,311 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
       const auto a = (i - 1) * count + j;
       const auto b = a + count;
       append(mesh.indices, {a, b, b + 1, a, b + 1, a + 1});
+    }
+  }
+  return mesh;
+}
+
+/**
+ * Revolves ordered longitudinal rocket stations around the model X axis.
+ * @param stations Packed X/outer-radius/inner-radius station triples.
+ * @param station_count Number of station triples.
+ * @param chord_divs Circumferential tessellation count.
+ * @param closed_end Whether to add a full aft disc or only the annular tube rim.
+ * @return Indexed axisymmetric rocket mesh.
+ */
+Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station_count,
+  std::uint32_t chord_divs, bool closed_end) {
+  if(station_count < 2 || stations.size() < station_count * 3 || chord_divs < 3) {
+    return {};
+  }
+  Mesh mesh;
+  const auto ring = static_cast<std::size_t>(chord_divs) + 1;
+  bool hollow = false;
+  const auto last_outer = std::max(0.0f, stations[(station_count - 1) * 3 + 1]);
+  const auto last_inner = std::max(0.0f, std::min(last_outer,
+    stations[(station_count - 1) * 3 + 2]));
+  const auto first_x = stations[0];
+  const auto last_x = stations[(station_count - 1) * 3];
+  const auto cap_thickness = std::min(last_outer - last_inner,
+    std::max(0.0f, last_x - first_x));
+  const auto cap_front_x = last_x - cap_thickness;
+  for(std::uint32_t i = 0; i < station_count; ++i) {
+    hollow = hollow || stations[i * 3 + 2] > 1.0e-6f;
+  }
+  const auto ring_count = hollow ? ring * 2 : ring;
+  mesh.positions.reserve(static_cast<std::size_t>(station_count) * ring_count * 3);
+  for(std::uint32_t i = 0; i < station_count; ++i) {
+    const auto x = stations[i * 3];
+    const auto radius = std::max(0.0f, stations[i * 3 + 1]);
+    for(std::uint32_t j = 0; j <= chord_divs; ++j) {
+      const auto theta = 2.0f * pi * static_cast<float>(j) / static_cast<float>(chord_divs);
+      mesh.positions.insert(mesh.positions.end(), {x, radius * std::cos(theta), radius * std::sin(theta)});
+    }
+    if(hollow) {
+      const auto inner = std::max(0.0f, std::min(radius, stations[i * 3 + 2]));
+      const auto inner_x = i + 1 == station_count ? cap_front_x : x;
+      for(std::uint32_t j = 0; j <= chord_divs; ++j) {
+        const auto theta = 2.0f * pi * static_cast<float>(j) / static_cast<float>(chord_divs);
+        mesh.positions.insert(mesh.positions.end(), {inner_x, inner * std::cos(theta), inner * std::sin(theta)});
+      }
+    }
+  }
+  for(std::uint32_t i = 0; i + 1 < station_count; ++i) {
+    for(std::uint32_t j = 0; j < chord_divs; ++j) {
+      const auto a = i * ring_count + j;
+      const auto b = a + 1;
+      const auto c = (i + 1) * ring_count + j;
+      const auto d = c + 1;
+      mesh.indices.insert(mesh.indices.end(), {a, c, b, b, c, d});
+      if(hollow) {
+        const auto ia = i * ring_count + ring + j;
+        const auto ib = ia + 1;
+        const auto ic = (i + 1) * ring_count + ring + j;
+        const auto id = ic + 1;
+        mesh.indices.insert(mesh.indices.end(), {ia, ib, ic, ib, id, ic});
+      }
+    }
+  }
+  const auto base = (station_count - 1) * ring_count;
+  if(hollow && !closed_end) {
+    // An open tube still needs its exposed wall rim at the aft plane. Leave the
+    // center open, but connect the outer and inner perimeter rings.
+    for(std::uint32_t j = 0; j < chord_divs; ++j) {
+      const auto outerA = base + j;
+      const auto outerB = outerA + 1;
+      const auto innerA = base + ring + j;
+      const auto innerB = innerA + 1;
+      mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
+    }
+  } else if(closed_end) {
+    if(hollow) {
+      const auto back_center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+      mesh.positions.insert(mesh.positions.end(), {last_x, 0.0f, 0.0f});
+      const auto front_center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+      mesh.positions.insert(mesh.positions.end(), {cap_front_x, 0.0f, 0.0f});
+      for(std::uint32_t j = 0; j < chord_divs; ++j) {
+        const auto outerA = base + j;
+        const auto outerB = outerA + 1;
+        const auto innerA = base + ring + j;
+        const auto innerB = innerA + 1;
+        // The aft face is a complete disc, not only the annulus of the wall.
+        mesh.indices.insert(mesh.indices.end(), {outerA, back_center, outerB});
+        // Close the cavity at the forward side of the cap.
+        mesh.indices.insert(mesh.indices.end(), {innerA, innerB, front_center});
+        // Connect the outer aft edge to the inner forward edge to give the cap
+        // the axial thickness of the final station wall.
+        mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
+      }
+    } else {
+      const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+      mesh.positions.insert(mesh.positions.end(), {stations[(station_count - 1) * 3], 0.0f, 0.0f});
+      for(std::uint32_t j = 0; j < chord_divs; ++j) {
+        mesh.indices.insert(mesh.indices.end(), {base + j, center, base + j + 1});
+      }
+    }
+  }
+  return mesh;
+}
+
+/**
+ * Revolves independently shaped longitudinal rocket stations. Profiles are
+ * sampled through the same section kernel used by the fuselage editor so a
+ * Rocket Body station has the same cross-section-family semantics and embedded
+ * profile support as a fuselage station.
+ * @param types Cross-section type IDs in station order.
+ * @param shape Packed cross-section parameters, 32 values per station.
+ * @param stations Packed X/width/height/thickness records.
+ * @param station_count Number of station records.
+ * @param chord_divs Circumferential tessellation count.
+ * @param closed_end Whether to add a full aft disc or only the annular tube rim.
+ * @param file_points Flattened embedded planar profile coordinates.
+ * @param file_counts Number of embedded profile points for each station.
+ * @param profiles Flattened normalized perimeter profiles for each station. A nonzero count overrides generated profiles.
+ * @param profile_counts Number of normalized perimeter points for each station.
+ * @return Indexed shaped rocket mesh.
+ */
+Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::span<const float> shape,
+  std::span<const float> stations, std::uint32_t station_count, std::uint32_t chord_divs, bool closed_end,
+  std::span<const float> file_points, std::span<const std::uint32_t> file_counts,
+  std::span<const float> profiles, std::span<const std::uint32_t> profile_counts) {
+  constexpr std::size_t station_stride = 5;
+  if(station_count < 2 || stations.size() < station_count * station_stride || chord_divs < 3) {
+    return {};
+  }
+  std::size_t ring = static_cast<std::size_t>(chord_divs) + 1;
+  std::vector<std::vector<Point>> sourceProfiles;
+  std::vector<std::vector<Point>> outerProfiles;
+  std::vector<std::vector<Point>> innerProfiles;
+  sourceProfiles.reserve(station_count);
+  outerProfiles.reserve(station_count);
+  innerProfiles.reserve(station_count);
+  bool hollow = false;
+  bool has_symmetric_section = false;
+  std::size_t file_cursor = 0;
+  std::size_t profile_cursor = 0;
+  for(std::uint32_t i = 0; i < station_count; ++i) {
+    const auto station = stations.subspan(i * station_stride, station_stride);
+    const auto width = std::max(0.0f, station[1]);
+    const auto height = std::max(0.0f, station[2]);
+    const auto thickness = std::min({std::max(0.0f, station[3]), width * 0.5f, height * 0.5f});
+    hollow = hollow || (thickness > section_epsilon && width > thickness * 2.0f
+      && height > thickness * 2.0f);
+    std::array<float, shape_parameter_stride> params{};
+    const auto source = shape.subspan(std::min<std::size_t>(i * shape_parameter_stride, shape.size()),
+      std::min(shape_parameter_stride, shape.size() > i * shape_parameter_stride
+        ? shape.size() - i * shape_parameter_stride : 0));
+    std::copy(source.begin(), source.end(), params.begin());
+    const auto type = i < types.size() ? types[i] : 1u;
+    const auto policy = section_node_policy(type);
+    has_symmetric_section = has_symmetric_section
+      || policy == SectionNodePolicy::symmetric_landmarks
+      || policy == SectionNodePolicy::symmetric_structural;
+    // Ellipse-like and rectangular profiles use the thickness slot as their
+    // height-to-width ratio. Airfoil and fuselage families retain their own
+    // thickness/profile parameter in this slot.
+    if(type == 2u || type == 3u || type == 4u || type == 20u) {
+      params[2] = width > section_epsilon ? height / width : 1.0f;
+    }
+    const auto file_count = i < file_counts.size() ? file_counts[i] : 0;
+    if(file_cursor > file_points.size() || file_count > (file_points.size() - file_cursor) / 2) {
+      return {};
+    }
+    const auto coordinates = file_points.subspan(file_cursor, file_count * 2);
+    file_cursor += file_count * 2;
+    const auto profile_count = i < profile_counts.size() ? profile_counts[i] : 0;
+    std::vector<Point> profile;
+    if(profile_count > 0) {
+      if(profile_cursor > profiles.size() || profile_count > (profiles.size() - profile_cursor) / 2) {
+        return {};
+      }
+      profile.reserve(profile_count);
+      for(std::size_t point = 0; point < profile_count; ++point) {
+        profile.push_back({profiles[profile_cursor + point * 2], profiles[profile_cursor + point * 2 + 1]});
+      }
+      profile_cursor += profile_count * 2;
+    } else {
+      profile = align_anisotropic(read_section_profile(type, chord_divs, params, coordinates));
+    }
+    ring = std::max(ring, section_required_count(profile, policy));
+    sourceProfiles.push_back(std::move(profile));
+  }
+  // A closed ring with full X/Z symmetry must contain a whole number of
+  // mirrored quarter-topologies. With any other interval count, one side
+  // receives an extra sample and a rectangle-to-circle loft becomes visibly
+  // skewed even though both source sections are symmetric.
+  if(has_symmetric_section && ring > 1) {
+    const auto remainder = (ring - 1) % 4;
+    if(remainder != 0) {
+      ring += 4 - remainder;
+    }
+  }
+  if(file_cursor != file_points.size() || profile_cursor != profiles.size()
+    || ring > std::numeric_limits<std::uint32_t>::max()) {
+    return {};
+  }
+  chord_divs = static_cast<std::uint32_t>(ring - 1);
+  for(std::uint32_t i = 0; i < station_count; ++i) {
+    const auto type = i < types.size() ? types[i] : 1u;
+    const auto station = stations.subspan(i * station_stride, station_stride);
+    const auto width = std::max(0.0f, station[1]);
+    const auto height = std::max(0.0f, station[2]);
+    const auto thickness = std::min({std::max(0.0f, station[3]), width * 0.5f, height * 0.5f});
+    const auto profile_count = i < profile_counts.size() ? profile_counts[i] : 0;
+    // The renderer supplies profiles that have already been sampled and
+    // pointwise blended onto the shared ring. Resampling those profiles again
+    // would replace their correspondence with arc-length correspondence and
+    // make a rectangle-to-circle midpoint differ from the endpoint average.
+    auto profile = profile_count > 0 && profile_count == ring
+      ? std::move(sourceProfiles[i])
+      : resample_section(std::move(sourceProfiles[i]), ring, section_node_policy(type));
+    if(profile.size() != ring) {
+      return {};
+    }
+    std::vector<Point> inner = profile;
+    const auto innerWidth = std::max(0.0f, width - thickness * 2.0f);
+    const auto innerHeight = std::max(0.0f, height - thickness * 2.0f);
+    for(auto& point : inner) {
+      point[0] = 0.5f + (point[0] - 0.5f) * (width > section_epsilon ? innerWidth / width : 0.0f);
+      point[1] = point[1] * (height > section_epsilon ? innerHeight / height : 0.0f);
+    }
+    outerProfiles.push_back(std::move(profile));
+    innerProfiles.push_back(std::move(inner));
+  }
+
+  const auto lastX = stations[(station_count - 1) * station_stride];
+  const auto firstX = stations[0];
+  const auto lastThickness = std::max(0.0f, stations[(station_count - 1) * station_stride + 3]);
+  const auto capThickness = std::min(lastThickness, std::max(0.0f, lastX - firstX));
+  const auto capFrontX = lastX - capThickness;
+  const auto ringCount = hollow ? ring * 2 : ring;
+  Mesh mesh;
+  mesh.positions.reserve(static_cast<std::size_t>(station_count) * ringCount * 3 + 6);
+  for(std::uint32_t i = 0; i < station_count; ++i) {
+    const auto x = stations[i * station_stride];
+    const auto width = std::max(0.0f, stations[i * station_stride + 1]);
+    const auto height = std::max(0.0f, stations[i * station_stride + 2]);
+    for(const auto& point : outerProfiles[i]) {
+      mesh.positions.insert(mesh.positions.end(), {x, (point[0] - 0.5f) * width, point[1] * height});
+    }
+    if(hollow) {
+      const auto innerX = closed_end && i + 1 == station_count ? capFrontX : x;
+      const auto thickness = std::min({std::max(0.0f, stations[i * station_stride + 3]), width * 0.5f, height * 0.5f});
+      const auto innerWidth = std::max(0.0f, width - thickness * 2.0f);
+      const auto innerHeight = std::max(0.0f, height - thickness * 2.0f);
+      for(const auto& point : innerProfiles[i]) {
+        mesh.positions.insert(mesh.positions.end(), {innerX, (point[0] - 0.5f) * innerWidth, point[1] * innerHeight});
+      }
+    }
+  }
+  for(std::uint32_t i = 0; i + 1 < station_count; ++i) {
+    for(std::uint32_t j = 0; j < chord_divs; ++j) {
+      const auto outerA = i * ringCount + j;
+      const auto outerB = outerA + 1;
+      const auto nextA = (i + 1) * ringCount + j;
+      const auto nextB = nextA + 1;
+      mesh.indices.insert(mesh.indices.end(), {outerA, nextA, outerB, outerB, nextA, nextB});
+      if(hollow) {
+        const auto innerA = i * ringCount + ring + j;
+        const auto innerB = innerA + 1;
+        const auto nextInnerA = (i + 1) * ringCount + ring + j;
+        const auto nextInnerB = nextInnerA + 1;
+        mesh.indices.insert(mesh.indices.end(), {innerA, innerB, nextInnerA, innerB, nextInnerB, nextInnerA});
+      }
+    }
+  }
+  const auto base = (station_count - 1) * ringCount;
+  if(hollow && !closed_end) {
+    // Keep an open center while closing the exposed wall thickness at the aft
+    // plane with an annular rim.
+    for(std::uint32_t j = 0; j < chord_divs; ++j) {
+      const auto outerA = base + j;
+      const auto outerB = outerA + 1;
+      const auto innerA = base + ring + j;
+      const auto innerB = innerA + 1;
+      mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
+    }
+  } else if(closed_end) {
+    if(hollow) {
+      const auto backCenter = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+      mesh.positions.insert(mesh.positions.end(), {lastX, 0.0f, 0.0f});
+      const auto frontCenter = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+      mesh.positions.insert(mesh.positions.end(), {capFrontX, 0.0f, 0.0f});
+      for(std::uint32_t j = 0; j < chord_divs; ++j) {
+        const auto outerA = base + j;
+        const auto outerB = outerA + 1;
+        const auto innerA = base + ring + j;
+        const auto innerB = innerA + 1;
+        mesh.indices.insert(mesh.indices.end(), {outerA, backCenter, outerB});
+        mesh.indices.insert(mesh.indices.end(), {innerA, innerB, frontCenter});
+        mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
+      }
+    } else {
+      const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+      mesh.positions.insert(mesh.positions.end(), {lastX, 0.0f, 0.0f});
+      for(std::uint32_t j = 0; j < chord_divs; ++j) {
+        mesh.indices.insert(mesh.indices.end(), {base + j, center, base + j + 1});
+      }
     }
   }
   return mesh;

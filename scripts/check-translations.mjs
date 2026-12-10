@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const translationsDir = path.join(__dirname, '..', 'src', 'renderer', 'i18n');
+const translationsDir = path.join(__dirname, '..', 'js', 'i18n');
 const baseLanguage = 'en';
 
 const loadDictionary = async (filePath) => {

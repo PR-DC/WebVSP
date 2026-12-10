@@ -27,7 +27,7 @@ class WEBVSP_DOCUMENTATION_CHECKER {
    * Checks all supported source files and reports missing documentation.
    */
   async run() {
-    const javaScriptFiles = await this.collectFiles(path.join(this.root, 'src'), /\.[cm]?js$/);
+    const javaScriptFiles = await this.collectFiles(path.join(this.root, 'js'), /\.[cm]?js$/);
     const cppFiles = await this.collectFiles(path.join(this.root, 'cpp'), /\.(cpp|h)$/);
     const cpp = await this.checkCpp(cppFiles);
     const failures = [...await this.checkJavaScript(javaScriptFiles), ...cpp.failures];

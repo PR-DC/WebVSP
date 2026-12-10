@@ -84,8 +84,10 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
     profile = align_chord(std::move(profile), reference);
     columns = std::max(columns, profile.size());
   }
-  for(auto& profile : profiles) {
-    profile = resample_section(std::move(profile), columns);
+  for(std::size_t i = 0; i < profiles.size(); ++i) {
+    const auto type = i < types.size() ? types[i] : 0;
+    profiles[i] = resample_section(std::move(profiles[i]), columns,
+      section_node_policy(type));
   }
   std::vector<std::uint32_t> subdivisions;
   subdivisions.reserve(panel_count);

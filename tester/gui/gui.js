@@ -57,7 +57,9 @@ export class WEBVSP_GUI {
       }
     }
     for(const radio of document.querySelectorAll('input[type="radio"][name][value]')) {
-      this.inventory.add('input[name="' + radio.name + '"][value="' + radio.value + '"]');
+      this.inventory.add(radio.id
+        ? '#' + radio.id
+        : 'input[name="' + radio.name + '"][value="' + radio.value + '"]');
     }
   }
 

@@ -69,7 +69,7 @@ const infoData = {
   usedProjects
 };
 
-const outPath = path.join(repoRoot, 'src', 'renderer', 'ui', 'info-data.js');
+const outPath = path.join(repoRoot, 'js', 'ui', 'info-data.js');
 const output =
   `/**\n` +
   ` * @file WebVSP generated application information module\n` +

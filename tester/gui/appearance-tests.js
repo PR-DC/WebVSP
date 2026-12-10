@@ -20,6 +20,24 @@ const settleCamera = async (gui, controls) => {
   }, 'camera settles after viewport movement');
 };
 
+const projectScenePoint = (gui, point) => {
+  const renderer = gui.app.scene.renderer;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const projected = point.clone().project(gui.app.scene.controls.object);
+  return {
+    x: rect.left + (projected.x + 1) * rect.width * 0.5,
+    y: rect.top + (1 - projected.y) * rect.height * 0.5
+  };
+};
+
+const assertRightDialogClearance = (gui, label) => {
+  const toolbar = document.querySelector('.viewport-toolbar').getBoundingClientRect();
+  document.querySelectorAll('.geom-editor:not(.hidden), .cross-section-panel:not(.hidden)').forEach((dialog) => {
+    gui.ok(dialog.getBoundingClientRect().bottom <= toolbar.top + 0.5,
+      label + ' overlaps the viewport navigation toolbar');
+  });
+};
+
 export const appearanceTests = [
   ['Viewport pointer actions pick geometry, orbit, pan, and zoom', async (gui) => {
     const { id } = await gui.add('box');
@@ -106,6 +124,9 @@ export const appearanceTests = [
     }
     gui.enter('#gen-wire-color', '#148acd');
     gui.equal(appearance().wireColor, '#148acd', 'Wire color');
+    gui.contextMenu('#gen-wire-color');
+    gui.click('#input-context-reset');
+    gui.equal(appearance().wireColor, '#4f9dff', 'Shared color reset');
     for(const field of ['ambient', 'diffuse', 'specular', 'emissive']) {
       gui.enter('#mat-' + field, '#2468ac');
       const color = appearance().material[field];
@@ -229,6 +250,97 @@ export const appearanceTests = [
     }
   }],
 
+  ['Reusable transform gizmo moves geometry and rotates the cross-section plane', async (gui) => {
+    const { id } = await gui.add('box');
+    await gui.validMesh(id);
+    const { scene } = gui.app;
+    const gizmo = scene.modules.transformGizmo;
+    assertRightDialogClearance(gui, 'Geometry dialog');
+    gui.click('#editor-close');
+    const transformButton = gui.control('#transform-gizmo-toggle');
+    const transformButtonRect = transformButton.getBoundingClientRect();
+    await gui.clickAt(transformButton, {
+      x: transformButtonRect.left + transformButtonRect.width * 0.5,
+      y: transformButtonRect.top + transformButtonRect.height * 0.5
+    });
+    await gui.wait(() => gizmo.isVisible(), 'geometry transform gizmo');
+    gui.equal(document.body.dataset.editorOpen, 'true', 'Transform gizmo closed the geometry editor');
+    gui.equal(document.body.dataset.activeEditorTab, 'xform',
+      'Transform gizmo did not open the Transform tab');
+    const handles = gizmo.getHandles();
+    const canvas = gui.control('#viewport canvas');
+    let leakedViewportRelease = 0;
+    const recordViewportRelease = () => { leakedViewportRelease += 1; };
+    canvas.addEventListener('pointerup', recordViewportRelease);
+    const moveDirection = new Vector3(1, 0, 0).applyQuaternion(handles.quaternion);
+    const moveFrom = projectScenePoint(gui,
+      handles.position.clone().addScaledVector(moveDirection, handles.scale.x * 0.65));
+    const moveTo = projectScenePoint(gui,
+      handles.position.clone().addScaledVector(moveDirection, handles.scale.x * 0.65 + 1));
+    await gui.drag(moveFrom, moveTo);
+    gui.equal(leakedViewportRelease, 0, 'Gizmo release leaked into the 3D view');
+    canvas.removeEventListener('pointerup', recordViewportRelease);
+    await gui.wait(() => gui.app.geometry.getXform(id).xLoc > 0.2, 'geometry gizmo translation');
+    gui.ok(gui.app.geometry.getXform(id).xLoc > 0.2, 'Geometry gizmo did not update x location');
+    gizmo.sync();
+    const geometryRotationBefore = { ...gui.app.geometry.getXform(id) };
+    let previousGeometryRotationPoint;
+    await gui.wait(() => {
+      gizmo.sync();
+      const ball = gizmo.getHandles().getObjectByName('rotate-x');
+      const point = projectScenePoint(gui, ball.getWorldPosition(new Vector3()));
+      const stable = previousGeometryRotationPoint && Math.hypot(point.x - previousGeometryRotationPoint.x,
+        point.y - previousGeometryRotationPoint.y) < 0.5;
+      previousGeometryRotationPoint = point;
+      return stable;
+    }, 'geometry transform gizmo settles');
+    gui.ok(!gizmo.isDragging(), 'Geometry gizmo still had an active drag before rotation');
+    const geometryRotateBall = gizmo.getHandles().getObjectByName('rotate-x');
+    const geometryRotateFrom = projectScenePoint(gui, geometryRotateBall.getWorldPosition(new Vector3()));
+    const geometryRotateTo = { x: geometryRotateFrom.x + 35, y: geometryRotateFrom.y + 20 };
+    await gui.pointer('mouseDown', geometryRotateFrom, { button: 'left', clickCount: 1 });
+    gui.ok(gizmo.isDragging(), 'Geometry rotation handle did not capture the pointer');
+    await gui.pointer('mouseMove', geometryRotateTo, { modifiers: ['leftButtonDown'] });
+    await gui.pointer('mouseUp', geometryRotateTo, { button: 'left', clickCount: 1 });
+    const geometryRotationAfter = gui.app.geometry.getXform(id);
+    gui.ok(Math.abs(geometryRotationAfter.xRot - geometryRotationBefore.xRot)
+      + Math.abs(geometryRotationAfter.yRot - geometryRotationBefore.yRot)
+      + Math.abs(geometryRotationAfter.zRot - geometryRotationBefore.zRot) > 0.1,
+    'Geometry gizmo did not update rotation');
+
+    gui.click('#cross-section-toggle');
+    await gui.wait(() => scene.crossSection.getState().active && gizmo.isVisible(), 'section transform gizmo');
+    assertRightDialogClearance(gui, 'Cross-section dialog');
+    let previousRotationPoint;
+    await gui.wait(() => {
+      gizmo.sync();
+      const ball = gizmo.getHandles().getObjectByName('rotate-x');
+      const point = projectScenePoint(gui, ball.getWorldPosition(new Vector3()));
+      const stable = previousRotationPoint && Math.hypot(point.x - previousRotationPoint.x,
+        point.y - previousRotationPoint.y) < 0.5;
+      previousRotationPoint = point;
+      return stable;
+    }, 'section transform gizmo settles');
+    const sectionBefore = scene.crossSection.getState().rotation;
+    const panelLeft = document.getElementById('cross-section-panel').getBoundingClientRect().left;
+    const rotateBall = ['x', 'y', 'z'].map((axis) => gizmo.getHandles().getObjectByName('rotate-' + axis))
+      .map((ball) => ({ ball, point: projectScenePoint(gui, ball.getWorldPosition(new Vector3())) }))
+      .find(({ point }) => point.x < panelLeft - 8)?.ball;
+    gui.ok(rotateBall, 'Section rotation handles are hidden behind the editor panel');
+    const rotateFrom = projectScenePoint(gui, rotateBall.getWorldPosition(new Vector3()));
+    const rotateTo = { x: rotateFrom.x + 35, y: rotateFrom.y + 20 };
+    await gui.pointer('mouseDown', rotateFrom, { button: 'left', clickCount: 1 });
+    gui.ok(gizmo.isDragging(), 'Section rotation handle did not capture the pointer');
+    await gui.pointer('mouseMove', rotateTo, { modifiers: ['leftButtonDown'] });
+    await gui.pointer('mouseUp', rotateTo, { button: 'left', clickCount: 1 });
+    const sectionAfter = scene.crossSection.getState().rotation;
+    gui.ok(Math.abs(sectionAfter.x - sectionBefore.x) + Math.abs(sectionAfter.y - sectionBefore.y)
+      + Math.abs(sectionAfter.z - sectionBefore.z) > 0.1,
+    'Section gizmo did not update rotation');
+    gui.click('#cross-section-close');
+    transformButton.click();
+  }],
+
   ['Viewport settings and keyboard views apply to the active scene', async (gui) => {
     await gui.add('box');
     await gui.panel('settings');
@@ -242,10 +354,17 @@ export const appearanceTests = [
       gui.equal(helper.visible, original, selector + ' visibility restored');
     }
     const themeBefore = gui.find('#theme-select').value;
+    const scrollbarColors = new Map();
     for(const theme of gui.options('#theme-select')) {
       gui.choose('#theme-select', theme);
       gui.equal(document.body.dataset.theme, theme, 'Applied theme');
+      const scrollbarColor = getComputedStyle(document.body)
+        .getPropertyValue('--color-scrollbar-thumb').trim();
+      gui.ok(scrollbarColor.length > 0, 'Scrollbar color token exists for ' + theme + ' theme');
+      scrollbarColors.set(theme, scrollbarColor);
     }
+    gui.ok(scrollbarColors.get('dark') !== scrollbarColors.get('light'),
+      'Scrollbar thumb colors differ between themes');
     gui.choose('#theme-select', themeBefore);
     for(const mode of gui.options('#camera-select')) {
       gui.choose('#camera-select', mode);

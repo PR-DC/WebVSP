@@ -1,5 +1,5 @@
 /**
- * @file Exercises profile parameters in the wing, fuselage, and propeller editors.
+ * @file Exercises profile parameters in the wing, fuselage, propeller, and Rocket Body editors.
  * @license LGPL-3.0-or-later
  */
 
@@ -37,7 +37,8 @@ const files = [
 const configurations = [
   ['wing', 'airfoil', 'airfoil', 'getWingAirfoilsState', (section) => section],
   ['fuselage', 'xsec', 'xsec', 'getFuselageXSecState', (section) => section.shape],
-  ['prop', 'xsec', 'propsec-airfoil', 'getPropSectionState', (section) => section.airfoil]
+  ['prop', 'xsec', 'propsec-airfoil', 'getPropSectionState', (section) => section.airfoil],
+  ['rocket-body', 'xsec', 'xsec', 'getRocketBodyXSecState', (section) => section.shape]
 ];
 
 const toggle = (gui, selector, readValue) => {
