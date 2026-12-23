@@ -88,6 +88,7 @@ export const srCyrl = {
   'io.importGlb': 'Увези GLB',
   'io.exportStl': 'Извези STL',
   'io.exportGlb': 'Извези GLB',
+  'io.exportScale': 'Скала извоза',
   'settings.showGrid': 'Прикажи мрежу',
   'settings.showOrigin': 'Прикажи почетак',
   'settings.theme': 'Тема',

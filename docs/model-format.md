@@ -15,6 +15,7 @@ Use `"version": 1` for new projects.
 - `tree`. Hierarchy and editor metadata for the project.
 - `geometries`. Component parameter records keyed by the matching tree-node ID.
 - `displayMode`. Overall drawing mode used when a tree node and its ancestors inherit.
+- `exportScale`. Output coordinate units represented by one model length unit in mesh exports and physical-property reports.
 
 Set `tree.root` to the single vehicle node with ID `root`. Give each component a unique ID and use that ID for its parameter record in `geometries`. A wing uses the `wing` block in its record. The [property reference](model-properties.md) lists the available blocks, station properties, and transform fields.
 
@@ -35,12 +36,14 @@ Usage:
   webvsp validate <model.wvsp> [--json] [--out <report.json>]
   webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right] [--out <image.png>]
                  [--width <pixels>] [--height <pixels>]
-  webvsp export-glb <model.wvsp> [--out <model.glb>]
+  webvsp export-glb <model.wvsp> [--scale <output-units-per-unit>] [--out <model.glb>]
+  webvsp analyze <model.wvsp> [--scale <output-units-per-unit>] [--mass <mass>]
+                 [--components <id,id,...>] [--out <report.json>]
 ```
 
 The installed desktop executable runs the same commands, including the aliases `--validate`, `--preview`, and `--export-glb`. Run the installed `WebVSP.exe` directly using a command prompt or a process launcher that waits for the exit status.
 
-Preview validates the file and renders a PNG using the editor renderer. GLB export validates the file and uses the same visible geometry and coordinate convention as the editor’s GLB export. For a VehicleVisualizer aircraft or prop, point `url` at the GLB and set `"axes": "webvsp"`. Use its `scale` setting if the WebVSP model uses units other than metres.
+Preview validates the file and renders a PNG using the editor renderer. GLB export validates the file and uses the same visible geometry and coordinate convention as the editor’s GLB export. For a VehicleVisualizer aircraft or prop, point `url` at the GLB and set `"axes": "webvsp"`. Use `exportScale` or the command-line `--scale` option to convert model coordinates to the output coordinate units expected by the consumer.
 
 Validation with `--json` prints `valid` and an `errors` array with each problem’s path and message. Use `--out report.json` to save the report. Status 0 means success, 1 means a file or rendering error, and 2 means invalid command-line arguments.
 

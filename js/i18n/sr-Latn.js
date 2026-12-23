@@ -88,6 +88,7 @@ export const srLatn = {
   'io.importGlb': 'Uvezi GLB',
   'io.exportStl': 'Izvezi STL',
   'io.exportGlb': 'Izvezi GLB',
+  'io.exportScale': 'Skala izvoza',
   'settings.showGrid': 'Prikaži mrežu',
   'settings.showOrigin': 'Prikaži početak',
   'settings.theme': 'Tema',

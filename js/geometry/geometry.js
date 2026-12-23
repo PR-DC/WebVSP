@@ -36,6 +36,18 @@ export const createGeometry = (state, scene) => {
     scene.setDisplayMode(mode);
   };
 
+  /** Returns output coordinate units represented by one model length unit. */
+  const getExportScale = () => state.exportScale;
+
+  /** Stores output coordinate units represented by one model length unit. */
+  const setExportScale = (value) => {
+    const scale = Number(value);
+    if(!Number.isFinite(scale) || scale <= 0) {
+      throw new RangeError('Export scale must be a positive number.');
+    }
+    state.exportScale = scale;
+  };
+
   const stateApi = createGeometryState(state, scene);
   const meshApi = createGeometryMesh(state, scene, {
     getWingSectionState: stateApi.getWingSectionState,
@@ -446,6 +458,8 @@ export const createGeometry = (state, scene) => {
     resetGeometryParams: stateApi.resetGeometryParams,
     getDefaultDesignParams: stateApi.getDefaultDesignParams,
     clearAllGeometry: stateApi.clearAllGeometry,
+    getExportScale,
+    setExportScale,
     buildWvspData: serializationApi.buildWvspData,
     applyWvspData: serializationApi.applyWvspData
   };

@@ -21,7 +21,9 @@ export class WEBVSP_CLI {
     '  webvsp validate <model.wvsp> [--json] [--out <report.json>]',
     '  webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right] [--out <image.png>]',
     '                 [--width <pixels>] [--height <pixels>]',
-    '  webvsp export-glb <model.wvsp> [--out <model.glb>]'
+    '  webvsp export-glb <model.wvsp> [--scale <output-units-per-unit>] [--out <model.glb>]',
+    '  webvsp analyze <model.wvsp> [--scale <output-units-per-unit>] [--mass <mass>]',
+    '                 [--components <id,id,...>] [--out <report.json>]'
   ].join('\n');
 
   /** Camera axes in the model coordinate system, viewed from the named side. */
@@ -33,7 +35,8 @@ export class WEBVSP_CLI {
    * @returns {boolean} Whether the argument starts a terminal command.
    */
   static handles(argument) {
-    return ['validate', '--validate', 'preview', '--preview', 'export-glb', '--export-glb', 'help', '--help', '-h'].includes(argument);
+    return ['validate', '--validate', 'preview', '--preview', 'export-glb', '--export-glb',
+      'analyze', '--analyze', 'help', '--help', '-h'].includes(argument);
   }
 
   /**
@@ -69,25 +72,36 @@ export class WEBVSP_CLI {
     let options;
     let reportPath;
     try {
-      if(!['validate', 'preview', 'export-glb'].includes(operation)) {
+      if(!['validate', 'preview', 'export-glb', 'analyze'].includes(operation)) {
         throw new Error(`Unknown command ${command}.`);
       }
-      const format = operation === 'preview' ? 'png' : operation === 'export-glb' ? 'glb' : null;
+      const format = operation === 'preview' ? 'png'
+        : operation === 'export-glb' ? 'glb'
+          : operation === 'analyze' ? 'report' : null;
       const parsed = parseArgs({
         args: flags,
         allowPositionals: true,
         options: format === 'png'
           ? { out: { type: 'string' }, view: { type: 'string', default: 'iso' },
               width: { type: 'string', default: '1200' }, height: { type: 'string', default: '800' } }
-          : format === 'glb' ? { out: { type: 'string' } } : { json: { type: 'boolean' }, out: { type: 'string' } }
+          : format === 'glb' ? { out: { type: 'string' }, scale: { type: 'string' } }
+            : format === 'report'
+              ? { out: { type: 'string' }, scale: { type: 'string' }, mass: { type: 'string' },
+                  components: { type: 'string' } }
+              : { json: { type: 'boolean' }, out: { type: 'string' } }
       });
       if(parsed.positionals.length !== 1) {
         throw new Error('Specify one WebVSP project path.');
       }
       input = path.resolve(parsed.positionals[0]);
       values = parsed.values;
-      if(format) {
+      if(format === 'png' || format === 'glb') {
         options = { format, out: this.outputPath(input, values.out, '.' + format) };
+      } else if(format === 'report') {
+        options = {
+          format,
+          ...(values.out !== undefined ? { out: this.outputPath(input, values.out, '.json') } : {})
+        };
       } else if(values.out !== undefined) {
         reportPath = this.outputPath(input, values.out, '.json');
       }
@@ -102,6 +116,31 @@ export class WEBVSP_CLI {
           throw new Error('Width and height must be integers between 64 and 4096.');
         }
         Object.assign(options, { width, height, axis: this.views[values.view] });
+      }
+      if(format === 'glb' || format === 'report') {
+        if(values.scale !== undefined) {
+          const scale = Number(values.scale);
+          if(!Number.isFinite(scale) || scale <= 0) {
+            throw new Error('Scale must be a positive number of output units per model unit.');
+          }
+          options.scale = scale;
+        }
+      }
+      if(format === 'report') {
+        if(values.mass !== undefined) {
+          const targetMass = Number(values.mass);
+          if(!Number.isFinite(targetMass) || targetMass <= 0) {
+            throw new Error('Mass must be a positive number.');
+          }
+          options.targetMass = targetMass;
+        }
+        if(values.components !== undefined) {
+          const componentIds = [...new Set(values.components.split(',').map((value) => value.trim()).filter(Boolean))];
+          if(!componentIds.length) {
+            throw new Error('Components must contain at least one component ID.');
+          }
+          options.componentIds = componentIds;
+        }
       }
     } catch(error) {
       console.error(error.message);
@@ -142,17 +181,33 @@ export class WEBVSP_CLI {
           const { default: electronPath } = await import('electron');
           return await new Promise((resolve, reject) => {
             const appRoot = new URL('../', import.meta.url);
-            const outputArgs = [operation, input, '--out', options.out];
+            const outputArgs = [operation, input];
+            if(options.out) {
+              outputArgs.push('--out', options.out);
+            }
             if(options.format === 'png') {
               outputArgs.push('--view', values.view, '--width', values.width, '--height', values.height);
+            }
+            if(options.scale !== undefined) {
+              outputArgs.push('--scale', String(options.scale));
+            }
+            if(options.targetMass !== undefined) {
+              outputArgs.push('--mass', String(options.targetMass));
+            }
+            if(options.componentIds?.length) {
+              outputArgs.push('--components', options.componentIds.join(','));
             }
             const child = spawn(electronPath, ['.', ...outputArgs], { cwd: appRoot, stdio: 'inherit', windowsHide: true });
             child.once('error', reject);
             child.once('exit', (code) => resolve(code ?? 1));
           });
         }
-        await render(snapshot, options);
-        console.log(options.out);
+        const output = await render(snapshot, options);
+        if(options.format === 'report' && !options.out) {
+          console.log(JSON.stringify(output, null, 2));
+        } else {
+          console.log(options.out);
+        }
       }
       return 0;
     } catch(error) {

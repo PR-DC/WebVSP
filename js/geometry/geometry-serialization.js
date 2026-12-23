@@ -578,7 +578,8 @@ export const createGeometrySerialization = (state, scene, deps) => {
       version: 1,
       tree,
       geometries,
-      displayMode: state.displayMode
+      displayMode: state.displayMode,
+      exportScale: state.exportScale
     };
   };
 
@@ -596,6 +597,7 @@ export const createGeometrySerialization = (state, scene, deps) => {
     treeApi.setGeometryState(data.tree);
 
     state.displayMode = data.displayMode ?? state.displayMode;
+    state.exportScale = Number.isFinite(data.exportScale) && data.exportScale > 0 ? data.exportScale : 1;
     deps.setDisplayMode(state.displayMode);
 
     const geometryNodes = collectGeometryNodes(data.tree.root);

@@ -21,28 +21,53 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
  * @param {ExporterDeps} options
  */
 export const createSceneExporters = ({ geomGroup, renderByNode }) => {
-  const buildExportGroup = () => {
+  /** Validates a physical-coordinate scale used by mesh outputs. */
+  const resolveScale = (value) => {
+    const scale = Number(value ?? 1);
+    if(!Number.isFinite(scale) || scale <= 0) {
+      throw new RangeError('Export scale must be a positive number.');
+    }
+    return scale;
+  };
+
+  /** Releases the private geometry copies created for one export. */
+  const disposeExportGroup = (group) => {
+    group.traverse((object) => {
+      if(object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+      }
+    });
+  };
+
+  const buildExportGroup = (exportScale = 1) => {
+    const scale = resolveScale(exportScale);
+    const scaleMatrix = new THREE.Matrix4().makeScale(scale, scale, scale);
     const group = new THREE.Group();
     geomGroup.updateMatrixWorld(true);
-    renderByNode.forEach((render) => {
+    renderByNode.forEach((render, nodeId) => {
       /**
        * @param {THREE.Mesh} mesh
+       * @param {number} instanceIndex
        */
-      const addMesh = (mesh) => {
+      const addMesh = (mesh, instanceIndex) => {
         if(!mesh.visible) {
           return;
         }
         mesh.updateMatrixWorld(true);
-        const clone = new THREE.Mesh(mesh.geometry, mesh.material);
-        clone.matrixAutoUpdate = false;
-        clone.matrix.copy(mesh.matrixWorld);
-        clone.matrixWorld.copy(mesh.matrixWorld);
+        const transform = scaleMatrix.clone().multiply(mesh.matrixWorld);
+        const geometry = mesh.geometry.clone();
+        geometry.applyMatrix4(transform);
+        const clone = new THREE.Mesh(geometry, mesh.material);
+        clone.name = mesh.name;
+        clone.userData = { ...mesh.userData, nodeId, instanceIndex };
         group.add(clone);
       };
-      addMesh(render.mesh);
+      addMesh(render.mesh, 0);
+      let instanceIndex = 1;
       render.symmetry.forEach((obj) => {
         if(obj instanceof THREE.Mesh) {
-          addMesh(obj);
+          addMesh(obj, instanceIndex);
+          instanceIndex += 1;
         }
       });
     });
@@ -50,32 +75,40 @@ export const createSceneExporters = ({ geomGroup, renderByNode }) => {
     return group;
   };
 
-  const exportStlBinary = () => {
+  const exportStlBinary = (exportScale = 1) => {
     const exporter = new STLExporter();
-    const group = buildExportGroup();
-    const output = exporter.parse(group, { binary: true });
-    if(output instanceof ArrayBuffer) {
-      return output;
+    const group = buildExportGroup(exportScale);
+    try {
+      const output = exporter.parse(group, { binary: true });
+      if(output instanceof ArrayBuffer) {
+        return output;
+      }
+      if(output instanceof DataView) {
+        return output.buffer;
+      }
+      if(typeof output === 'string') {
+        return new TextEncoder().encode(output).buffer;
+      }
+      return null;
+    } finally {
+      disposeExportGroup(group);
     }
-    if(output instanceof DataView) {
-      return output.buffer;
-    }
-    if(typeof output === 'string') {
-      return new TextEncoder().encode(output).buffer;
-    }
-    return null;
   };
 
-  const exportGlb = () =>
+  const exportGlb = (exportScale = 1) =>
     new Promise((resolve) => {
       const exporter = new GLTFExporter();
-      const group = buildExportGroup();
+      const group = buildExportGroup(exportScale);
+      const finish = (result) => {
+        disposeExportGroup(group);
+        resolve(result);
+      };
       exporter.parse(
         group,
         (result) => {
-          resolve(result instanceof ArrayBuffer ? result : null);
+          finish(result instanceof ArrayBuffer ? result : null);
         },
-        () => resolve(null),
+        () => finish(null),
         { binary: true }
       );
     });

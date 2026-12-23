@@ -13,9 +13,11 @@ export const fileTests = [
     gui.closeTo(original.boundingBox.max.x, 11, 'Length in scene before saving');
 
     await gui.panel('io');
+    gui.enter('#export-scale', 0.01);
     gui.click('#save-wvsp');
     const snapshot = JSON.parse(new TextDecoder().decode(await gui.artifact('wvsp')));
     gui.equal(snapshot.version, 1, 'Saved project version');
+    gui.equal(snapshot.exportScale, 0.01, 'Saved output-units-per-model-unit scale');
     gui.equal(snapshot.tree.root.children[0].id, id, 'Saved geometry identity');
     gui.equal(snapshot.geometries[id].box.design.length, 11, 'Saved box length');
 
@@ -80,14 +82,37 @@ export const fileTests = [
     }
   }],
 
+  ['Physical-property report uses output scale, target mass, components, and inertia', async (gui) => {
+    const { id } = await gui.add('box');
+    const scale = 0.01;
+    const mass = 1.35;
+    const report = gui.app.commands.analyzeMassProperties({ scale, targetMass: mass });
+    gui.equal(report.schema, 'webvsp-physical-properties-1', 'Physical-property report schema');
+    gui.closeTo(report.scaleOutputUnitsPerModelUnit, scale, 'Report scale');
+    gui.closeTo(report.total.mass, mass, 'Report target mass');
+    gui.closeTo(report.total.volume, 5 * 7 * 3 * scale ** 3, 'Scaled box volume', 1.0e-8);
+    gui.closeTo(report.total.centerOfMass[0], 2.5 * scale, 'Box center of mass X', 1.0e-8);
+    gui.closeTo(report.total.centerOfMass[1], 0, 'Box center of mass Y', 1.0e-8);
+    gui.closeTo(report.total.inertiaAtCenterOfMass.ixx,
+      mass * ((7 * scale) ** 2 + (3 * scale) ** 2) / 12, 'Box Ixx', 1.0e-8);
+    gui.equal(report.components.length, 1, 'Report component count');
+    gui.equal(report.components[0].id, id, 'Report component identity');
+    gui.equal(report.components[0].instances.length, 1, 'Report instance count');
+    gui.ok(report.total.mesh.watertight, 'Report detects closed mesh');
+  }],
+
   ...['stl', 'glb'].map((kind) => ['Export and import ' + kind.toUpperCase(), async (gui) => {
     const { id } = await gui.add('box');
     const box = await gui.mesh(id);
     const expectedTriangles = box.getIndex().count / 3;
     box.computeBoundingBox();
     const expectedBounds = box.boundingBox.clone();
+    const exportScale = 0.01;
+    expectedBounds.min.multiplyScalar(exportScale);
+    expectedBounds.max.multiplyScalar(exportScale);
 
     await gui.panel('io');
+    gui.enter('#export-scale', exportScale);
     gui.click('#export-' + kind);
     const binary = await gui.artifact(kind);
     const header = new DataView(binary.buffer, binary.byteOffset, binary.byteLength);

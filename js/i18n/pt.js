@@ -89,6 +89,7 @@ export const pt = {
   'io.importGlb': 'Importar GLB',
   'io.exportStl': 'Exportar STL',
   'io.exportGlb': 'Exportar GLB',
+  'io.exportScale': 'Escala de exportação',
   'settings.showGrid': 'Mostrar grade',
   'settings.showOrigin': 'Mostrar origem',
   'settings.theme': 'Tema',

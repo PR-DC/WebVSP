@@ -14,6 +14,7 @@ import * as THREE from 'three';
 /** @typedef {import('../types.js').GeometryRender} GeometryRender */
 import { createSceneStats } from './scene-stats.js';
 import { createSceneExporters } from './scene-exporters.js';
+import { analyzeSceneMassProperties } from './scene-mass-properties.js';
 import { createSceneCore } from './scene-core.js';
 import { createSceneCamera } from './scene-camera.js';
 import { createSceneGrid } from './scene-grid.js';
@@ -312,6 +313,8 @@ export const createScene = (options) => {
     renderByNode
   });
   const { buildExportGroup, exportStlBinary, exportGlb } = exporters;
+  const analyzeMassProperties = (analysisOptions) =>
+    analyzeSceneMassProperties(renderByNode, analysisOptions);
 
   const updateStatsMesh = () => {
     sceneStats.updateMeshStats();
@@ -405,6 +408,7 @@ export const createScene = (options) => {
     exportStlBinary,
     exportGlb,
     buildExportGroup,
+    analyzeMassProperties,
     updateStatsMesh,
     updateStatsText,
     setSelection: (id) => {

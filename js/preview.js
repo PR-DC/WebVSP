@@ -15,9 +15,11 @@ export class WEBVSP_PREVIEW_HOST {
    * Loads a validated project and writes the binary output produced by the renderer.
    * @param {import('electron').App} app Electron application.
    * @param {import('./types.js').WvspFile} snapshot Project to render.
-   * @param {{format: 'png' | 'glb', width?: number, height?: number, axis?: string | null, out: string}} options Output format and path, and optional preview camera and dimensions.
+   * @param {{format: 'png' | 'glb' | 'report', width?: number, height?: number, axis?: string | null,
+   *   scale?: number, targetMass?: number | null, componentIds?: string[] | null, out?: string}} options Output request.
    */
-  static async render(app, snapshot, { format, width = 800, height = 600, axis = null, out }) {
+  static async render(app, snapshot, options) {
+    const { format, width = 800, height = 600, axis = null, out } = options;
     const profile = await mkdtemp(path.join(app.getPath('temp'), 'webvsp-preview-'));
     let win;
     let timer;
@@ -38,10 +40,13 @@ export class WEBVSP_PREVIEW_HOST {
           partition: 'webvsp-preview'
         }
       });
-      const bytes = await Promise.race([
+      const output = await Promise.race([
         win.loadFile(path.join(app.getAppPath(), 'dist', 'renderer', 'index.html'), { hash: 'preview' })
           .then(() => win.webContents.executeJavaScript(
-            `window.webvspProjectOutput(JSON.parse(${JSON.stringify(JSON.stringify(snapshot))}), ${JSON.stringify({ format, width, height, axis })})`
+            `window.webvspProjectOutput(JSON.parse(${JSON.stringify(JSON.stringify(snapshot))}), ${JSON.stringify({
+              format, width, height, axis, scale: options.scale, targetMass: options.targetMass,
+              componentIds: options.componentIds
+            })})`
           )),
         new Promise((_, reject) => {
           timer = setTimeout(() => reject(new Error(`WebVSP ${format.toUpperCase()} output timed out.`)), 30000);
@@ -50,10 +55,19 @@ export class WEBVSP_PREVIEW_HOST {
           });
         })
       ]);
-      if(!(bytes instanceof ArrayBuffer) || bytes.byteLength === 0) {
+      if(format === 'report') {
+        if(!output || typeof output !== 'object') {
+          throw new Error('WebVSP could not produce a physical-property report.');
+        }
+        if(out) {
+          await writeFile(out, JSON.stringify(output, null, 2) + '\n');
+        }
+        return output;
+      }
+      if(!(output instanceof ArrayBuffer) || output.byteLength === 0) {
         throw new Error(`WebVSP could not produce ${format.toUpperCase()} output.`);
       }
-      await writeFile(out, Buffer.from(bytes));
+      await writeFile(out, Buffer.from(output));
     } finally {
       clearTimeout(timer);
       if(win && !win.isDestroyed()) {

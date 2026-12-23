@@ -133,7 +133,7 @@ class WEBVSP_MODEL_SCHEMA {
       '',
       'The installed desktop executable runs the same commands, including the aliases `--validate`, `--preview`, and `--export-glb`. Run the installed `WebVSP.exe` directly using a command prompt or a process launcher that waits for the exit status.',
       '',
-      'Preview validates the file and renders a PNG using the editor renderer. GLB export validates the file and uses the same visible geometry and coordinate convention as the editor’s GLB export. For a VehicleVisualizer aircraft or prop, point `url` at the GLB and set `"axes": "webvsp"`. Use its `scale` setting if the WebVSP model uses units other than metres.',
+      'Preview validates the file and renders a PNG using the editor renderer. GLB export validates the file and uses the same visible geometry and coordinate convention as the editor’s GLB export. For a VehicleVisualizer aircraft or prop, point `url` at the GLB and set `"axes": "webvsp"`. Use `exportScale` or the command-line `--scale` option to convert model coordinates to the output coordinate units expected by the consumer.',
       '',
       'Validation with `--json` prints `valid` and an `errors` array with each problem’s path and message. Use `--out report.json` to save the report. Status 0 means success, 1 means a file or rendering error, and 2 means invalid command-line arguments.',
       '',

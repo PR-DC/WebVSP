@@ -855,6 +855,8 @@
  * @property {GeometryState} tree Hierarchy and editor metadata for the project.
  * @property {Record<string, WvspGeometryData>} geometries Component parameter records keyed by the matching tree-node ID.
  * @property {DisplayMode} [displayMode] Overall drawing mode used when a tree node and its ancestors inherit.
+ * @property {number} [exportScale] Output coordinate units represented by one model length unit in mesh exports and physical-property reports.
+ * @jsonConstraint exportScale {"exclusiveMinimum":0}
  */
 
 /**

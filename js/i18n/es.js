@@ -89,6 +89,7 @@ export const es = {
   'io.importGlb': 'Importar GLB',
   'io.exportStl': 'Exportar STL',
   'io.exportGlb': 'Exportar GLB',
+  'io.exportScale': 'Escala de exportación',
   'settings.showGrid': 'Mostrar cuadrícula',
   'settings.showOrigin': 'Mostrar origen',
   'settings.theme': 'Tema',

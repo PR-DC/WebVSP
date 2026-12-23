@@ -33,6 +33,11 @@
               "$ref": "#/definitions/DisplayMode"
             }
           ]
+        },
+        "exportScale": {
+          "description": "Output coordinate units represented by one model length unit in mesh exports and physical-property reports.",
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       },
       "required": [

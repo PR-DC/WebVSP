@@ -284,6 +284,16 @@
           <button class="geom-button" id="save-wvsp" type="button" data-i18n="io.save">Save</button>
           <button class="geom-button" id="load-wvsp" type="button" data-i18n="io.load">Load</button>
           <div class="panel-title" data-i18n="io.section.export">Export</div>
+          <div class="field">
+            <label for="export-scale" data-i18n="io.exportScale">Export scale</label>
+            <input id="export-scale" type="number" min="0.000000000001" step="any" value="1" list="export-scale-presets" />
+            <datalist id="export-scale-presets">
+              <option value="1" label="m"></option>
+              <option value="0.01" label="cm"></option>
+              <option value="0.001" label="mm"></option>
+              <option value="0.0254" label="in"></option>
+            </datalist>
+          </div>
           <button class="geom-button" id="export-stl" type="button" data-i18n="io.exportStl">
             Export STL
           </button>

@@ -239,9 +239,9 @@ export class WEBVSP_APP_COMMANDS {
    * Exports visible geometry as binary STL data.
    * @returns File-export result or raw data when no bridge is available.
    */
-  exportStl() {
+  exportStl(scale = this.app.state.exportScale) {
     this.requireReady();
-    const data = this.app.scene.exportStlBinary();
+    const data = this.app.scene.exportStlBinary(scale);
     if(!data || !this.app.bridge?.file) {
       return Promise.resolve(data);
     }
@@ -252,13 +252,43 @@ export class WEBVSP_APP_COMMANDS {
    * Exports visible geometry as GLB data.
    * @returns File-export result or raw data when no bridge is available.
    */
-  async exportGlb() {
+  async exportGlb(scale = this.app.state.exportScale) {
     this.requireReady();
-    const data = await this.app.scene.exportGlb();
+    const data = await this.app.scene.exportGlb(scale);
     if(!data || !this.app.bridge?.file) {
       return data;
     }
     return this.app.bridge.file.exportGlb(data);
+  }
+
+  /**
+   * Computes scaled geometry and mass properties for the full model or a component subset.
+   * @param {{scale?: number, targetMass?: number | null, componentIds?: string[] | null}} [options]
+   * @returns Hierarchical total, component, and symmetry-instance report.
+   */
+  analyzeMassProperties(options = {}) {
+    this.requireReady();
+    const snapshot = this.getSnapshot();
+    const components = [];
+    const visit = (node) => {
+      const geometry = snapshot.geometries[node.id];
+      if(geometry) {
+        components.push({
+          id: node.id,
+          label: node.label,
+          type: node.type,
+          massProps: geometry.massProps
+        });
+      }
+      node.children.forEach(visit);
+    };
+    visit(snapshot.tree.root);
+    return this.app.scene.analyzeMassProperties({
+      scale: options.scale ?? snapshot.exportScale ?? 1,
+      targetMass: options.targetMass ?? null,
+      componentIds: options.componentIds ?? null,
+      components
+    });
   }
 
   /**

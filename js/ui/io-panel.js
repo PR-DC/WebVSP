@@ -46,8 +46,49 @@ export const attachFileHandlers = (
   const loadBtn = document.getElementById('load-wvsp');
   const exportStlBtn = document.getElementById('export-stl');
   const exportGlbBtn = document.getElementById('export-glb');
+  const exportScaleInput = document.getElementById('export-scale');
   const importStlInput = document.getElementById('import-stl');
   const importGlbInput = document.getElementById('import-glb');
+
+  /** Keeps the physical export scale visible and synchronized with project state. */
+  const refreshExportScale = () => {
+    if(exportScaleInput instanceof HTMLInputElement) {
+      exportScaleInput.value = geometry.getExportScale().toString();
+      exportScaleInput.setCustomValidity('');
+    }
+  };
+
+  /** Returns output coordinates per model unit, or null after reporting an invalid input. */
+  const readExportScale = () => {
+    const value = Number(exportScaleInput?.value ?? geometry.getExportScale());
+    if(!Number.isFinite(value) || value <= 0) {
+      if(exportScaleInput instanceof HTMLInputElement) {
+        exportScaleInput.setCustomValidity('Export scale must be greater than zero.');
+        exportScaleInput.reportValidity();
+      }
+      return null;
+    }
+    exportScaleInput?.setCustomValidity('');
+    geometry.setExportScale(value);
+    return value;
+  };
+
+  refreshExportScale();
+  exportScaleInput?.addEventListener('input', () => {
+    const value = Number(exportScaleInput.value);
+    exportScaleInput.setCustomValidity(Number.isFinite(value) && value > 0
+      ? ''
+      : 'Export scale must be greater than zero.');
+    if(Number.isFinite(value) && value > 0) {
+      geometry.setExportScale(value);
+      history?.scheduleCommit();
+    }
+  });
+  exportScaleInput?.addEventListener('change', () => {
+    if(readExportScale() !== null) {
+      history?.commitNow();
+    }
+  });
   /**
    * @param {BlobPart | BlobPart[]} data
    * @param {string} filename
@@ -265,6 +306,7 @@ export const attachFileHandlers = (
           return;
         }
         geometry.applyWvspData(parsed, treeApi, collectGeometryNodes);
+        refreshExportScale();
         history?.reset();
         return;
       }
@@ -279,6 +321,7 @@ export const attachFileHandlers = (
         return;
       }
       geometry.applyWvspData(parsed, treeApi, collectGeometryNodes);
+      refreshExportScale();
       history?.reset();
     } catch(err) {
       console.error(err);
@@ -288,7 +331,11 @@ export const attachFileHandlers = (
 
   exportStlBtn?.addEventListener('click', async () => {
     try {
-      const data = scene.exportStlBinary();
+      const exportScale = readExportScale();
+      if(exportScale === null) {
+        return;
+      }
+      const data = scene.exportStlBinary(exportScale);
       if(!data) {
         window.alert('Failed to export STL.');
         return;
@@ -309,7 +356,11 @@ export const attachFileHandlers = (
 
   exportGlbBtn?.addEventListener('click', async () => {
     try {
-      const data = await scene.exportGlb();
+      const exportScale = readExportScale();
+      if(exportScale === null) {
+        return;
+      }
+      const data = await scene.exportGlb(exportScale);
       if(!data) {
         window.alert('Failed to export GLB.');
         return;

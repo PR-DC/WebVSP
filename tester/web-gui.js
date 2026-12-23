@@ -94,9 +94,15 @@ const run = async () => {
     tests.push({ name: 'Browser Add button renders indexed geometry with WebAssembly', passed: true });
 
     await click('.sidebar-button[data-panel="io"]');
+    await win.webContents.executeJavaScript(`
+      document.getElementById('export-scale').value = '0.01';
+      document.getElementById('export-scale').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('export-scale').dispatchEvent(new Event('change', { bubbles: true }));
+    `);
     const source = (await downloadFrom('#save-wvsp', 'browser-model.wvsp')).toString('utf8');
     const saved = JSON.parse(source);
     assert.equal(saved.version, 1);
+    assert.equal(saved.exportScale, 0.01);
     assert.equal(saved.tree.root.children.length, 1);
     await click('.sidebar-button[data-panel="geom"]');
     await click('#add-geometry');

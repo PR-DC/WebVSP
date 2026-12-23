@@ -16,6 +16,7 @@ Versioned WebVSP project. The geometry tree provides hierarchy, names, visibilit
 | `tree` | `GeometryState` | Yes | None listed | Hierarchy and editor metadata for the project. |
 | `geometries` | `Record<string, WvspGeometryData>` | Yes | None listed | Component parameter records keyed by the matching tree-node ID. |
 | `displayMode` | `DisplayMode` | No | None listed | Overall drawing mode used when a tree node and its ancestors inherit. |
+| `exportScale` | `number` | No | None listed | Output coordinate units represented by one model length unit in mesh exports and physical-property reports. Greater than 0. |
 
 ## GeometryState
 

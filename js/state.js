@@ -20,6 +20,7 @@
  * @property {WasmApi | null} wasmApi
  * @property {DisplayMode} displayMode
  * @property {CameraMode} cameraMode
+ * @property {number} exportScale Output coordinate units represented by one model length unit.
  * @property {Map<string, string>} lastTabByNode
  * @property {number | null} lastSectionIndex
  */
@@ -72,6 +73,8 @@ export class WEBVSP_APP_STATE {
    * @type {CameraMode}
    */
   cameraMode = 'perspective';
+  /** Output coordinate units represented by one model length unit in mesh exports and reports. */
+  exportScale = 1;
   /**
    * Most recently selected editor tab for each geometry ID.
    */

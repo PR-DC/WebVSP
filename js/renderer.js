@@ -15,10 +15,12 @@ if(location.hash === '#preview') {
   /**
    * Produces a PNG screenshot or GLB mesh using the editor scene.
    * @param {import('./types.js').WvspFile} snapshot Validated project.
-   * @param {{format: 'png' | 'glb', width: number, height: number, axis: string | null}} options Output format and PNG camera and dimensions.
-   * @returns {Promise<ArrayBuffer>} Output bytes.
+   * @param {{format: 'png' | 'glb' | 'report', width: number, height: number, axis: string | null,
+   *   scale?: number, targetMass?: number | null, componentIds?: string[] | null}} options Output request.
+   * @returns {Promise<ArrayBuffer | object>} Output bytes or a physical-property report.
    */
-  window.webvspProjectOutput = async (snapshot, { format, width, height, axis }) => {
+  window.webvspProjectOutput = async (snapshot, options) => {
+    const { format, width, height, axis } = options;
     await ready;
     await app.wasm.ready;
     if(!app.state.wasmApi) {
@@ -45,8 +47,12 @@ if(location.hash === '#preview') {
       throw new Error('The project has no visible geometry.');
     }
     await scene.modules.materials.whenTexturesReady();
+    if(format === 'report') {
+      return commands.analyzeMassProperties({ scale: options.scale, targetMass: options.targetMass,
+        componentIds: options.componentIds });
+    }
     if(format === 'glb') {
-      const bytes = await commands.exportGlb();
+      const bytes = await commands.exportGlb(options.scale);
       if(!(bytes instanceof ArrayBuffer)) {
         throw new Error('WebVSP could not export the scene as GLB.');
       }
