@@ -155,7 +155,7 @@ class WEBVSP_MODEL_SCHEMA {
       'app.commands.applySnapshot(snapshot);',
       fence,
       '',
-      'For targeted mass edits, `getComponentMassSettings(id)` and `setComponentMassSettings(id, settings)` update the same saved component data and refresh the model.',
+      'For targeted mass edits, `getComponentMassSettings(id)` and `setComponentMassSettings(id, settings)` update the same saved component data and refresh the model. `setTargetMass(mass, { componentIds })` calculates and persists one uniform solid density for the selected visible geometry; selected components must have zero point mass.',
       '',
       'With the single-file portable EXE, use absolute input and output paths and save validation diagnostics with `--out`. The portable launcher changes the working directory and does not forward terminal output.',
       ''

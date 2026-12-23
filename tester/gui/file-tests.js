@@ -113,14 +113,21 @@ export const fileTests = [
     }
   }],
 
-  ['Physical-property report uses output scale, target mass, components, and inertia', async (gui) => {
+  ['Target mass persists density and the report uses output scale, components, and inertia', async (gui) => {
     const { id } = await gui.add('box');
     const scale = 0.01;
     const mass = 1.35;
-    const report = gui.app.commands.analyzeMassProperties({ scale, targetMass: mass });
+    const assignment = gui.app.commands.setTargetMass(mass, { componentIds: [id] });
+    gui.closeTo(assignment.densityMassPerModelUnitCubed, mass / (5 * 7 * 3),
+      'Saved target-mass density', 1.0e-8);
+    gui.equal(assignment.componentIds.join(','), id, 'Target-mass component identity');
+    gui.closeTo(assignment.report.total.mass, mass, 'Saved target mass');
+    gui.closeTo(gui.app.commands.getSnapshot().geometries[id].massProps.density,
+      assignment.densityMassPerModelUnitCubed, 'Target-mass density in snapshot', 1.0e-8);
+    const report = gui.app.commands.analyzeMassProperties({ scale, componentIds: [id] });
     gui.equal(report.schema, 'webvsp-physical-properties-1', 'Physical-property report schema');
     gui.closeTo(report.scaleOutputUnitsPerModelUnit, scale, 'Report scale');
-    gui.closeTo(report.total.mass, mass, 'Report target mass');
+    gui.closeTo(report.total.mass, mass, 'Report saved mass');
     gui.closeTo(report.total.volume, 5 * 7 * 3 * scale ** 3, 'Scaled box volume', 1.0e-8);
     gui.closeTo(report.total.centerOfMass[0], 2.5 * scale, 'Box center of mass X', 1.0e-8);
     gui.closeTo(report.total.centerOfMass[1], 0, 'Box center of mass Y', 1.0e-8);

@@ -272,6 +272,46 @@ export class WEBVSP_APP_COMMANDS {
   }
 
   /**
+   * Assigns one uniform solid density so the selected visible geometry has the requested mass.
+   * Density is solved in model units and persisted in every selected component. Components with
+   * non-zero point mass are rejected because point masses are not changed by this operation.
+   * @param {number} targetMass Requested distributed geometry mass.
+   * @param {{componentIds?: string[] | null}} [options] Optional component subset.
+   * @returns {{targetMass: number, densityMassPerModelUnitCubed: number,
+   *   componentIds: string[], report: object}} Density assignment and saved-density report.
+   */
+  setTargetMass(targetMass, options = {}) {
+    this.requireReady();
+    const mass = Number(targetMass);
+    if(!Number.isFinite(mass) || mass <= 0) {
+      throw new RangeError('Target mass must be a positive number.');
+    }
+    if(!options || typeof options !== 'object' || Array.isArray(options)) {
+      throw new TypeError('Target-mass options must be an object.');
+    }
+    const componentIds = options.componentIds ?? null;
+    if(componentIds !== null && (!Array.isArray(componentIds)
+      || componentIds.some((id) => typeof id !== 'string' || !id.trim()))) {
+      throw new TypeError('Target-mass component IDs must be non-empty strings.');
+    }
+    const calibration = this.analyzeMassProperties({ scale: 1, targetMass: mass, componentIds });
+    const selectedIds = calibration.components.map(({ id }) => id);
+    const pointMassIds = selectedIds.filter((id) => this.getComponentMassSettings(id).pointMass > 0);
+    if(pointMassIds.length) {
+      throw new Error(`Target mass requires zero point mass for: ${pointMassIds.join(', ')}.`);
+    }
+    const density = calibration.densityAssignment.density;
+    selectedIds.forEach((id) => this.setComponentMassSettings(id, { density, shell: false }));
+    this.commitHistory();
+    return {
+      targetMass: mass,
+      densityMassPerModelUnitCubed: density,
+      componentIds: selectedIds,
+      report: this.analyzeMassProperties({ componentIds: selectedIds })
+    };
+  }
+
+  /**
    * Immediately commits pending project changes to history.
    */
   commitHistory() {
