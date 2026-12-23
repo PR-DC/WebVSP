@@ -208,9 +208,13 @@ export const createGeometryState = (state, scene) => {
           }
         };
       } else {
-        if(!entry.wing.plan) {
-          entry.wing.plan = cloneWingPlanDefaults();
-        }
+        const incomingPlan = entry.wing.plan ?? {};
+        const { rootCap, tipCap, ...planValues } = incomingPlan;
+        entry.wing.plan = {
+          ...cloneWingPlanDefaults(),
+          ...planValues,
+          solid: incomingPlan.solid === true || rootCap === 'flat' || tipCap === 'flat'
+        };
         if(!entry.wing.sections) {
           entry.wing.sections = createSectionState(entry.wing.plan);
         }
@@ -231,12 +235,22 @@ export const createGeometryState = (state, scene) => {
           xsecs: createFuselageXSecState()
         };
       } else {
-        if(!entry.fuselage.design) {
-          entry.fuselage.design = cloneFuselageDesignDefaults();
-        }
         if(!entry.fuselage.xsecs) {
           entry.fuselage.xsecs = createFuselageXSecState();
         }
+        const incomingDesign = entry.fuselage.design ?? {};
+        const { startCap, endCap, solid, ...designValues } = incomingDesign;
+        const hasWallThickness = entry.fuselage.xsecs.sections
+          .some((section) => Number(section.wallThickness) > 0);
+        const legacySolid = solid === true || startCap === 'flat' || endCap === 'flat';
+        const surfaceType = ['open', 'solid', 'thin'].includes(incomingDesign.surfaceType)
+          ? incomingDesign.surfaceType
+          : hasWallThickness ? 'thin' : legacySolid ? 'solid' : 'open';
+        entry.fuselage.design = {
+          ...cloneFuselageDesignDefaults(),
+          ...designValues,
+          surfaceType
+        };
       }
     },
     'rocket-body': (entry) => {
@@ -835,6 +849,7 @@ export const createGeometryState = (state, scene) => {
       name: source.name || fallbackName,
       xLoc: Number.isFinite(source.xLoc) ? source.xLoc : 0,
       ...(Number.isFinite(source.radius) ? { radius: Math.max(0, source.radius) } : {}),
+      wallThickness: Number.isFinite(source.wallThickness) ? Math.max(0, source.wallThickness) : 0,
       yLoc,
       zLoc,
       sectUTess: Math.max(1, Math.round(source.sectUTess || 16)),

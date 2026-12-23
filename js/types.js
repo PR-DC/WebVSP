@@ -263,6 +263,7 @@
  * @property {number} camberLoc Chord fraction of maximum camber, measured aft from the leading edge.
  * @property {number} thickness Maximum thickness divided by chord.
  * @property {boolean} sharpTE Close the trailing edge to a sharp point.
+ * @property {boolean} [solid] Close the root and tip so the wing is a solid surface.
  * @property {number} chordDivs Number of chordwise or profile sampling divisions used by the mesh.
  * @jsonConstraint chordDivs {"type":"integer","minimum":3}
  * @property {number} spanDivs Default spanwise tessellation count used when seeding a new wing panel.
@@ -326,6 +327,7 @@
  * @typedef {object} FuselageDesignParams
  * @property {number} length Total length multiplier applied to normalized X station positions, in model length units.
  * @property {number} chordDivs Number of chordwise or profile sampling divisions used by the mesh.
+ * @property {'open' | 'solid' | 'thin'} [surfaceType] Fuselage construction mode. Thin uses the station wall thicknesses and closes the wall around the open bore.
  * @jsonConstraint chordDivs {"type":"integer","minimum":3}
  * @jsonConstraint length {"exclusiveMinimum":0}
  */
@@ -678,6 +680,8 @@
  * @property {string} name Name shown in the editor.
  * @property {number} xLoc Longitudinal station position as a fraction of the fuselage length.
  * @property {number} [radius] Axisymmetric rocket station radius in model units.
+ * @property {number} [wallThickness] Inward radial wall thickness in model units, used only when the fuselage surface type is Thin wall.
+ * @jsonConstraint wallThickness {"minimum":0}
  * @property {number} yLoc Transverse offset as a fraction of the fuselage length.
  * @property {number} zLoc Vertical offset as a fraction of the fuselage length.
  * @property {number} sectUTess Longitudinal subdivisions for this panel or the segment following this station.

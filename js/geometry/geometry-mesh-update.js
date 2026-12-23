@@ -422,7 +422,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     const spanDivsPerSection = sectionState.sections.length
       ? sectionState.sections.map((section) => section.sectUTess)
       : [params.spanDivs];
-    const rows = buildSectionRows(meshData.positions, spanDivsPerSection);
+    const rows = buildSectionRows(meshData.loftPositions ?? meshData.positions, spanDivsPerSection);
     scene.updateSectionWires(id, rows);
     finalizeMeshUpdate(id, meshData.positions, meshData.indices);
   };
@@ -447,7 +447,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
     applyGeometryAppearance(id);
     const spanDivsPerSection = xsecState.sections.slice(0, -1).map((section) => section.sectUTess);
-    const rows = buildSectionRows(meshData.positions, spanDivsPerSection);
+    const rows = buildSectionRows(meshData.loftPositions ?? meshData.positions, spanDivsPerSection);
     scene.updateSectionWires(id, rows);
     const guideRows = meshData.skinGuides ? buildSkinningGuideRows(meshData.skinGuides, xsecState.sections.length) : [];
     scene.updateSkinningGuides(id, guideRows);

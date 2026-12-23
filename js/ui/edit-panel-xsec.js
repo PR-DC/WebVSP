@@ -285,6 +285,7 @@ export const createEditPanelXSec = (state, geometry, scene, skinningSync) => {
     setVisible(shapeTitle, true);
     setVisible(document.getElementById('xsec-type')?.closest('.field'), true);
     ['xsec-height-range', 'xsec-height'].forEach((id) => setVisible(document.getElementById(id)?.closest('.slider-row'), true));
+    setVisible(document.getElementById('xsec-wall-thickness-row'), provider?.type === 'fuselage');
     const widthLabel = document.querySelector('#xsec-width-row .slider-label span');
     if(widthLabel) {
       widthLabel.textContent = 'Width';
@@ -435,6 +436,17 @@ export const createEditPanelXSec = (state, geometry, scene, skinningSync) => {
 
     setRangePairValue('xsec-width-range', 'xsec-width', section.shape.width);
     setRangePairValue('xsec-height-range', 'xsec-height', section.shape.height);
+    setRangePairValue('xsec-wall-thickness-range', 'xsec-wall-thickness', section.wallThickness ?? 0);
+    const wallThicknessRange = document.getElementById('xsec-wall-thickness-range');
+    const wallThicknessInput = document.getElementById('xsec-wall-thickness');
+    const thinWallEnabled = provider.type === 'fuselage'
+      && provider.getDesign(state.activeGeometryId)?.surfaceType === 'thin';
+    if(wallThicknessRange) {
+      wallThicknessRange.disabled = !thinWallEnabled;
+    }
+    if(wallThicknessInput) {
+      wallThicknessInput.disabled = !thinWallEnabled;
+    }
 
     const utessRange = document.getElementById('xsec-utess-range');
     const utessInput = document.getElementById('xsec-utess');
@@ -757,6 +769,28 @@ export const createEditPanelXSec = (state, geometry, scene, skinningSync) => {
       'xsec-height',
       (value) => {
         applySizeField('height', value);
+      },
+      { clamp: (value) => Math.max(0, value) }
+    );
+
+    bindRangePair(
+      'xsec-wall-thickness-range',
+      'xsec-wall-thickness',
+      (value) => {
+        const xsecState = getActiveXSecState();
+        if(!xsecState || getActiveXSecProvider()?.type !== 'fuselage') {
+          return;
+        }
+        const design = state.activeGeometryId
+          ? geometry.getFuselageDesignParams(state.activeGeometryId)
+          : null;
+        if(design?.surfaceType !== 'thin') {
+          return;
+        }
+        const thickness = Math.max(0, value);
+        getActiveXSec(xsecState).wallThickness = thickness;
+        applyXSecInputs(xsecState);
+        updateXSecMesh();
       },
       { clamp: (value) => Math.max(0, value) }
     );
@@ -1322,6 +1356,7 @@ export const createEditPanelXSec = (state, geometry, scene, skinningSync) => {
       };
       inserted.shape.width = (current.shape.width + next.shape.width) * 0.5;
       inserted.shape.height = (current.shape.height + next.shape.height) * 0.5;
+      inserted.wallThickness = ((current.wallThickness ?? 0) + (next.wallThickness ?? 0)) * 0.5;
       xsecState.sections.splice(xsecState.activeIndex + 1, 0, inserted);
       enforceAnchors(xsecState);
       xsecState.activeIndex += 1;

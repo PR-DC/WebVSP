@@ -92,7 +92,7 @@ public:
  * A sampled station with its radial frame and longitudinal scale.
  */
 struct Station {
-  float x, width, height, y, z;
+  float x, width, height, y, z, wall_thickness;
   std::uint32_t type;
   ProfileParams shape;
   std::vector<Vec3> points, radial, tangent;
@@ -262,13 +262,16 @@ void report_controls(std::vector<float>& defaults, Vec3 tangent, Vec3 accel, Vec
  * @param subdivision Longitudinal subdivision count for each span.
  * @param values Packed station skinning values.
  * @param flags Packed station skinning flags and continuity orders.
+ * @param solid Whether to close both ends. A hollow fuselage receives annular
+ * end faces that preserve the bore.
  * @return Indexed fuselage mesh, default skinning values and guide curves.
  */
 FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<const float> shape,
   std::span<const float> file_points, std::span<const std::uint32_t> file_counts,
   std::uint32_t section_count, std::uint32_t chord_divs, std::span<const float> dimensions,
-  std::span<const std::uint32_t> subdivision, std::span<const float> values, std::span<const std::uint32_t> flags) {
-  constexpr std::size_t dimension_stride = 5;
+  std::span<const std::uint32_t> subdivision, std::span<const float> values, std::span<const std::uint32_t> flags,
+  bool solid) {
+  constexpr std::size_t dimension_stride = 6;
   section_count = std::max(section_count, 2u);
   if(section_count > dimensions.size() / dimension_stride) {
     return {};
@@ -299,7 +302,8 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     }
     profiles.push_back(std::move(profile));
     const auto p = dimensions.subspan(i * dimension_stride, dimension_stride);
-    stations.push_back({p[0], p[1], p[2], p[3], p[4], type, read_profile_params(params)});
+    stations.push_back({p[0], p[1], p[2], p[3], p[4], std::max(0.0f, p[5]), type,
+      read_profile_params(params)});
   }
   if(cursor != file_points.size()) {
     return {};
@@ -443,6 +447,8 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
 
   mesh.positions.reserve(rows * columns * 3);
   mesh.guides.resize(rows * 12);
+  std::vector<float> row_wall_thickness;
+  row_wall_thickness.reserve(rows);
   std::size_t row = 0;
   for(std::size_t i = 0; i < segments; ++i) {
     const auto& before = stations[i];
@@ -450,6 +456,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     const auto& skin = skins[i];
     for(std::uint32_t j = i == 0 ? 0 : 1; j <= divs[i]; ++j, ++row) {
       const auto t = static_cast<float>(j) / divs[i];
+      row_wall_thickness.push_back(before.wall_thickness * (1.0f - t) + after.wall_thickness * t);
       for(std::size_t k = 0; k < columns; ++k) {
         const auto p = hermite(before.points[k], after.points[k], skin.d0[k], skin.d1[k], skin.a0[k], skin.a1[k], t, skin.quintic);
         append(mesh.positions, {p.x, p.y, p.z});
@@ -488,6 +495,96 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
       const auto a = (i - 1) * count + j;
       const auto b = a + count;
       append(mesh.indices, {a, b, b + 1, a, b + 1, a + 1});
+    }
+  }
+  const auto outer_vertex_count = static_cast<std::uint32_t>(rows * columns);
+  mesh.loft_vertex_count = outer_vertex_count;
+  const auto hollow = std::any_of(row_wall_thickness.begin(), row_wall_thickness.end(), [](float thickness) {
+    return thickness > ep;
+  });
+  std::uint32_t inner_start = outer_vertex_count;
+  if(hollow) {
+    mesh.positions.reserve(mesh.positions.size() + static_cast<std::size_t>(outer_vertex_count) * 3);
+    for(std::size_t ring = 0; ring < rows; ++ring) {
+      const auto start = ring * columns;
+      float min_y = std::numeric_limits<float>::max();
+      float max_y = std::numeric_limits<float>::lowest();
+      float min_z = std::numeric_limits<float>::max();
+      float max_z = std::numeric_limits<float>::lowest();
+      for(std::size_t point = 0; point + 1 < columns; ++point) {
+        const auto offset = (start + point) * 3;
+        min_y = std::min(min_y, mesh.positions[offset + 1]);
+        max_y = std::max(max_y, mesh.positions[offset + 1]);
+        min_z = std::min(min_z, mesh.positions[offset + 2]);
+        max_z = std::max(max_z, mesh.positions[offset + 2]);
+      }
+      const auto center_y = (min_y + max_y) * 0.5f;
+      const auto center_z = (min_z + max_z) * 0.5f;
+      const auto thickness = row_wall_thickness[ring];
+      for(std::size_t point = 0; point < columns; ++point) {
+        const auto offset = (start + point) * 3;
+        const auto y = mesh.positions[offset + 1];
+        const auto z = mesh.positions[offset + 2];
+        const auto dy = y - center_y;
+        const auto dz = z - center_z;
+        const auto radius = std::sqrt(dy * dy + dz * dz);
+        const auto scale = radius > ep ? std::max(0.0f, radius - thickness) / radius : 0.0f;
+        append(mesh.positions, {mesh.positions[offset], center_y + dy * scale, center_z + dz * scale});
+      }
+    }
+    for(std::uint32_t ring = 1; ring < rows; ++ring) {
+      for(std::uint32_t point = 0; point + 1 < count; ++point) {
+        const auto a = inner_start + (ring - 1) * count + point;
+        const auto b = a + count;
+        append(mesh.indices, {a, b + 1, b, a, a + 1, b + 1});
+      }
+    }
+  }
+
+  /** Closes a solid end with a planar fan. */
+  const auto append_solid_cap = [&](std::uint32_t start, bool reverse) {
+    Vec3 center{};
+    for(std::uint32_t point = 0; point + 1 < count; ++point) {
+      const auto offset = static_cast<std::size_t>(start + point) * 3;
+      center = center + Vec3{mesh.positions[offset], mesh.positions[offset + 1], mesh.positions[offset + 2]};
+    }
+    center = center * (1.0f / static_cast<float>(count - 1));
+    const auto center_index = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+    append(mesh.positions, {center.x, center.y, center.z});
+    for(std::uint32_t point = 0; point + 1 < count; ++point) {
+      if(reverse) {
+        append(mesh.indices, {center_index, start + point + 1, start + point});
+      } else {
+        append(mesh.indices, {center_index, start + point, start + point + 1});
+      }
+    }
+  };
+  /** Closes the material around a hollow end while leaving its bore open. */
+  const auto append_annular_cap = [&](std::uint32_t outer, std::uint32_t inner, bool reverse) {
+    for(std::uint32_t point = 0; point + 1 < count; ++point) {
+      const auto outer_next = outer + point + 1;
+      const auto inner_next = inner + point + 1;
+      if(reverse) {
+        append(mesh.indices, {outer + point, inner_next, outer_next,
+          outer + point, inner + point, inner_next});
+      } else {
+        append(mesh.indices, {outer + point, outer_next, inner_next,
+          outer + point, inner_next, inner + point});
+      }
+    }
+  };
+  const auto last_outer = static_cast<std::uint32_t>((rows - 1) * columns);
+  const auto last_inner = inner_start + last_outer;
+  if(solid) {
+    if(hollow) {
+      append_annular_cap(0, inner_start, true);
+    } else {
+      append_solid_cap(0, true);
+    }
+    if(hollow) {
+      append_annular_cap(last_outer, last_inner, false);
+    } else {
+      append_solid_cap(last_outer, false);
     }
   }
   return mesh;

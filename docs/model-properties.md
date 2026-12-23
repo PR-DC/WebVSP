@@ -195,6 +195,7 @@ Plan-level wing settings. Explicit wing sections and airfoils take precedence ov
 | `camberLoc` | `number` | Yes | `0.2` | Chord fraction of maximum camber, measured aft from the leading edge. |
 | `thickness` | `number` | Yes | `0.1` | Maximum thickness divided by chord. |
 | `sharpTE` | `boolean` | Yes | `true` | Close the trailing edge to a sharp point. |
+| `solid` | `boolean` | No | `false` | Close the root and tip so the wing is a solid surface. |
 | `chordDivs` | `number` | Yes | `33` | Number of chordwise or profile sampling divisions used by the mesh. Minimum 3. |
 | `spanDivs` | `number` | Yes | `31` | Default spanwise tessellation count used when seeding a new wing panel. Minimum 1. |
 
@@ -328,6 +329,7 @@ Overall fuselage scaling and circumferential resolution.
 | --- | --- | --- | --- | --- |
 | `length` | `number` | Yes | `30` | Total length multiplier applied to normalized X station positions, in model length units. Greater than 0. |
 | `chordDivs` | `number` | Yes | `17` | Number of chordwise or profile sampling divisions used by the mesh. Minimum 3. |
+| `surfaceType` | `'open' \| 'solid' \| 'thin'` | No | `"open"` | Fuselage construction mode. Thin uses the station wall thicknesses and closes the wall around the open bore. |
 
 ## XSecState
 
@@ -349,6 +351,7 @@ A positioned cross-section station with profile and fuselage skinning.
 | `name` | `string` | Yes | None listed | Name shown in the editor. |
 | `xLoc` | `number` | Yes | None listed | Longitudinal station position as a fraction of the fuselage length. |
 | `radius` | `number` | No | None listed | Axisymmetric rocket station radius in model units. |
+| `wallThickness` | `number` | No | None listed | Inward radial wall thickness in model units, used only when the fuselage surface type is Thin wall. Minimum 0. |
 | `yLoc` | `number` | Yes | None listed | Transverse offset as a fraction of the fuselage length. |
 | `zLoc` | `number` | Yes | None listed | Vertical offset as a fraction of the fuselage length. |
 | `sectUTess` | `number` | Yes | None listed | Longitudinal subdivisions for this panel or the segment following this station. Minimum 1. |

@@ -24,6 +24,9 @@ namespace webvsp {
 struct Mesh {
   std::vector<float> positions;
   std::vector<std::uint32_t> indices;
+  /// Number of leading vertices that belong to the original loft surface.
+  /// End-cap centers and hollow-body inner walls are appended after this range.
+  std::uint32_t loft_vertex_count = 0;
 };
 
 /// X and Y control-point coordinates of a scalar design curve.

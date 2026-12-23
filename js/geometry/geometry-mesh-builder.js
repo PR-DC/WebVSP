@@ -254,11 +254,15 @@ export const buildWingMeshFromSections = (
     params.chordDivs,
     sectionParams,
     sectionCount,
-    spanDivs
+    spanDivs,
+    params.solid === true
   );
   return {
     positions: mesh.positions,
-    indices: mesh.indices
+    indices: mesh.indices,
+    loftPositions: mesh.loftVertexCount > 0
+      ? mesh.positions.slice(0, mesh.loftVertexCount * 3)
+      : mesh.positions
   };
 };
 
@@ -274,7 +278,7 @@ export const buildFuselageMeshFromSections = (wasmApi, design, xsecState) => {
   }
 
   const chordDivs = Math.max(4, Math.round(design.chordDivs));
-  const xsecParams = new Float32Array(xsecCount * 5);
+  const xsecParams = new Float32Array(xsecCount * 6);
   const xsecTypes = new Uint32Array(xsecCount);
   const xsecShapeParams = new Float32Array(xsecCount * CROSS_SECTION_SHAPE_PARAM_STRIDE);
   const xsecFilePointCounts = new Uint32Array(xsecCount);
@@ -283,7 +287,7 @@ export const buildFuselageMeshFromSections = (wasmApi, design, xsecState) => {
    */
   const xsecFilePoints = [];
   xsecState.sections.forEach((section, idx) => {
-    const base = idx * 5;
+    const base = idx * 6;
     const shape = section.shape;
     const width = Math.max(0, shape.width);
     const height = Math.max(0, shape.height);
@@ -292,6 +296,9 @@ export const buildFuselageMeshFromSections = (wasmApi, design, xsecState) => {
     xsecParams[base + 2] = height;
     xsecParams[base + 3] = section.yLoc * design.length;
     xsecParams[base + 4] = section.zLoc * design.length;
+    xsecParams[base + 5] = design.surfaceType === 'thin'
+      ? Math.max(0, Number(section.wallThickness) || 0)
+      : 0;
     xsecTypes[idx] = CROSS_SECTION_TYPE_IDS[shape.type] ?? CROSS_SECTION_TYPE_IDS.four_series;
     const shapeBase = idx * CROSS_SECTION_SHAPE_PARAM_STRIDE;
     writeCrossSectionShapeParams(xsecShapeParams, shapeBase, shape);
@@ -307,6 +314,7 @@ export const buildFuselageMeshFromSections = (wasmApi, design, xsecState) => {
     xsecState.sections.slice(0, -1).map((section) => Math.max(1, Math.round(section.sectUTess)))
   );
   const skin = buildSkinningArrays(xsecState);
+  const solid = design.surfaceType === 'solid' || design.surfaceType === 'thin';
 
   const mesh = wasmApi.generate_fuselage_mesh_with_sections(
     xsecTypes,
@@ -318,12 +326,16 @@ export const buildFuselageMeshFromSections = (wasmApi, design, xsecState) => {
     xsecParams,
     spanDivs,
     skin.values,
-    skin.flags
+    skin.flags,
+    solid
   );
 
   return {
     positions: mesh.positions,
     indices: mesh.indices,
+    loftPositions: mesh.loftVertexCount > 0
+      ? mesh.positions.slice(0, mesh.loftVertexCount * 3)
+      : mesh.positions,
     skinDefaults: mesh.skinDefaults,
     skinGuides: mesh.skinGuides
   };

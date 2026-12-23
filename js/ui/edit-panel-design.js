@@ -134,7 +134,30 @@ export const createEditPanelDesign = (state, geometry) => {
           },
           clamp: clampPositive
         }
-      ]
+      ],
+      applyExtras: (design) => {
+        const surfaceTypeInput = document.getElementById('fuselage-surface-type');
+        if(surfaceTypeInput) {
+          surfaceTypeInput.value = design.surfaceType ?? 'open';
+        }
+        const wallThicknessEnabled = design.surfaceType === 'thin';
+        for(const inputId of ['xsec-wall-thickness-range', 'xsec-wall-thickness']) {
+          const input = document.getElementById(inputId);
+          if(input) {
+            input.disabled = !wallThicknessEnabled;
+          }
+        }
+      },
+      bindExtras: (apply) => {
+        const surfaceTypeInput = document.getElementById('fuselage-surface-type');
+        const applySurfaceType = (value) => {
+          apply((design) => {
+            design.surfaceType = ['solid', 'thin'].includes(value) ? value : 'open';
+          });
+        };
+        surfaceTypeInput?.addEventListener('change', () => applySurfaceType(surfaceTypeInput.value));
+        registerInputReset(['fuselage-surface-type'], () => applySurfaceType('open'));
+      }
     },
     'rocket-body': {
       type: 'rocket-body',

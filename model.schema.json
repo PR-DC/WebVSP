@@ -758,6 +758,11 @@
           "type": "boolean",
           "default": true
         },
+        "solid": {
+          "description": "Close the root and tip so the wing is a solid surface.",
+          "type": "boolean",
+          "default": false
+        },
         "chordDivs": {
           "description": "Number of chordwise or profile sampling divisions used by the mesh.",
           "type": "integer",
@@ -1319,6 +1324,15 @@
           "type": "integer",
           "minimum": 3,
           "default": 17
+        },
+        "surfaceType": {
+          "description": "Fuselage construction mode. Thin uses the station wall thicknesses and closes the wall around the open bore.",
+          "enum": [
+            "open",
+            "solid",
+            "thin"
+          ],
+          "default": "open"
         }
       },
       "required": [
@@ -1383,6 +1397,11 @@
         "radius": {
           "description": "Axisymmetric rocket station radius in model units.",
           "type": "number"
+        },
+        "wallThickness": {
+          "description": "Inward radial wall thickness in model units, used only when the fuselage surface type is Thin wall.",
+          "type": "number",
+          "minimum": 0
         },
         "yLoc": {
           "description": "Transverse offset as a fraction of the fuselage length.",

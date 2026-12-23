@@ -180,6 +180,48 @@ export const builderTests = [
     gui.closeTo(mesh.boundingBox.max.y, 9, 'Wing semispan');
   }],
 
+  ['Wing Solid and fuselage surface types rebuild open, solid, and thin-wall surfaces', async (gui) => {
+    const { id: wingId } = await gui.add('wing');
+    gui.tab('plan');
+    const openWing = await gui.validMesh(wingId, 'open wing');
+    gui.click('#plan-solid');
+    const closedWing = await gui.validMesh(wingId, 'solid wing');
+    const wingPlan = gui.app.geometry.getGeometryEntry(wingId).wing.plan;
+    gui.equal(wingPlan.solid, true, 'Wing Solid control');
+    gui.ok(closedWing.index.count > openWing.index.count, 'Solid wing closes both open ends');
+    gui.click('#plan-solid');
+    gui.equal(wingPlan.solid, false, 'Wing Solid control opens both ends');
+
+    const { id: fuselageId } = await gui.add('fuselage');
+    gui.click(gui.row(fuselageId));
+    gui.equal(gui.app.geometry_browser.getState().selectedId, fuselageId, 'Fuselage selected for surface type control');
+    gui.tab('design');
+    const openFuselage = await gui.validMesh(fuselageId, 'open fuselage');
+    gui.choose('#fuselage-surface-type', 'solid');
+    const solidFuselage = await gui.validMesh(fuselageId, 'solid fuselage');
+    const readFuselageDesign = () => gui.app.geometry.getFuselageDesignParams(fuselageId);
+    gui.equal(readFuselageDesign().surfaceType, 'solid', 'Fuselage Solid surface type');
+    gui.ok(solidFuselage.index.count > openFuselage.index.count, 'Solid fuselage closes both open ends');
+    gui.choose('#fuselage-surface-type', 'open');
+    gui.equal(readFuselageDesign().surfaceType, 'open', 'Fuselage Open surface type');
+
+    gui.tab('xsec');
+    gui.enter('#xsec-index', 3);
+    gui.ok(gui.find('#xsec-wall-thickness').disabled, 'Wall thickness is disabled for an Open fuselage');
+    gui.tab('design');
+    gui.choose('#fuselage-surface-type', 'thin');
+    gui.tab('xsec');
+    const sections = gui.app.geometry.getFuselageXSecState(fuselageId);
+    const active = () => sections.sections[sections.activeIndex];
+    const outerVertices = openFuselage.getAttribute('position').count;
+    gui.ok(!gui.find('#xsec-wall-thickness').disabled, 'Thin wall enables wall thickness');
+    await gui.editPair('#xsec-wall-thickness', 0.2, 0.3, () => active().wallThickness);
+    const hollowFuselage = await gui.validMesh(fuselageId, 'thick-wall fuselage');
+    gui.equal(readFuselageDesign().surfaceType, 'thin', 'Wall thickness does not change the selected surface type');
+    gui.ok(hollowFuselage.getAttribute('position').count > outerVertices,
+      'Positive wall thickness adds an inner fuselage surface');
+  }],
+
   ['Choose every wing airfoil family', async (gui) => {
     const { id } = await gui.add('wing');
     gui.tab('sect');

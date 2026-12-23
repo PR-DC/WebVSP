@@ -70,7 +70,8 @@ struct FuselageMesh : Mesh {
 FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<const float> shape,
   std::span<const float> file_points, std::span<const std::uint32_t> file_counts,
   std::uint32_t section_count, std::uint32_t chord_divs, std::span<const float> dimensions,
-  std::span<const std::uint32_t> subdivision, std::span<const float> values, std::span<const std::uint32_t> flags);
+  std::span<const std::uint32_t> subdivision, std::span<const float> values, std::span<const std::uint32_t> flags,
+  bool solid);
 /**
  * Revolves an ordered set of longitudinal rocket stations around the X axis.
  * @param stations Packed X/outer-radius/inner-radius triples in increasing X order.
@@ -104,7 +105,7 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
 Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const float> shape,
   std::span<const float> file_points, std::span<const std::uint32_t> file_counts,
   std::uint32_t airfoil_count, std::uint32_t chord_divs, std::span<const float> sections,
-  std::uint32_t section_count, std::span<const std::uint32_t> span_divs);
+  std::uint32_t section_count, std::span<const std::uint32_t> span_divs, bool solid);
 /// Revolves the requested section around the model X axis.
 Mesh generate_body_of_revolution(std::uint32_t type, std::span<const float> shape,
   std::span<const float> file_points, std::uint32_t file_count, std::uint32_t chord_divs,

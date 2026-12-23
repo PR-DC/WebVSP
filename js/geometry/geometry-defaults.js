@@ -97,6 +97,7 @@ export const wingDefaults = {
   camberLoc: 0.2,
   thickness: 0.1,
   sharpTE: true,
+  solid: false,
   chordDivs: 33,
   spanDivs: 31
 };
@@ -106,7 +107,8 @@ export const wingDefaults = {
  */
 export const fuselageDesignDefaults = {
   length: 30,
-  chordDivs: 17
+  chordDivs: 17,
+  surfaceType: 'open'
 };
 
 /**
@@ -732,6 +734,7 @@ export const createXSec = ({
     xLoc,
     yLoc,
     zLoc,
+    wallThickness: 0,
     sectUTess,
     shape,
     skinning: createSkinningParams()

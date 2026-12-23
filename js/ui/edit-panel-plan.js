@@ -12,6 +12,7 @@
 /** @typedef {import('../types.js').WingSectionState} WingSectionState */
 import { updateSectionOutputs } from '../geometry/geometry-sections.js';
 import { bindRangePair, setOutputValue, setRangePairValue } from '../helpers.js';
+import { registerInputReset } from './input-context-menu.js';
 
 /**
  * @param {WingParams} plan
@@ -99,6 +100,8 @@ export const createEditPanelPlan = (state, geometry) => {
     setRangePairValue('plan-dihedral-range', 'plan-dihedral', plan.dihedral);
     setRangePairValue('plan-twist-range', 'plan-twist', plan.twist);
     setRangePairValue('plan-twist-loc-range', 'plan-twist-loc', plan.twistLoc);
+    const solidInput = document.getElementById('plan-solid');
+    if(solidInput) solidInput.checked = plan.solid === true;
 
     const sectionState = state.activeGeometryId ? geometry.getWingSectionState(state.activeGeometryId) : null;
     updateDerivedOutputs(plan, sectionState);
@@ -149,6 +152,22 @@ export const createEditPanelPlan = (state, geometry) => {
       };
       bindRangePair(rangeId, inputId, applyValue, isInt ? { isInt } : undefined);
     });
+
+    const solidInput = document.getElementById('plan-solid');
+    const applySolid = (solid) => {
+      if(!state.activeGeometryId) {
+        return;
+      }
+      const plan = geometry.getGeometryEntry(state.activeGeometryId)?.wing?.plan;
+      if(!plan) {
+        return;
+      }
+      plan.solid = solid;
+      applyParamsToInputs(plan);
+      geometry.updateGeometryMesh(state.activeGeometryId);
+    };
+    solidInput?.addEventListener('change', () => applySolid(solidInput.checked));
+    registerInputReset(['plan-solid'], () => applySolid(false));
   };
 
   /**

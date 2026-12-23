@@ -151,7 +151,13 @@ export const createGeometrySerialization = (state, scene, deps) => {
   const geometryHandlers = {
     wing: {
       build: ({ node, entry, base, geometries }) => {
-        const plan = entry.wing?.plan ?? cloneWingPlanDefaults();
+        const incomingPlan = entry.wing?.plan ?? {};
+        const { rootCap, tipCap, ...planValues } = incomingPlan;
+        const plan = {
+          ...cloneWingPlanDefaults(),
+          ...planValues,
+          solid: incomingPlan.solid === true || rootCap === 'flat' || tipCap === 'flat'
+        };
         const sections = entry.wing?.sections ?? createSectionState(plan);
         const airfoils = entry.wing?.airfoils ?? deps.normalizeWingAirfoilsState(plan, sections, null);
         entry.wing = {
@@ -169,7 +175,13 @@ export const createGeometrySerialization = (state, scene, deps) => {
         };
       },
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const plan = geometryData?.wing?.plan ?? cloneWingPlanDefaults();
+        const incomingPlan = geometryData?.wing?.plan ?? {};
+        const { rootCap, tipCap, ...planValues } = incomingPlan;
+        const plan = {
+          ...cloneWingPlanDefaults(),
+          ...planValues,
+          solid: incomingPlan.solid === true || rootCap === 'flat' || tipCap === 'flat'
+        };
         const sections = geometryData?.wing?.sections ?? createSectionState(plan);
         const airfoils = deps.normalizeWingAirfoilsState(plan, sections, geometryData?.wing?.airfoils ?? null);
         state.geometryById.set(node.id, {
@@ -187,8 +199,19 @@ export const createGeometrySerialization = (state, scene, deps) => {
     },
     fuselage: {
       build: ({ node, entry, base, geometries }) => {
-        const design = entry.fuselage?.design ?? cloneFuselageDesignDefaults();
+        const incomingDesign = entry.fuselage?.design ?? {};
+        const { startCap, endCap, solid, ...designValues } = incomingDesign;
         const xsecs = deps.normalizeFuselageXSecState(entry.fuselage?.xsecs ?? createFuselageXSecState());
+        const hasWallThickness = xsecs.sections.some((section) => Number(section.wallThickness) > 0);
+        const legacySolid = solid === true || startCap === 'flat' || endCap === 'flat';
+        const surfaceType = ['open', 'solid', 'thin'].includes(incomingDesign.surfaceType)
+          ? incomingDesign.surfaceType
+          : hasWallThickness ? 'thin' : legacySolid ? 'solid' : 'open';
+        const design = {
+          ...cloneFuselageDesignDefaults(),
+          ...designValues,
+          surfaceType
+        };
         entry.fuselage = { design, xsecs };
         geometries[node.id] = {
           ...base,
@@ -199,8 +222,19 @@ export const createGeometrySerialization = (state, scene, deps) => {
         };
       },
       apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const design = geometryData?.fuselage?.design ?? cloneFuselageDesignDefaults();
+        const incomingDesign = geometryData?.fuselage?.design ?? {};
+        const { startCap, endCap, solid, ...designValues } = incomingDesign;
         const xsecs = deps.normalizeFuselageXSecState(geometryData?.fuselage?.xsecs ?? createFuselageXSecState());
+        const hasWallThickness = xsecs.sections.some((section) => Number(section.wallThickness) > 0);
+        const legacySolid = solid === true || startCap === 'flat' || endCap === 'flat';
+        const surfaceType = ['open', 'solid', 'thin'].includes(incomingDesign.surfaceType)
+          ? incomingDesign.surfaceType
+          : hasWallThickness ? 'thin' : legacySolid ? 'solid' : 'open';
+        const design = {
+          ...cloneFuselageDesignDefaults(),
+          ...designValues,
+          surfaceType
+        };
         state.geometryById.set(node.id, {
           type: 'fuselage',
           fuselage: { design, xsecs },

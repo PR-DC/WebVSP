@@ -7,6 +7,7 @@
  */
 
 #include "sections.h"
+#include "geometry-math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -31,6 +32,35 @@ void connect_rows(Mesh& mesh, std::uint32_t a, std::uint32_t b, std::uint32_t co
   }
 }
 
+/**
+ * Closes one spanwise end of a loft with a planar fan. The profile already
+ * repeats its seam, so the fan uses every perimeter interval exactly once.
+ * @param mesh Mesh receiving the center vertex and cap indices.
+ * @param start First vertex of the end row.
+ * @param columns Number of vertices in the row, including the repeated seam.
+ * @param reverse Reverse triangle winding for the opposite end of the loft.
+ */
+void append_row_cap(Mesh& mesh, std::uint32_t start, std::uint32_t columns, bool reverse) {
+  if(columns < 3 || start > mesh.positions.size() / 3 || columns > mesh.positions.size() / 3 - start) {
+    return;
+  }
+  Vec3 center{};
+  for(std::uint32_t i = 0; i + 1 < columns; ++i) {
+    const auto offset = static_cast<std::size_t>(start + i) * 3;
+    center = center + Vec3{mesh.positions[offset], mesh.positions[offset + 1], mesh.positions[offset + 2]};
+  }
+  center = center * (1.0f / static_cast<float>(columns - 1));
+  const auto center_index = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+  append(mesh.positions, {center.x, center.y, center.z});
+  for(std::uint32_t i = 0; i + 1 < columns; ++i) {
+    if(reverse) {
+      append(mesh.indices, {center_index, start + i + 1, start + i});
+    } else {
+      append(mesh.indices, {center_index, start + i, start + i + 1});
+    }
+  }
+}
+
 }  // namespace
 
 /**
@@ -44,12 +74,13 @@ void connect_rows(Mesh& mesh, std::uint32_t a, std::uint32_t b, std::uint32_t co
  * @param sections Packed wing panel dimensions and angles.
  * @param section_count Number of stations or panels described by the supplied arrays.
  * @param span_divs Number of spanwise subdivisions for each panel.
+ * @param solid Whether to close the root and tip profiles.
  * @return Indexed wing mesh with connected spanwise rows.
  */
 Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const float> shape,
   std::span<const float> file_points, std::span<const std::uint32_t> file_counts,
   std::uint32_t airfoil_count, std::uint32_t chord_divs, std::span<const float> sections,
-  std::uint32_t section_count, std::span<const std::uint32_t> span_divs) {
+  std::uint32_t section_count, std::span<const std::uint32_t> span_divs, bool solid) {
   constexpr std::size_t span_stride = 7;
   section_count = std::max(section_count, 1u);
   if(section_count > sections.size() / span_stride) {
@@ -141,6 +172,11 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
   const auto count = static_cast<std::uint32_t>(columns);
   for(std::uint32_t row = 1; row < rows; ++row) {
     connect_rows(mesh, (row - 1) * count, row * count, count);
+  }
+  mesh.loft_vertex_count = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+  if(solid) {
+    append_row_cap(mesh, 0, count, true);
+    append_row_cap(mesh, static_cast<std::uint32_t>((rows - 1) * columns), count, false);
   }
   return mesh;
 }

@@ -36,6 +36,7 @@ val mesh_object(Mesh mesh) {
   auto result = val::object();
   result.set("positions", copy_buffer(mesh.positions));
   result.set("indices", copy_buffer(mesh.indices));
+  result.set("loftVertexCount", mesh.loft_vertex_count);
   return result;
 }
 
@@ -250,16 +251,17 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @param sections Packed wing panels.
    * @param section_count Number of stations or panels described by the supplied arrays.
    * @param subdivisions Spanwise subdivision counts by panel.
+   * @param solid Whether to close the root and tip profiles.
    * @return Object with copied position and triangle index buffers.
    */
   emscripten::function("generate_wing_mesh_with_sections", +[](const val& types, const val& shape,
     const val& file, const val& counts, std::uint32_t profiles, std::uint32_t chord,
-    const val& sections, std::uint32_t section_count, const val& subdivisions) {
+    const val& sections, std::uint32_t section_count, const val& subdivisions, bool solid) {
     auto mesh = generate_wing_mesh(emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
       emscripten::convertJSArrayToNumberVector<float>(shape), emscripten::convertJSArrayToNumberVector<float>(file),
       emscripten::convertJSArrayToNumberVector<std::uint32_t>(counts), profiles, chord,
       emscripten::convertJSArrayToNumberVector<float>(sections), section_count,
-      emscripten::convertJSArrayToNumberVector<std::uint32_t>(subdivisions));
+      emscripten::convertJSArrayToNumberVector<std::uint32_t>(subdivisions), solid);
     return mesh_object(std::move(mesh));
   });
   /**
@@ -293,16 +295,18 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @param subdivisions Longitudinal subdivision counts by span.
    * @param values Packed station skinning values.
    * @param flags Packed station skinning flags and continuity.
+   * @param solid Whether to close both fuselage ends.
    * @return Mesh buffers with default skinning values and diagnostic guide curves.
    */
   emscripten::function("generate_fuselage_mesh_with_sections", +[](const val& types, const val& shape,
     const val& file, const val& counts, std::uint32_t sections, std::uint32_t chord, const val& dimensions,
-    const val& subdivisions, const val& values, const val& flags) {
+    const val& subdivisions, const val& values, const val& flags, bool solid) {
     auto mesh = generate_fuselage(emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
       emscripten::convertJSArrayToNumberVector<float>(shape), emscripten::convertJSArrayToNumberVector<float>(file),
       emscripten::convertJSArrayToNumberVector<std::uint32_t>(counts), sections, chord,
       emscripten::convertJSArrayToNumberVector<float>(dimensions), emscripten::convertJSArrayToNumberVector<std::uint32_t>(subdivisions),
-      emscripten::convertJSArrayToNumberVector<float>(values), emscripten::convertJSArrayToNumberVector<std::uint32_t>(flags));
+      emscripten::convertJSArrayToNumberVector<float>(values), emscripten::convertJSArrayToNumberVector<std::uint32_t>(flags),
+      solid);
     auto result = mesh_object(std::move(mesh));
     if(!mesh.defaults.empty()) {
       result.set("skinDefaults", copy_buffer(mesh.defaults));
