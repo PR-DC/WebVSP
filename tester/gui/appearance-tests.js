@@ -141,6 +141,33 @@ export const appearanceTests = [
     gui.closeTo(render.material.shininess, 48, 'Rendered material shininess');
   }],
 
+  ['Display mode updates every axial symmetry instance', async (gui) => {
+    const { id } = await gui.add('wing');
+    gui.tab('xform');
+    if(gui.find('#sym-xz').checked) {
+      gui.click('#sym-xz');
+    }
+    gui.click('#sym-axial-x');
+    await gui.editPair('#sym-axial-n', 5, 6,
+      () => gui.app.geometry.getXform(id).symmetry.axialCount);
+    const rendered = () => gui.app.scene.modules.visibility.getVisibleMeshes()
+      .filter((mesh) => mesh.userData.nodeId === id);
+    await gui.wait(() => rendered().length === 6, 'six axial wing instances');
+
+    gui.tab('gen');
+    for(const mode of ['wireframe', 'shaded-wire', 'solid']) {
+      gui.choose('#display-mode', mode);
+      const meshes = rendered();
+      gui.equal(meshes.length, 6, mode + ' symmetry instance count');
+      gui.equal(new Set(meshes.map((mesh) => mesh.material)).size, 1,
+        mode + ' uses one material on every symmetry instance');
+      meshes.forEach((mesh, index) => {
+        gui.equal(mesh.material.wireframe, mode === 'wireframe',
+          mode + ' material on symmetry instance ' + index);
+      });
+    }
+  }],
+
   ['Color picker pointer drags update and save every appearance swatch', async (gui) => {
     const { id } = await gui.add('wing');
     gui.tab('gen');

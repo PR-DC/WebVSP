@@ -53,6 +53,8 @@ void append_row_cap(Mesh& mesh, std::uint32_t start, std::uint32_t columns, bool
   const auto center_index = static_cast<std::uint32_t>(mesh.positions.size() / 3);
   append(mesh.positions, {center.x, center.y, center.z});
   for(std::uint32_t i = 0; i + 1 < columns; ++i) {
+    hide_shaded_wire_edge(mesh, center_index, start + i);
+    hide_shaded_wire_edge(mesh, center_index, start + i + 1);
     if(reverse) {
       append(mesh.indices, {center_index, start + i + 1, start + i});
     } else {

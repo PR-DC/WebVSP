@@ -24,10 +24,25 @@ namespace webvsp {
 struct Mesh {
   std::vector<float> positions;
   std::vector<std::uint32_t> indices;
+  /// Unordered vertex-index pairs omitted from the shaded-wire overlay. This
+  /// records construction edges such as planar cap fan spokes without relying
+  /// on where their helper vertices occur in the position buffer.
+  std::vector<std::uint32_t> hidden_wire_edges;
   /// Number of leading vertices that belong to the original loft surface.
   /// End-cap centers and hollow-body inner walls are appended after this range.
   std::uint32_t loft_vertex_count = 0;
 };
+
+/**
+ * Marks one mesh edge as construction topology that should not appear in the
+ * shaded-wire overlay. True wireframe mode still renders every triangle edge.
+ * @param mesh Mesh receiving the hidden edge pair.
+ * @param first First endpoint vertex index.
+ * @param second Second endpoint vertex index.
+ */
+inline void hide_shaded_wire_edge(Mesh& mesh, std::uint32_t first, std::uint32_t second) {
+  mesh.hidden_wire_edges.insert(mesh.hidden_wire_edges.end(), {first, second});
+}
 
 /// X and Y control-point coordinates of a scalar design curve.
 using Point = std::array<float, 2>;

@@ -74,6 +74,8 @@ void append_cap(Mesh& mesh, float radius, bool reverse) {
   for(std::uint32_t i = 0; i < radial_segments; ++i) {
     const auto a = center + 1 + i;
     const auto b = a + 1;
+    hide_shaded_wire_edge(mesh, center, a);
+    hide_shaded_wire_edge(mesh, center, b);
     append(mesh.indices, {center, reverse ? b : a, reverse ? a : b});
   }
 }

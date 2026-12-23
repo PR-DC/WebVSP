@@ -13,6 +13,25 @@ const wingDimensions = [
 const joints = ['shoulder-abad', 'shoulder-fe', 'shoulder-ie', 'elbow', 'forearm',
   'wrist', 'hip-abad', 'hip-fe', 'knee', 'ankle'];
 
+const sourceAndWire = (gui, id) => {
+  const mesh = gui.app.scene.modules.visibility.getVisibleMeshes()
+    .find((candidate) => candidate.userData.nodeId === id && !candidate.userData.symmetry);
+  return { mesh, wire: mesh?.parent.children.find((object) => object.isLineSegments) };
+};
+
+const wireContainsVertex = (wire, mesh, vertex) => {
+  const wireIndex = wire.geometry.getIndex();
+  if(wireIndex) {
+    return Array.from({ length: wireIndex.count }, (_, index) => wireIndex.getX(index)).includes(vertex);
+  }
+  const meshPositions = mesh.getAttribute('position');
+  const wirePositions = wire.geometry.getAttribute('position');
+  const point = [meshPositions.getX(vertex), meshPositions.getY(vertex), meshPositions.getZ(vertex)];
+  return Array.from({ length: wirePositions.count }, (_, index) => index)
+    .some((index) => wirePositions.getX(index) === point[0]
+      && wirePositions.getY(index) === point[1] && wirePositions.getZ(index) === point[2]);
+};
+
 export const builderTests = [
   ['Wing section dimensions, tessellation and station name are editable', async (gui) => {
     const { id } = await gui.add('wing');
@@ -180,6 +199,18 @@ export const builderTests = [
     gui.closeTo(mesh.boundingBox.max.y, 9, 'Wing semispan');
   }],
 
+  ['Shaded-wire cap topology does not depend on helper vertex order', async (gui) => {
+    const { id } = await gui.add('disk');
+    const disk = await gui.validMesh(id, 'disk');
+    const { wire } = sourceAndWire(gui, id);
+    gui.tab('gen');
+    gui.choose('#display-mode', 'shaded-wire');
+    gui.ok(wire?.visible, 'Disk shaded-wire overlay is visible');
+    gui.ok(wire.geometry.getAttribute('position').count > 0, 'Disk cap perimeter remains visible');
+    gui.ok(!wireContainsVertex(wire, disk, 0),
+      'Disk shaded-wire overlay omits fan spokes from its first vertex');
+  }],
+
   ['Wing Solid and fuselage surface types rebuild open, solid, and thin-wall surfaces', async (gui) => {
     const { id: wingId } = await gui.add('wing');
     gui.tab('plan');
@@ -189,8 +220,19 @@ export const builderTests = [
     const wingPlan = gui.app.geometry.getGeometryEntry(wingId).wing.plan;
     gui.equal(wingPlan.solid, true, 'Wing Solid control');
     gui.ok(closedWing.index.count > openWing.index.count, 'Solid wing closes both open ends');
+    const { wire: shadedWire } = sourceAndWire(gui, wingId);
+    gui.tab('gen');
+    gui.choose('#display-mode', 'shaded-wire');
+    gui.ok(shadedWire?.visible, 'Solid wing shaded-wire overlay is visible');
+    for(let capIndex = closedWing.getAttribute('position').count - 2;
+      capIndex < closedWing.getAttribute('position').count; capIndex += 1) {
+      gui.ok(!wireContainsVertex(shadedWire, closedWing, capIndex),
+        'Wing shaded-wire overlay omits cap-center fan spokes');
+    }
+    gui.tab('plan');
     gui.click('#plan-solid');
-    gui.equal(wingPlan.solid, false, 'Wing Solid control opens both ends');
+    gui.equal(gui.app.geometry.getGeometryEntry(wingId).wing.plan.solid, false,
+      'Wing Solid control opens both ends');
 
     const { id: fuselageId } = await gui.add('fuselage');
     gui.click(gui.row(fuselageId));
@@ -202,6 +244,16 @@ export const builderTests = [
     const readFuselageDesign = () => gui.app.geometry.getFuselageDesignParams(fuselageId);
     gui.equal(readFuselageDesign().surfaceType, 'solid', 'Fuselage Solid surface type');
     gui.ok(solidFuselage.index.count > openFuselage.index.count, 'Solid fuselage closes both open ends');
+    const { wire: fuselageWire } = sourceAndWire(gui, fuselageId);
+    gui.tab('gen');
+    gui.choose('#display-mode', 'shaded-wire');
+    gui.ok(fuselageWire?.visible, 'Solid fuselage shaded-wire overlay is visible');
+    for(let capIndex = solidFuselage.getAttribute('position').count - 2;
+      capIndex < solidFuselage.getAttribute('position').count; capIndex += 1) {
+      gui.ok(!wireContainsVertex(fuselageWire, solidFuselage, capIndex),
+        'Fuselage shaded-wire overlay omits cap-center fan spokes');
+    }
+    gui.tab('design');
     gui.choose('#fuselage-surface-type', 'open');
     gui.equal(readFuselageDesign().surfaceType, 'open', 'Fuselage Open surface type');
 

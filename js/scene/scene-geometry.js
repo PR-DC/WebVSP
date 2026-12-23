@@ -19,6 +19,7 @@ import * as THREE from 'three';
 /**
  * @typedef {object} GeometryMeshOptions
  * @property {MaterialMode} [materialMode]
+ * @property {Uint32Array} [wireIndices] Consecutive vertex-index pairs for the shaded-wire overlay.
  */
 
 /**
@@ -43,7 +44,7 @@ import * as THREE from 'three';
  * @property {() => DisplayMode} getDefaultDisplayMode
  * @property {(mode: MaterialMode) => THREE.MeshBasicMaterial | THREE.MeshPhongMaterial} createBaseMaterial
  * @property {(render: GeometryRender, mode: MaterialMode) => void} ensureBaseMaterial
- * @property {(render: GeometryRender, geometry: THREE.BufferGeometry) => void} updateWireframe
+ * @property {(render: GeometryRender, geometry: THREE.BufferGeometry, wireIndices?: Uint32Array) => void} updateWireframe
  * @property {(render: GeometryRender, appearance: GeometryAppearance) => void} applyAppearance
  * @property {(render: GeometryRender, mode: DisplayMode) => void} applyDisplayMode
  */
@@ -258,7 +259,7 @@ export const createSceneGeometry = (options) => {
         existing.mesh.name = label;
       }
       ensureBaseMaterial(existing, materialMode);
-      updateWireframe(existing, geometry);
+      updateWireframe(existing, geometry, options?.wireIndices);
       if(appearance) {
         applyAppearance(existing, appearance);
       }
@@ -301,7 +302,7 @@ export const createSceneGeometry = (options) => {
     renderByNode.set(id, render);
     const resolvedAppearance = appearance ?? fallbackAppearance;
     applyAppearance(render, resolvedAppearance);
-    updateWireframe(render, geometry);
+    updateWireframe(render, geometry, options?.wireIndices);
     applyDisplayMode(render, getDefaultDisplayMode());
     updateCameraClippingForVisible();
   };

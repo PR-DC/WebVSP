@@ -552,6 +552,8 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     const auto center_index = static_cast<std::uint32_t>(mesh.positions.size() / 3);
     append(mesh.positions, {center.x, center.y, center.z});
     for(std::uint32_t point = 0; point + 1 < count; ++point) {
+      hide_shaded_wire_edge(mesh, center_index, start + point);
+      hide_shaded_wire_edge(mesh, center_index, start + point + 1);
       if(reverse) {
         append(mesh.indices, {center_index, start + point + 1, start + point});
       } else {
@@ -564,6 +566,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     for(std::uint32_t point = 0; point + 1 < count; ++point) {
       const auto outer_next = outer + point + 1;
       const auto inner_next = inner + point + 1;
+      hide_shaded_wire_edge(mesh, outer + point, inner_next);
       if(reverse) {
         append(mesh.indices, {outer + point, inner_next, outer_next,
           outer + point, inner + point, inner_next});
@@ -673,6 +676,11 @@ Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station
         const auto outerB = outerA + 1;
         const auto innerA = base + ring + j;
         const auto innerB = innerA + 1;
+        hide_shaded_wire_edge(mesh, back_center, outerA);
+        hide_shaded_wire_edge(mesh, back_center, outerB);
+        hide_shaded_wire_edge(mesh, front_center, innerA);
+        hide_shaded_wire_edge(mesh, front_center, innerB);
+        hide_shaded_wire_edge(mesh, outerB, innerA);
         // The aft face is a complete disc, not only the annulus of the wall.
         mesh.indices.insert(mesh.indices.end(), {outerA, back_center, outerB});
         // Close the cavity at the forward side of the cap.
@@ -685,6 +693,8 @@ Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station
       const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
       mesh.positions.insert(mesh.positions.end(), {stations[(station_count - 1) * 3], 0.0f, 0.0f});
       for(std::uint32_t j = 0; j < chord_divs; ++j) {
+        hide_shaded_wire_edge(mesh, center, base + j);
+        hide_shaded_wire_edge(mesh, center, base + j + 1);
         mesh.indices.insert(mesh.indices.end(), {base + j, center, base + j + 1});
       }
     }
@@ -880,6 +890,11 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
         const auto outerB = outerA + 1;
         const auto innerA = base + ring + j;
         const auto innerB = innerA + 1;
+        hide_shaded_wire_edge(mesh, backCenter, outerA);
+        hide_shaded_wire_edge(mesh, backCenter, outerB);
+        hide_shaded_wire_edge(mesh, frontCenter, innerA);
+        hide_shaded_wire_edge(mesh, frontCenter, innerB);
+        hide_shaded_wire_edge(mesh, outerB, innerA);
         mesh.indices.insert(mesh.indices.end(), {outerA, backCenter, outerB});
         mesh.indices.insert(mesh.indices.end(), {innerA, innerB, frontCenter});
         mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
@@ -888,6 +903,8 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
       const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
       mesh.positions.insert(mesh.positions.end(), {lastX, 0.0f, 0.0f});
       for(std::uint32_t j = 0; j < chord_divs; ++j) {
+        hide_shaded_wire_edge(mesh, center, base + j);
+        hide_shaded_wire_edge(mesh, center, base + j + 1);
         mesh.indices.insert(mesh.indices.end(), {base + j, center, base + j + 1});
       }
     }

@@ -12,6 +12,10 @@
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 
+#include <algorithm>
+#include <array>
+#include <unordered_set>
+
 namespace {
 using emscripten::val;
 using namespace webvsp;
@@ -28,14 +32,54 @@ val copy_buffer(const std::vector<T>& buffer) {
 }
 
 /**
+ * Creates the unique line-index pairs used by Shaded Wireframe. Mesh generators
+ * can hide construction edges while the triangle topology remains unchanged.
+ * @param mesh Source triangle mesh and its optional hidden edge pairs.
+ * @return Consecutive vertex-index pairs for line rendering.
+ */
+std::vector<std::uint32_t> shaded_wire_indices(const Mesh& mesh) {
+  const auto edge_key = [](std::uint32_t first, std::uint32_t second) {
+    const auto low = std::min(first, second);
+    const auto high = std::max(first, second);
+    return (static_cast<std::uint64_t>(low) << 32) | high;
+  };
+  std::unordered_set<std::uint64_t> hidden;
+  hidden.reserve(mesh.hidden_wire_edges.size() / 2);
+  for(std::size_t offset = 0; offset + 1 < mesh.hidden_wire_edges.size(); offset += 2) {
+    hidden.insert(edge_key(mesh.hidden_wire_edges[offset], mesh.hidden_wire_edges[offset + 1]));
+  }
+
+  std::unordered_set<std::uint64_t> emitted;
+  emitted.reserve(mesh.indices.size());
+  std::vector<std::uint32_t> result;
+  result.reserve(mesh.indices.size() * 2);
+  const auto add_edge = [&](std::uint32_t first, std::uint32_t second) {
+    const auto key = edge_key(first, second);
+    if(!hidden.contains(key) && emitted.insert(key).second) {
+      result.insert(result.end(), {first, second});
+    }
+  };
+  for(std::size_t offset = 0; offset + 2 < mesh.indices.size(); offset += 3) {
+    const std::array triangle{mesh.indices[offset], mesh.indices[offset + 1], mesh.indices[offset + 2]};
+    add_edge(triangle[0], triangle[1]);
+    add_edge(triangle[1], triangle[2]);
+    add_edge(triangle[2], triangle[0]);
+  }
+  return result;
+}
+
+/**
  * Converts native mesh buffers to the shape expected by the renderer.
  * @param mesh Native mesh whose buffers are copied.
- * @return Object containing typed position and triangle index arrays.
+ * @return Object containing typed position, triangle, and optional shaded-wire index arrays.
  */
 val mesh_object(Mesh mesh) {
   auto result = val::object();
   result.set("positions", copy_buffer(mesh.positions));
   result.set("indices", copy_buffer(mesh.indices));
+  if(!mesh.hidden_wire_edges.empty()) {
+    result.set("wireIndices", copy_buffer(shaded_wire_indices(mesh)));
+  }
   result.set("loftVertexCount", mesh.loft_vertex_count);
   return result;
 }
