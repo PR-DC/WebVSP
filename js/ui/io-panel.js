@@ -268,6 +268,70 @@ export const attachFileHandlers = (
       input.click();
     });
 
+  /**
+   * Parses and applies project text from either an Open action or a dropped file.
+   * @param {string} text Serialized WebVSP project.
+   * @returns {boolean} True when the project was applied.
+   */
+  const applyWvspText = (text) => {
+    const parsed = JSON.parse(text);
+    if(!parsed || parsed.version !== 1) {
+      window.alert('Unsupported .wvsp file version.');
+      return false;
+    }
+    geometry.applyWvspData(parsed, treeApi, collectGeometryNodes);
+    refreshExportScale();
+    history?.reset();
+    return true;
+  };
+
+  /**
+   * Reads and applies a browser File selected through a picker or drag-and-drop.
+   * @param {File} file WebVSP project file.
+   * @returns {Promise<boolean>} True when the project was applied.
+   */
+  const applyWvspFile = async (file) => applyWvspText(await file.text());
+
+  /** Returns true for a project file accepted by the browser Open picker. */
+  const isWvspFile = (file) =>
+    file.name.toLowerCase().endsWith('.wvsp') || file.type === 'application/json';
+
+  /** Keeps project files droppable across the editor without changing file-input behavior. */
+  const isEditorFileDrop = (event) => {
+    if(event.target instanceof HTMLInputElement && event.target.type === 'file') {
+      return false;
+    }
+    return Array.from(event.dataTransfer?.types ?? []).includes('Files');
+  };
+
+  document.addEventListener('dragover', (event) => {
+    if(!isEditorFileDrop(event)) {
+      return;
+    }
+    event.preventDefault();
+    if(event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'copy';
+    }
+  });
+
+  document.addEventListener('drop', async (event) => {
+    if(!isEditorFileDrop(event)) {
+      return;
+    }
+    event.preventDefault();
+    const file = Array.from(event.dataTransfer?.files ?? []).find(isWvspFile);
+    if(!file) {
+      window.alert('Failed to load .wvsp file.');
+      return;
+    }
+    try {
+      await applyWvspFile(file);
+    } catch(err) {
+      console.error(err);
+      window.alert('Failed to load .wvsp file.');
+    }
+  });
+
   saveBtn?.addEventListener('click', async () => {
     try {
       const data = geometry.buildWvspData(treeApi.getGeometryState(), collectGeometryNodes);
@@ -293,36 +357,24 @@ export const attachFileHandlers = (
     try {
       if(fileApi) {
         const result = await fileApi.loadWvsp();
-        if(!result || result.canceled || !result.data) {
+        if(!result || result.canceled) {
           return;
         }
         if(result.error) {
           window.alert('Failed to load .wvsp file.');
           return;
         }
-        const parsed = JSON.parse(result.data);
-        if(!parsed || parsed.version !== 1) {
-          window.alert('Unsupported .wvsp file version.');
+        if(!result.data) {
           return;
         }
-        geometry.applyWvspData(parsed, treeApi, collectGeometryNodes);
-        refreshExportScale();
-        history?.reset();
+        applyWvspText(result.data);
         return;
       }
       const file = await requestWvspFile();
       if(!file) {
         return;
       }
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if(!parsed || parsed.version !== 1) {
-        window.alert('Unsupported .wvsp file version.');
-        return;
-      }
-      geometry.applyWvspData(parsed, treeApi, collectGeometryNodes);
-      refreshExportScale();
-      history?.reset();
+      await applyWvspFile(file);
     } catch(err) {
       console.error(err);
       window.alert('Failed to load .wvsp file.');

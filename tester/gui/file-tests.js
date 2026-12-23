@@ -65,6 +65,36 @@ export const fileTests = [
     gui.closeTo(restored.boundingBox.max.x, 11, 'Loaded length in the scene');
   }],
 
+  ['Drop a project file to open it', async (gui) => {
+    const { id } = await gui.add('box');
+    gui.tab('design');
+    gui.enter('#design-box-length', 13);
+    const source = JSON.stringify(gui.app.commands.getSnapshot());
+    await gui.add('ellipsoid');
+    gui.equal(gui.children().length, 2, 'Geometry count before dropped project');
+
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([source], 'dropped-project.wvsp', { type: 'application/json' }));
+    const dragover = new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: transfer
+    });
+    gui.ok(!document.dispatchEvent(dragover), 'Project dragover accepts the file');
+    const drop = new DragEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: transfer
+    });
+    gui.ok(!document.dispatchEvent(drop), 'Project drop prevents browser navigation');
+
+    await gui.wait(() => gui.children().length === 1 && gui.children()[0].id === id,
+      'dropped project replaces the current model');
+    gui.click(gui.row(id));
+    gui.tab('design');
+    gui.equal(Number(gui.find('#design-box-length').value), 13, 'Dropped project geometry value');
+  }],
+
   ['Save and reopen a rocket-body design and profile', async (gui) => {
     const { id } = await gui.add('rocket-body');
     gui.tab('design');

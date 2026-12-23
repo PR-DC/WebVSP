@@ -124,6 +124,30 @@ const run = async () => {
       'browser Open restored the downloaded project');
     tests.push({ name: 'Browser Save downloads and Open restores a project', passed: true });
 
+    await click('.sidebar-button[data-panel="geom"]');
+    await click('#add-geometry');
+    await waitFor('window.app.geometry_browser.getState().root.children.length === 2',
+      'two components before browser project drop');
+    const dropResult = await win.webContents.executeJavaScript(`(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([${JSON.stringify(source)}], 'browser-drop.wvsp', { type: 'application/json' }));
+      const dragover = new DragEvent('dragover', {
+        bubbles: true, cancelable: true, dataTransfer: transfer
+      });
+      const drop = new DragEvent('drop', {
+        bubbles: true, cancelable: true, dataTransfer: transfer
+      });
+      return {
+        dragoverCanceled: !document.dispatchEvent(dragover),
+        dropCanceled: !document.dispatchEvent(drop)
+      };
+    })()`);
+    assert.deepEqual(dropResult, { dragoverCanceled: true, dropCanceled: true });
+    await waitFor('window.app.geometry_browser.getState().root.children.length === 1',
+      'browser dropped project restored the downloaded project');
+    tests.push({ name: 'Browser dropped WVSP file opens the project', passed: true });
+
+    await click('.sidebar-button[data-panel="io"]');
     const stl = await downloadFrom('#export-stl', 'browser-model.stl');
     const triangles = stl.readUInt32LE(80);
     assert.ok(triangles > 0);

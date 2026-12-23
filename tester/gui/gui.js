@@ -269,6 +269,10 @@ export class WEBVSP_GUI {
     await this.app.bridge.test.pointer({
       type, x: Math.round(position.x), y: Math.round(position.y), ...pressed, ...options
     });
+    // IPC resolves when the main process queues sendInputEvent, not when Chromium
+    // delivers it to the renderer. Wait through a frame before inspecting capture
+    // state or sending the next event in a drag sequence.
+    await new Promise((resolve) => requestAnimationFrame(() => resolve()));
   }
 
   /** Checks that a window-coordinate pointer can reach the given element. */
