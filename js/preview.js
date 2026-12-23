@@ -8,14 +8,14 @@ import { BrowserWindow } from 'electron';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-/** Uses the editor scene to produce a PNG or GLB in an isolated renderer. */
+/** Uses the editor scene to produce a PNG, STL/GLB, or property report in an isolated renderer. */
 export class WEBVSP_PREVIEW_HOST {
 
   /**
    * Loads a validated project and writes the binary output produced by the renderer.
    * @param {import('electron').App} app Electron application.
    * @param {import('./types.js').WvspFile} snapshot Project to render.
-   * @param {{format: 'png' | 'glb' | 'report', width?: number, height?: number, axis?: string | null,
+   * @param {{format: 'png' | 'stl' | 'glb' | 'report', width?: number, height?: number, axis?: string | null,
    *   scale?: number, targetMass?: number | null, componentIds?: string[] | null, out?: string}} options Output request.
    */
   static async render(app, snapshot, options) {

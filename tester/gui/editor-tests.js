@@ -145,6 +145,12 @@ export const editorTests = [
       await gui.editPair('#mass-' + field, 0.2, 0.4, () => read()[key]);
     }
     gui.ok(Number.parseFloat(gui.find('#mass-output').value) > 0, 'Computed mass is missing');
+    const apiSettings = gui.app.commands.setComponentMassSettings(id, { density: 2.5, shell: false });
+    gui.closeTo(apiSettings.density, 2.5, 'API density update');
+    gui.equal(apiSettings.shell, false, 'API solid mass mode');
+    gui.closeTo(gui.app.commands.getComponentMassSettings(id).density, 2.5, 'API density readback');
+    gui.closeTo(gui.app.commands.getSnapshot().geometries[id].massProps.density, 2.5,
+      'API density saved in snapshot');
   }],
 
   ['Rename dialog cancels and confirms a geometry rename', async (gui) => {

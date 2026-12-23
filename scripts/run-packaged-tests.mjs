@@ -83,15 +83,28 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
     const invalid = JSON.parse(await readFile(path.join(this.user_data_path, 'invalid.json'), 'utf8'));
     assert.equal(invalid.valid, false);
     assert.ok(invalid.errors.length > 0);
-    await assert.rejects(run(['--export-glb', 'invalid.wvsp', '--out', 'invalid.glb']), { code: 1 });
+    await assert.rejects(run(['export', 'invalid.wvsp', '--format', 'glb', '--out', 'invalid.glb']), { code: 1 });
     await assert.rejects(readFile(path.join(this.user_data_path, 'invalid.glb')), { code: 'ENOENT' });
+
+    const listed = JSON.parse((await run(['list-components', project])).stdout);
+    assert.equal(listed.schema, 'webvsp-component-list-1');
+    assert.equal(listed.componentCount, listed.components.length);
+    assert.ok(listed.components.every(({ id, type }) => id && type));
+    await run(['--list-components', project, '--out', 'components.json']);
+    assert.deepEqual(JSON.parse(await readFile(path.join(this.user_data_path, 'components.json'), 'utf8')), listed);
 
     await run(['--preview', project, '--view', 'top', '--width', '640', '--height', '480', '--out', 'preview.png']);
     const png = await readFile(path.join(this.user_data_path, 'preview.png'));
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [640, 480]);
 
-    await run(['export-glb', project, '--out', 'project.glb']);
+    await run(['export', project, '--format', 'stl', '--scale', '0.01', '--out', 'project.stl']);
+    const stl = await readFile(path.join(this.user_data_path, 'project.stl'));
+    const triangles = stl.readUInt32LE(80);
+    assert.ok(triangles > 0);
+    assert.equal(stl.length, 84 + triangles * 50);
+
+    await run(['export', project, '--format', 'glb', '--out', 'project.glb']);
     const glb = await readFile(path.join(this.user_data_path, 'project.glb'));
     assert.equal(glb.toString('ascii', 0, 4), 'glTF');
     assert.equal(glb.readUInt32LE(4), 2);
@@ -99,7 +112,7 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
     const model = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
     assert.ok(model.meshes.some(({ primitives }) => primitives.some(({ attributes }) =>
       model.accessors[attributes.POSITION].count > 0)), 'Packaged GLB contains no generated geometry');
-    console.log('Packaged CLI validated a project and produced a 640×480 PNG and a GLB with geometry.');
+    console.log('Packaged CLI listed components and produced a 640×480 PNG, STL, and GLB with geometry.');
   }
 
   onOutput(data, error_output, expected_version) {

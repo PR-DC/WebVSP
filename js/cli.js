@@ -19,10 +19,11 @@ export class WEBVSP_CLI {
   static help = [
     'Usage:',
     '  webvsp validate <model.wvsp> [--json] [--out <report.json>]',
+    '  webvsp list-components <model.wvsp> [--out <components.json>]',
     '  webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right] [--out <image.png>]',
     '                 [--width <pixels>] [--height <pixels>]',
-    '  webvsp export-glb <model.wvsp> [--scale <output-units-per-unit>] [--out <model.glb>]',
-    '  webvsp analyze <model.wvsp> [--scale <output-units-per-unit>] [--mass <mass>]',
+    '  webvsp export <model.wvsp> --format stl|glb [--scale <output-units-per-unit>] [--out <mesh>]',
+    '  webvsp analyze <model.wvsp> [--scale <output-units-per-unit>]',
     '                 [--components <id,id,...>] [--out <report.json>]'
   ].join('\n');
 
@@ -35,8 +36,43 @@ export class WEBVSP_CLI {
    * @returns {boolean} Whether the argument starts a terminal command.
    */
   static handles(argument) {
-    return ['validate', '--validate', 'preview', '--preview', 'export-glb', '--export-glb',
-      'analyze', '--analyze', 'help', '--help', '-h'].includes(argument);
+    return ['validate', '--validate', 'list-components', '--list-components', 'preview', '--preview', 'export', '--export',
+      'export-stl', '--export-stl', 'export-glb', '--export-glb', 'analyze', '--analyze',
+      'help', '--help', '-h'].includes(argument);
+  }
+
+  /**
+   * Lists component identifiers and saved mass settings without starting the renderer.
+   * @param {object} snapshot Validated WebVSP project.
+   * @returns {object} JSON-compatible component list.
+   */
+  static componentList(snapshot) {
+    const components = [];
+    const visit = (node, parentId, parentVisible) => {
+      const visible = node.visible !== false;
+      const effectiveVisible = parentVisible && visible;
+      if(node.type !== 'vehicle') {
+        const massProps = snapshot.geometries[node.id]?.massProps;
+        components.push({
+          id: node.id,
+          label: node.label,
+          type: node.type,
+          parentId,
+          visible,
+          effectiveVisible,
+          childIds: node.children.map(({ id }) => id),
+          ...(massProps ? {
+            massMode: massProps.shell ? 'shell' : 'solid',
+            density: massProps.density,
+            surfaceDensity: massProps.massArea,
+            pointMass: massProps.pointMass
+          } : {})
+        });
+      }
+      node.children.forEach((child) => visit(child, node.id, effectiveVisible));
+    };
+    visit(snapshot.tree.root, null, true);
+    return { schema: 'webvsp-component-list-1', componentCount: components.length, components };
   }
 
   /**
@@ -71,23 +107,28 @@ export class WEBVSP_CLI {
     let values;
     let options;
     let reportPath;
+    let componentListPath;
     try {
-      if(!['validate', 'preview', 'export-glb', 'analyze'].includes(operation)) {
+      if(!['validate', 'list-components', 'preview', 'export', 'export-stl', 'export-glb', 'analyze'].includes(operation)) {
         throw new Error(`Unknown command ${command}.`);
       }
-      const format = operation === 'preview' ? 'png'
-        : operation === 'export-glb' ? 'glb'
+      let format = operation === 'preview' ? 'png'
+        : operation === 'export-stl' ? 'stl'
+          : operation === 'export-glb' ? 'glb'
           : operation === 'analyze' ? 'report' : null;
       const parsed = parseArgs({
         args: flags,
         allowPositionals: true,
-        options: format === 'png'
+        options: operation === 'list-components'
+          ? { out: { type: 'string' } }
+          : operation === 'export'
+            ? { out: { type: 'string' }, scale: { type: 'string' }, format: { type: 'string' } }
+          : format === 'png'
           ? { out: { type: 'string' }, view: { type: 'string', default: 'iso' },
               width: { type: 'string', default: '1200' }, height: { type: 'string', default: '800' } }
-          : format === 'glb' ? { out: { type: 'string' }, scale: { type: 'string' } }
+          : format === 'stl' || format === 'glb' ? { out: { type: 'string' }, scale: { type: 'string' } }
             : format === 'report'
-              ? { out: { type: 'string' }, scale: { type: 'string' }, mass: { type: 'string' },
-                  components: { type: 'string' } }
+              ? { out: { type: 'string' }, scale: { type: 'string' }, components: { type: 'string' } }
               : { json: { type: 'boolean' }, out: { type: 'string' } }
       });
       if(parsed.positionals.length !== 1) {
@@ -95,13 +136,21 @@ export class WEBVSP_CLI {
       }
       input = path.resolve(parsed.positionals[0]);
       values = parsed.values;
-      if(format === 'png' || format === 'glb') {
+      if(operation === 'export') {
+        if(!['stl', 'glb'].includes(values.format)) {
+          throw new Error('Export format must be stl or glb.');
+        }
+        format = values.format;
+      }
+      if(format === 'png' || format === 'stl' || format === 'glb') {
         options = { format, out: this.outputPath(input, values.out, '.' + format) };
       } else if(format === 'report') {
         options = {
           format,
           ...(values.out !== undefined ? { out: this.outputPath(input, values.out, '.json') } : {})
         };
+      } else if(operation === 'list-components' && values.out !== undefined) {
+        componentListPath = this.outputPath(input, values.out, '.json');
       } else if(values.out !== undefined) {
         reportPath = this.outputPath(input, values.out, '.json');
       }
@@ -117,7 +166,7 @@ export class WEBVSP_CLI {
         }
         Object.assign(options, { width, height, axis: this.views[values.view] });
       }
-      if(format === 'glb' || format === 'report') {
+      if(format === 'stl' || format === 'glb' || format === 'report') {
         if(values.scale !== undefined) {
           const scale = Number(values.scale);
           if(!Number.isFinite(scale) || scale <= 0) {
@@ -127,13 +176,6 @@ export class WEBVSP_CLI {
         }
       }
       if(format === 'report') {
-        if(values.mass !== undefined) {
-          const targetMass = Number(values.mass);
-          if(!Number.isFinite(targetMass) || targetMass <= 0) {
-            throw new Error('Mass must be a positive number.');
-          }
-          options.targetMass = targetMass;
-        }
         if(values.components !== undefined) {
           const componentIds = [...new Set(values.components.split(',').map((value) => value.trim()).filter(Boolean))];
           if(!componentIds.length) {
@@ -176,12 +218,24 @@ export class WEBVSP_CLI {
       if(errors.length) {
         return 1;
       }
+      if(operation === 'list-components') {
+        const output = JSON.stringify(this.componentList(snapshot), null, 2);
+        if(componentListPath) {
+          await writeFile(componentListPath, output + '\n');
+          console.log(componentListPath);
+        } else {
+          console.log(output);
+        }
+        return 0;
+      }
       if(options) {
         if(!render) {
           const { default: electronPath } = await import('electron');
           return await new Promise((resolve, reject) => {
             const appRoot = new URL('../', import.meta.url);
-            const outputArgs = [operation, input];
+            const rendererOperation = ['stl', 'glb'].includes(options.format)
+              ? 'export-' + options.format : operation;
+            const outputArgs = [rendererOperation, input];
             if(options.out) {
               outputArgs.push('--out', options.out);
             }
@@ -190,9 +244,6 @@ export class WEBVSP_CLI {
             }
             if(options.scale !== undefined) {
               outputArgs.push('--scale', String(options.scale));
-            }
-            if(options.targetMass !== undefined) {
-              outputArgs.push('--mass', String(options.targetMass));
             }
             if(options.componentIds?.length) {
               outputArgs.push('--components', options.componentIds.join(','));

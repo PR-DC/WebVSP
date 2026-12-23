@@ -222,6 +222,56 @@ export class WEBVSP_APP_COMMANDS {
   }
 
   /**
+   * Returns a detached copy of one component's editable mass settings and cached measurements.
+   * @param {string} id Geometry identifier.
+   * @returns {import('./types.js').MassProps} Component mass settings.
+   */
+  getComponentMassSettings(id) {
+    this.requireReady();
+    const massProps = this.app.geometry.getMassProps(id);
+    if(!massProps) {
+      throw new Error(`Unknown geometry component ${id}.`);
+    }
+    return JSON.parse(JSON.stringify(massProps));
+  }
+
+  /**
+   * Updates editable component mass settings for automation and AI clients.
+   * Density is mass per cubic model unit; set shell to false to use it for solid geometry.
+   * @param {string} id Geometry identifier.
+   * @param {Partial<import('./types.js').MassProps>} settings Mass-setting fields to update.
+   * @returns {import('./types.js').MassProps} Normalized component mass settings.
+   */
+  setComponentMassSettings(id, settings) {
+    this.requireReady();
+    if(!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+      throw new TypeError('Component mass settings must be an object.');
+    }
+    const entry = this.app.geometry.getGeometryEntry(id);
+    if(!entry) {
+      throw new Error(`Unknown geometry component ${id}.`);
+    }
+    const editable = new Set([
+      'density', 'massArea', 'shell', 'priority', 'pointMass', 'cgX', 'cgY', 'cgZ',
+      'ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz'
+    ]);
+    const unknown = Object.keys(settings).filter((key) => !editable.has(key));
+    if(unknown.length) {
+      throw new Error(`Unknown component mass setting${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}.`);
+    }
+    const current = this.app.geometry.getMassProps(id);
+    entry.massProps = this.app.geometry.normalizeMassProps({ ...current, ...settings });
+    this.app.geometry.updateGeometryMesh(id);
+    const ui = this.requireUi();
+    if(this.app.state.activeGeometryId === id) {
+      const node = ui.geometryBrowser.getGeometry(id);
+      ui.editPanel.genUi.applyGenInputs(node, this.app.geometry.getAppearance(id));
+    }
+    this.scheduleHistoryCommit();
+    return this.getComponentMassSettings(id);
+  }
+
+  /**
    * Immediately commits pending project changes to history.
    */
   commitHistory() {

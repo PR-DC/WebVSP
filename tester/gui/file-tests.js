@@ -4,6 +4,37 @@
  */
 
 export const fileTests = [
+  ['Complete snapshot API applies geometry, transform, material, mass, and project edits', async (gui) => {
+    const { id } = await gui.add('box');
+    const snapshot = gui.app.commands.getSnapshot();
+    snapshot.exportScale = 0.25;
+    snapshot.tree.root.children[0].label = 'API edited box';
+    snapshot.geometries[id].box.design.length = 9;
+    snapshot.geometries[id].xform.xLoc = 3;
+    snapshot.geometries[id].appearance.material.name = 'API material';
+    snapshot.geometries[id].appearance.material.diffuse.r = 0.25;
+    snapshot.geometries[id].massProps.density = 2.5;
+    snapshot.geometries[id].massProps.shell = false;
+    gui.app.commands.applySnapshot(snapshot);
+
+    const applied = gui.app.commands.getSnapshot();
+    gui.closeTo(applied.exportScale, 0.25, 'API export scale');
+    gui.equal(applied.tree.root.children[0].label, 'API edited box', 'API component label');
+    gui.closeTo(applied.geometries[id].box.design.length, 9, 'API geometry parameter');
+    gui.closeTo(applied.geometries[id].xform.xLoc, 3, 'API transform');
+    gui.equal(applied.geometries[id].appearance.material.name, 'API material', 'API material');
+    gui.closeTo(applied.geometries[id].massProps.density, 2.5, 'API density');
+    await gui.mesh(id);
+    const mesh = gui.app.scene.modules.visibility.getVisibleMeshes()
+      .find((object) => object.userData.nodeId === id && !object.userData.symmetry);
+    mesh.geometry.computeBoundingBox();
+    mesh.updateMatrixWorld(true);
+    const minimum = mesh.localToWorld(mesh.geometry.boundingBox.min.clone());
+    const maximum = mesh.localToWorld(mesh.geometry.boundingBox.max.clone());
+    gui.closeTo(minimum.x, 3, 'API transformed mesh minimum');
+    gui.closeTo(maximum.x, 12, 'API transformed mesh maximum');
+  }],
+
   ['Save a project and reopen it through the I/O panel', async (gui) => {
     const { id } = await gui.add('box');
     gui.tab('design');
