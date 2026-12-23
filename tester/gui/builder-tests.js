@@ -199,7 +199,7 @@ export const builderTests = [
     gui.closeTo(mesh.boundingBox.max.y, 9, 'Wing semispan');
   }],
 
-  ['Shaded-wire cap topology does not depend on helper vertex order', async (gui) => {
+  ['Shaded-wire preserves cap triangle fans', async (gui) => {
     const { id } = await gui.add('disk');
     const disk = await gui.validMesh(id, 'disk');
     const { wire } = sourceAndWire(gui, id);
@@ -207,8 +207,8 @@ export const builderTests = [
     gui.choose('#display-mode', 'shaded-wire');
     gui.ok(wire?.visible, 'Disk shaded-wire overlay is visible');
     gui.ok(wire.geometry.getAttribute('position').count > 0, 'Disk cap perimeter remains visible');
-    gui.ok(!wireContainsVertex(wire, disk, 0),
-      'Disk shaded-wire overlay omits fan spokes from its first vertex');
+    gui.ok(wireContainsVertex(wire, disk, 0),
+      'Disk shaded-wire overlay includes fan spokes from its center vertex');
   }],
 
   ['Wing Solid and fuselage surface types rebuild open, solid, and thin-wall surfaces', async (gui) => {
@@ -224,11 +224,41 @@ export const builderTests = [
     gui.tab('gen');
     gui.choose('#display-mode', 'shaded-wire');
     gui.ok(shadedWire?.visible, 'Solid wing shaded-wire overlay is visible');
-    for(let capIndex = closedWing.getAttribute('position').count - 2;
-      capIndex < closedWing.getAttribute('position').count; capIndex += 1) {
-      gui.ok(!wireContainsVertex(shadedWire, closedWing, capIndex),
-        'Wing shaded-wire overlay omits cap-center fan spokes');
-    }
+    const openVertexCount = openWing.getAttribute('position').count;
+    const appendedVertexCount = closedWing.getAttribute('position').count - openVertexCount;
+    const capVertexCount = appendedVertexCount / 2;
+    gui.ok(Number.isInteger(capVertexCount) && capVertexCount > 3,
+      'Solid wing appends independent root and tip cap vertices');
+    const capCenters = [openVertexCount, openVertexCount + capVertexCount];
+    capCenters.forEach((capCenter) => {
+      gui.ok(wireContainsVertex(shadedWire, closedWing, capCenter),
+        'Wing shaded-wire overlay includes cap triangle fan spokes');
+    });
+    const normals = closedWing.getAttribute('normal');
+    const normalizedDot = (first, second) => {
+      const ax = normals.getX(first);
+      const ay = normals.getY(first);
+      const az = normals.getZ(first);
+      const bx = normals.getX(second);
+      const by = normals.getY(second);
+      const bz = normals.getZ(second);
+      return (ax * bx + ay * by + az * bz)
+        / (Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz));
+    };
+    capCenters.forEach((capCenter) => {
+      for(let vertex = capCenter + 1; vertex < capCenter + capVertexCount; vertex += 1) {
+        if(Number.isFinite(normalizedDot(capCenter, vertex))) {
+          gui.ok(normalizedDot(capCenter, vertex) > 0.999,
+            'Planar wing cap has one consistent shaded normal');
+        }
+      }
+    });
+    const hasSharpRootEdge = Array.from({ length: capVertexCount - 1 }, (_, point) => point)
+      .some((point) => {
+        const dot = normalizedDot(point, capCenters[0] + 1 + point);
+        return Number.isFinite(dot) && Math.abs(dot) < 0.95;
+      });
+    gui.ok(hasSharpRootEdge, 'Wing root cap normal remains sharp against the side surface');
     gui.tab('plan');
     gui.click('#plan-solid');
     gui.equal(gui.app.geometry.getGeometryEntry(wingId).wing.plan.solid, false,
@@ -248,11 +278,8 @@ export const builderTests = [
     gui.tab('gen');
     gui.choose('#display-mode', 'shaded-wire');
     gui.ok(fuselageWire?.visible, 'Solid fuselage shaded-wire overlay is visible');
-    for(let capIndex = solidFuselage.getAttribute('position').count - 2;
-      capIndex < solidFuselage.getAttribute('position').count; capIndex += 1) {
-      gui.ok(!wireContainsVertex(fuselageWire, solidFuselage, capIndex),
-        'Fuselage shaded-wire overlay omits cap-center fan spokes');
-    }
+    gui.ok(solidFuselage.getAttribute('position').count > openFuselage.getAttribute('position').count,
+      'Solid fuselage appends cap-specific vertices for sharp normals');
     gui.tab('design');
     gui.choose('#fuselage-surface-type', 'open');
     gui.equal(readFuselageDesign().surfaceType, 'open', 'Fuselage Open surface type');

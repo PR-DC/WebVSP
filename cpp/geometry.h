@@ -24,25 +24,10 @@ namespace webvsp {
 struct Mesh {
   std::vector<float> positions;
   std::vector<std::uint32_t> indices;
-  /// Unordered vertex-index pairs omitted from the shaded-wire overlay. This
-  /// records construction edges such as planar cap fan spokes without relying
-  /// on where their helper vertices occur in the position buffer.
-  std::vector<std::uint32_t> hidden_wire_edges;
   /// Number of leading vertices that belong to the original loft surface.
-  /// End-cap centers and hollow-body inner walls are appended after this range.
+  /// End-cap vertices and hollow-body inner walls are appended after this range.
   std::uint32_t loft_vertex_count = 0;
 };
-
-/**
- * Marks one mesh edge as construction topology that should not appear in the
- * shaded-wire overlay. True wireframe mode still renders every triangle edge.
- * @param mesh Mesh receiving the hidden edge pair.
- * @param first First endpoint vertex index.
- * @param second Second endpoint vertex index.
- */
-inline void hide_shaded_wire_edge(Mesh& mesh, std::uint32_t first, std::uint32_t second) {
-  mesh.hidden_wire_edges.insert(mesh.hidden_wire_edges.end(), {first, second});
-}
 
 /// X and Y control-point coordinates of a scalar design curve.
 using Point = std::array<float, 2>;
@@ -56,6 +41,87 @@ using Point = std::array<float, 2>;
 template<class T>
 void append(std::vector<T>& buffer, std::initializer_list<T> values) {
   buffer.insert(buffer.end(), values);
+}
+
+/**
+ * Closes a repeated-seam perimeter with a triangle fan. The cap receives its
+ * own rim vertices so its planar normals remain sharp instead of being averaged
+ * with the adjoining side surface.
+ * @param mesh Mesh receiving duplicated rim vertices and cap triangles.
+ * @param start First source rim vertex.
+ * @param columns Rim vertex count including the repeated seam.
+ * @param reverse Reverse triangle winding for the opposite end of a loft.
+ */
+inline void append_planar_cap(Mesh& mesh, std::uint32_t start, std::uint32_t columns, bool reverse) {
+  const auto vertex_count = mesh.positions.size() / 3;
+  if(columns < 3 || start > vertex_count || columns > vertex_count - start) {
+    return;
+  }
+  std::array<float, 3> center{};
+  for(std::uint32_t point = 0; point + 1 < columns; ++point) {
+    const auto offset = static_cast<std::size_t>(start + point) * 3;
+    center[0] += mesh.positions[offset];
+    center[1] += mesh.positions[offset + 1];
+    center[2] += mesh.positions[offset + 2];
+  }
+  const auto scale = 1.0f / static_cast<float>(columns - 1);
+  const auto center_index = static_cast<std::uint32_t>(vertex_count);
+  append(mesh.positions, {center[0] * scale, center[1] * scale, center[2] * scale});
+  const auto rim_start = center_index + 1;
+  for(std::uint32_t point = 0; point < columns; ++point) {
+    const auto offset = static_cast<std::size_t>(start + point) * 3;
+    const auto x = mesh.positions[offset];
+    const auto y = mesh.positions[offset + 1];
+    const auto z = mesh.positions[offset + 2];
+    append(mesh.positions, {x, y, z});
+  }
+  for(std::uint32_t point = 0; point + 1 < columns; ++point) {
+    if(reverse) {
+      append(mesh.indices, {center_index, rim_start + point + 1, rim_start + point});
+    } else {
+      append(mesh.indices, {center_index, rim_start + point, rim_start + point + 1});
+    }
+  }
+}
+
+/**
+ * Closes the material between repeated-seam outer and inner rims. Both rims
+ * are duplicated so the annular cap keeps normals independent of both walls.
+ * @param mesh Mesh receiving duplicated rim vertices and cap triangles.
+ * @param outer First source vertex on the outer rim.
+ * @param inner First source vertex on the inner rim.
+ * @param columns Vertex count per rim including the repeated seam.
+ * @param reverse Reverse triangle winding for the opposite end of a loft.
+ */
+inline void append_planar_annular_cap(Mesh& mesh, std::uint32_t outer, std::uint32_t inner,
+  std::uint32_t columns, bool reverse) {
+  const auto vertex_count = mesh.positions.size() / 3;
+  if(columns < 2 || outer > vertex_count || columns > vertex_count - outer
+    || inner > vertex_count || columns > vertex_count - inner) {
+    return;
+  }
+  const auto outer_start = static_cast<std::uint32_t>(vertex_count);
+  for(const auto start : {outer, inner}) {
+    for(std::uint32_t point = 0; point < columns; ++point) {
+      const auto offset = static_cast<std::size_t>(start + point) * 3;
+      const auto x = mesh.positions[offset];
+      const auto y = mesh.positions[offset + 1];
+      const auto z = mesh.positions[offset + 2];
+      append(mesh.positions, {x, y, z});
+    }
+  }
+  const auto inner_start = outer_start + columns;
+  for(std::uint32_t point = 0; point + 1 < columns; ++point) {
+    const auto outer_next = outer_start + point + 1;
+    const auto inner_next = inner_start + point + 1;
+    if(reverse) {
+      append(mesh.indices, {outer_start + point, inner_next, outer_next,
+        outer_start + point, inner_start + point, inner_next});
+    } else {
+      append(mesh.indices, {outer_start + point, outer_next, inner_next,
+        outer_start + point, inner_next, inner_start + point});
+    }
+  }
 }
 
 /**

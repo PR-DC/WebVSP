@@ -32,37 +32,6 @@ void connect_rows(Mesh& mesh, std::uint32_t a, std::uint32_t b, std::uint32_t co
   }
 }
 
-/**
- * Closes one spanwise end of a loft with a planar fan. The profile already
- * repeats its seam, so the fan uses every perimeter interval exactly once.
- * @param mesh Mesh receiving the center vertex and cap indices.
- * @param start First vertex of the end row.
- * @param columns Number of vertices in the row, including the repeated seam.
- * @param reverse Reverse triangle winding for the opposite end of the loft.
- */
-void append_row_cap(Mesh& mesh, std::uint32_t start, std::uint32_t columns, bool reverse) {
-  if(columns < 3 || start > mesh.positions.size() / 3 || columns > mesh.positions.size() / 3 - start) {
-    return;
-  }
-  Vec3 center{};
-  for(std::uint32_t i = 0; i + 1 < columns; ++i) {
-    const auto offset = static_cast<std::size_t>(start + i) * 3;
-    center = center + Vec3{mesh.positions[offset], mesh.positions[offset + 1], mesh.positions[offset + 2]};
-  }
-  center = center * (1.0f / static_cast<float>(columns - 1));
-  const auto center_index = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-  append(mesh.positions, {center.x, center.y, center.z});
-  for(std::uint32_t i = 0; i + 1 < columns; ++i) {
-    hide_shaded_wire_edge(mesh, center_index, start + i);
-    hide_shaded_wire_edge(mesh, center_index, start + i + 1);
-    if(reverse) {
-      append(mesh.indices, {center_index, start + i + 1, start + i});
-    } else {
-      append(mesh.indices, {center_index, start + i, start + i + 1});
-    }
-  }
-}
-
 }  // namespace
 
 /**
@@ -177,8 +146,8 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
   }
   mesh.loft_vertex_count = static_cast<std::uint32_t>(mesh.positions.size() / 3);
   if(solid) {
-    append_row_cap(mesh, 0, count, true);
-    append_row_cap(mesh, static_cast<std::uint32_t>((rows - 1) * columns), count, false);
+    append_planar_cap(mesh, 0, count, true);
+    append_planar_cap(mesh, static_cast<std::uint32_t>((rows - 1) * columns), count, false);
   }
   return mesh;
 }

@@ -260,7 +260,6 @@ export const buildWingMeshFromSections = (
   return {
     positions: mesh.positions,
     indices: mesh.indices,
-    wireIndices: mesh.wireIndices,
     loftPositions: mesh.loftVertexCount > 0
       ? mesh.positions.slice(0, mesh.loftVertexCount * 3)
       : mesh.positions
@@ -334,7 +333,6 @@ export const buildFuselageMeshFromSections = (wasmApi, design, xsecState) => {
   return {
     positions: mesh.positions,
     indices: mesh.indices,
-    wireIndices: mesh.wireIndices,
     loftPositions: mesh.loftVertexCount > 0
       ? mesh.positions.slice(0, mesh.loftVertexCount * 3)
       : mesh.positions,
@@ -967,7 +965,6 @@ export const buildPropMesh = (
 
   return {
     positions: mesh.positions,
-    indices: mesh.indices,
-    wireIndices: mesh.wireIndices
+    indices: mesh.indices
   };
 };

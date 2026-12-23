@@ -176,18 +176,9 @@ export const createSceneMaterials = (options) => {
   /**
    * @param {GeometryRender} render
    * @param {THREE.BufferGeometry} geometry
-   * @param {Uint32Array} [wireIndices] Consecutive vertex-index pairs for the shaded-wire overlay.
    */
-  const updateWireframe = (render, geometry, wireIndices) => {
-    let wireGeom;
-    const position = geometry.getAttribute('position');
-    if(position && wireIndices) {
-      wireGeom = new THREE.BufferGeometry();
-      wireGeom.setAttribute('position', position.clone());
-      wireGeom.setIndex(new THREE.BufferAttribute(wireIndices, 1));
-    } else {
-      wireGeom = new THREE.WireframeGeometry(geometry);
-    }
+  const updateWireframe = (render, geometry) => {
+    const wireGeom = new THREE.WireframeGeometry(geometry);
     if(render.wire) {
       render.wire.geometry.dispose();
       render.wire.geometry = wireGeom;

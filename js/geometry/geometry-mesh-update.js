@@ -362,7 +362,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
    * @template T
    * @param {string} id
    * @param {T} params
-   * @param {(wasmApi: WasmApiRef, params: T) => { positions: Float32Array; indices: Uint32Array; wireIndices?: Uint32Array }} build
+   * @param {(wasmApi: WasmApiRef, params: T) => { positions: Float32Array; indices: Uint32Array }} build
    */
   const updateWasmMesh = (
     id,
@@ -374,8 +374,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
       return;
     }
     const meshData = build(wasmApi, params);
-    scene.updateGeometryMesh(id, meshData.positions, meshData.indices,
-      undefined, undefined, undefined, { wireIndices: meshData.wireIndices });
+    scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
     applyGeometryAppearance(id);
     finalizeMeshUpdate(id, meshData.positions, meshData.indices);
   };
@@ -418,8 +417,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     }
     meshData = buildWingMeshFromSections(wasmApi, params, sectionState, airfoils);
 
-    scene.updateGeometryMesh(id, meshData.positions, meshData.indices,
-      undefined, undefined, undefined, { wireIndices: meshData.wireIndices });
+    scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
     applyGeometryAppearance(id);
     const spanDivsPerSection = sectionState.sections.length
       ? sectionState.sections.map((section) => section.sectUTess)
@@ -446,8 +444,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     if(meshData.skinDefaults) {
       applySkinningDefaults(xsecState, meshData.skinDefaults);
     }
-    scene.updateGeometryMesh(id, meshData.positions, meshData.indices,
-      undefined, undefined, undefined, { wireIndices: meshData.wireIndices });
+    scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
     applyGeometryAppearance(id);
     const spanDivsPerSection = xsecState.sections.slice(0, -1).map((section) => section.sectUTess);
     const rows = buildSectionRows(meshData.loftPositions ?? meshData.positions, spanDivsPerSection);
@@ -464,8 +461,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
       return;
     }
     const meshData = buildRocketBodyMesh(state.wasmApi, design, profile);
-    scene.updateGeometryMesh(id, meshData.positions, meshData.indices,
-      undefined, undefined, undefined, { wireIndices: meshData.wireIndices });
+    scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
     applyGeometryAppearance(id);
     scene.updateSectionWires(
       id,
@@ -553,8 +549,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     }
     const runUpdate = () => {
       const meshData = buildHumanMesh(wasmApi, anthropometric, pose);
-      scene.updateGeometryMesh(id, meshData.positions, meshData.indices,
-        undefined, undefined, undefined, { wireIndices: meshData.wireIndices });
+      scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
       if(Number.isFinite(meshData.volume)) {
         anthropometric.volume = meshData.volume;
       }
@@ -642,8 +637,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     }
     const bladeCount = Math.max(1, Math.round(design.numBlades));
     const meshData = buildPropMesh(wasmApi, design, curves, sections, more);
-    scene.updateGeometryMesh(id, meshData.positions, meshData.indices,
-      undefined, undefined, undefined, { wireIndices: meshData.wireIndices });
+    scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
     applyGeometryAppearance(id);
     const spanDivsPerSection = sections.sections.slice(0, -1).map((section) => section.sectUTess);
     const includeBlades = design.propMode !== 'disk';
