@@ -73,6 +73,10 @@ const geometryDefinitionInputs = [
     tabs: ['gen', 'xform', 'mass', 'design']
   },
   {
+    type: 'cylinder',
+    tabs: ['gen', 'xform', 'mass', 'design']
+  },
+  {
     type: 'cone',
     tabs: ['gen', 'xform', 'mass', 'design']
   },

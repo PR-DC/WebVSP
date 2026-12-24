@@ -45,7 +45,7 @@ A node in the project hierarchy. Component IDs link these nodes to the geometrie
 
 Geometry kinds recognized by WebVSP. The vehicle kind is reserved for the project root.
 
-`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'cone' \| 'disk' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
+`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'cylinder' \| 'cone' \| 'disk' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
 
 ## DisplayModeSetting
 
@@ -73,6 +73,7 @@ Parameters for the geometry node with the matching tree ID. Include only the com
 | `fuselage` | `FuselageGeometryData` | No | None listed | Parameters for a fuselage node. |
 | `rocketBody` | `RocketBodyGeometryData` | No | None listed | Parameters for a rocket-body node. |
 | `box` | `BoxGeometryData` | No | None listed | Parameters for a box node. |
+| `cylinder` | `CylinderGeometryData` | No | None listed | Parameters for a cylinder node. |
 | `cone` | `ConeGeometryData` | No | None listed | Parameters for a cone node. |
 | `disk` | `DiskGeometryData` | No | None listed | Parameters for a disk node. |
 | `ellipsoid` | `EllipsoidGeometryData` | No | None listed | Parameters for a ellipsoid node. |
@@ -541,6 +542,23 @@ Dimensions of a rectangular solid along X, Y, and Z.
 | `length` | `number` | Yes | `5` | Longitudinal length along local X in model units. Greater than 0. |
 | `breadth` | `number` | Yes | `7` | Transverse dimension along local Y in model units. Greater than 0. |
 | `height` | `number` | Yes | `3` | Total vertical size in model length units. Greater than 0. |
+
+## CylinderGeometryData
+
+Closed solid-cylinder definition.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `design` | `CylinderDesignParams` | No | None listed | Closed solid cylinder along X with a circular cross-section. |
+
+## CylinderDesignParams
+
+Dimensions of a closed solid cylinder along X with a circular cross-section.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `length` | `number` | Yes | None listed | Longitudinal length along local X in model units. Greater than 0. |
+| `diameter` | `number` | Yes | None listed | Full diameter in model length units. Greater than 0. |
 
 ## ConeGeometryData
 

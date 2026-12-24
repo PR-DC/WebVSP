@@ -11,6 +11,7 @@
 /** @typedef {import('../types.js').FuselageDesignParams} FuselageDesignParams */
 /** @typedef {import('../types.js').RocketBodyDesignParams} RocketBodyDesignParams */
 /** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
+/** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
 /** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
@@ -139,6 +140,14 @@ export const boxDesignDefaults = {
   length: 5,
   breadth: 7,
   height: 3
+};
+
+/**
+ * @type {CylinderDesignParams}
+ */
+export const cylinderDesignDefaults = {
+  length: 5,
+  diameter: 3
 };
 
 /**
@@ -829,6 +838,13 @@ export const cloneRocketBodyDesignDefaults = () => ({
  */
 export const cloneBoxDesignDefaults = () => ({
   ...boxDesignDefaults
+});
+
+/**
+ * @returns {CylinderDesignParams}
+ */
+export const cloneCylinderDesignDefaults = () => ({
+  ...cylinderDesignDefaults
 });
 
 /**

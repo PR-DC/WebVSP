@@ -113,6 +113,15 @@ export const createGeometry = (state, scene) => {
       }
     },
     {
+      type: 'cylinder',
+      hasData: (entry) => !!entry.cylinder?.design,
+      update: (id, entry) => {
+        if(entry.cylinder?.design) {
+          meshApi.updateCylinderMesh(id, entry.cylinder.design);
+        }
+      }
+    },
+    {
       type: 'cone',
       hasData: (entry) => !!entry.cone?.design,
       update: (id, entry) => {
@@ -355,6 +364,7 @@ export const createGeometry = (state, scene) => {
     normalizeRocketProfile: stateApi.normalizeRocketProfile,
     normalizeImageParams: stateApi.normalizeImageParams,
     normalizeBoxDesignParams: stateApi.normalizeBoxDesignParams,
+    normalizeCylinderDesignParams: stateApi.normalizeCylinderDesignParams,
     normalizeConeDesignParams: stateApi.normalizeConeDesignParams,
     normalizeDiskDesignParams: stateApi.normalizeDiskDesignParams,
     normalizeEllipsoidDesignParams: stateApi.normalizeEllipsoidDesignParams,

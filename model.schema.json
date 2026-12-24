@@ -139,6 +139,7 @@
         "fuselage",
         "rocket-body",
         "box",
+        "cylinder",
         "cone",
         "disk",
         "ellipsoid",
@@ -235,6 +236,14 @@
           "allOf": [
             {
               "$ref": "#/definitions/BoxGeometryData"
+            }
+          ]
+        },
+        "cylinder": {
+          "description": "Parameters for a cylinder node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CylinderGeometryData"
             }
           ]
         },
@@ -2220,6 +2229,42 @@
         "length",
         "breadth",
         "height"
+      ],
+      "additionalProperties": false
+    },
+    "CylinderGeometryData": {
+      "description": "Closed solid-cylinder definition.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Closed solid cylinder along X with a circular cross-section.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CylinderDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CylinderDesignParams": {
+      "description": "Dimensions of a closed solid cylinder along X with a circular cross-section.",
+      "type": "object",
+      "properties": {
+        "length": {
+          "description": "Longitudinal length along local X in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "diameter": {
+          "description": "Full diameter in model length units.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "length",
+        "diameter"
       ],
       "additionalProperties": false
     },

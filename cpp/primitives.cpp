@@ -67,10 +67,10 @@ void connect_rings(Mesh& mesh, std::uint32_t count) {
  * @param radius Cap radius in model units.
  * @param reverse Whether to reverse the cap triangle winding.
  */
-void append_cap(Mesh& mesh, float radius, bool reverse) {
+void append_cap(Mesh& mesh, float x, float radius, bool reverse) {
   const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-  append(mesh.positions, {0.0f, 0.0f, 0.0f});
-  append_ring(mesh, 0.0f, radius);
+  append(mesh.positions, {x, 0.0f, 0.0f});
+  append_ring(mesh, x, radius);
   for(std::uint32_t i = 0; i < radial_segments; ++i) {
     const auto a = center + 1 + i;
     const auto b = a + 1;
@@ -91,9 +91,12 @@ Mesh generate_box_mesh(float length, float breadth, float height) {
   if(!std::isfinite(length) || !std::isfinite(breadth) || !std::isfinite(height)) {
     return {};
   }
-  const auto x = std::max(length, 0.1f);
-  const auto y = std::max(breadth, 0.1f) * 0.5f;
-  const auto z = std::max(height, 0.1f) * 0.5f;
+  // 0.01 m (1 cm) floor keeps the box non-degenerate (avoids zero-area faces
+  // that break normal/integration) while still allowing small parts to be
+  // modelled at their true size.
+  const auto x = std::max(length, 0.01f);
+  const auto y = std::max(breadth, 0.01f) * 0.5f;
+  const auto z = std::max(height, 0.01f) * 0.5f;
   Mesh mesh;
   mesh.positions.reserve(72);
   mesh.indices.reserve(36);
@@ -104,6 +107,68 @@ Mesh generate_box_mesh(float length, float breadth, float height) {
   append_face(mesh, {{{0, -y, -z}, {x, -y, -z}, {x, -y, z}, {0, -y, z}}});
   append_face(mesh, {{{0, -y, z}, {x, -y, z}, {x, y, z}, {0, y, z}}});
   append_face(mesh, {{{0, y, -z}, {x, y, -z}, {x, -y, -z}, {0, -y, -z}}});
+  return mesh;
+}
+
+/**
+ * Makes a closed solid cylinder from X = 0 to X = length, radius = diameter / 2.
+ * Like the box, the surface is closed (watertight) so the volume integrator
+ * treats it as a solid — unlike `rocket-body`, which is a thin revolved skin.
+ * A solid cylinder has no corners, making it a clean fit inside a circular
+ * or otherwise rounded opening without edge clearance issues.
+ * @param length Extent along X.
+ * @param diameter Full radial diameter (Y and Z).
+ * @return Indexed capped-cylinder surface.
+ */
+Mesh generate_cylinder_mesh(float length, float diameter) {
+  if(!std::isfinite(length) || !std::isfinite(diameter)) {
+    return {};
+  }
+  // 0.01 m (1 cm) floor keeps the cylinder non-degenerate (avoids zero-area
+  // faces that break normal/integration) while still allowing small parts to
+  // be modelled at their true size.
+  const auto x = std::max(length, 0.01f);
+  const auto radius = std::max(diameter, 0.01f) * 0.5f;
+  // Built from shared vertices (no duplicated seam) with caps that reuse the
+  // rim rings, so the surface is a clean manifold: every edge is shared by
+  // exactly two triangles (boundaryEdges == 0). This matters because the
+  // mass-properties integrator and the buildability solid/cavity checks both
+  // require a watertight mesh — a slit seam or open rim breaks both.
+  const std::uint32_t N = radial_segments;      // columns, seam wraps via % N
+  const std::uint32_t H = height_segments;      // rows
+  const auto vid = [N](std::uint32_t row, std::uint32_t col) {
+    return row * N + col;
+  };
+  Mesh mesh;
+  mesh.positions.reserve((H + 1) * N * 3 + 2 * 3);
+  mesh.indices.reserve(H * N * 6 + 2 * N * 3);
+  for(std::uint32_t row = 0; row <= H; ++row) {
+    const auto px = x * static_cast<float>(row) / H;
+    for(std::uint32_t col = 0; col < N; ++col) {
+      const auto angle = tau * static_cast<float>(col) / N;
+      append(mesh.positions, {px, radius * std::cos(angle), radius * std::sin(angle)});
+    }
+  }
+  for(std::uint32_t row = 0; row < H; ++row) {
+    for(std::uint32_t col = 0; col < N; ++col) {
+      const auto next = (col + 1) % N;
+      const auto a = vid(row, col), b = vid(row, next);
+      const auto d = vid(row + 1, next), e = vid(row + 1, col);
+      append(mesh.indices, {a, d, e, a, b, d});
+    }
+  }
+  const auto centerFront = static_cast<std::uint32_t>((H + 1) * N);
+  const auto centerBack = static_cast<std::uint32_t>((H + 1) * N + 1);
+  append(mesh.positions, {0.0f, 0.0f, 0.0f});
+  append(mesh.positions, {x, 0.0f, 0.0f});
+  for(std::uint32_t col = 0; col < N; ++col) {          // X = 0 cap, rim = row 0
+    const auto a = vid(0, col), b = vid(0, (col + 1) % N);
+    append(mesh.indices, {centerFront, b, a});
+  }
+  for(std::uint32_t col = 0; col < N; ++col) {          // X = length cap, rim = row H
+    const auto a = vid(H, col), b = vid(H, (col + 1) % N);
+    append(mesh.indices, {centerBack, a, b});
+  }
   return mesh;
 }
 
@@ -127,7 +192,7 @@ Mesh generate_cone_mesh(float height, float diameter) {
     append_ring(mesh, height * t, radius * (1.0f - t));
   }
   connect_rings(mesh, height_segments);
-  append_cap(mesh, radius, true);
+  append_cap(mesh, 0.0f, radius, true);
   return mesh;
 }
 
@@ -143,7 +208,7 @@ Mesh generate_disk_mesh(float diameter) {
   Mesh mesh;
   mesh.positions.reserve((radial_segments + 2) * 3);
   mesh.indices.reserve(radial_segments * 3);
-  append_cap(mesh, std::max(diameter * 0.5f, 0.05f), false);
+  append_cap(mesh, 0.0f, std::max(diameter * 0.5f, 0.05f), false);
   return mesh;
 }
 

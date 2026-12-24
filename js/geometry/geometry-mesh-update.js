@@ -9,6 +9,7 @@
 /** @typedef {import('../state.js').AppState} AppState */
 /** @typedef {import('../types.js').AirfoilParams} AirfoilParams */
 /** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
+/** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
 /** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
@@ -38,6 +39,7 @@ import {
   buildRocketBodySectionRows,
   buildRocketBodyInnerSectionRows,
   buildBoxMesh,
+  buildCylinderMesh,
   buildConeMesh,
   buildDiskMesh,
   buildEllipsoidMesh,
@@ -495,6 +497,14 @@ export const createGeometryMesh = (state, scene, stateApi) => {
 
   /**
    * @param {string} id
+   * @param {CylinderDesignParams} params
+   */
+  const updateCylinderMesh = (id, params) => {
+    updateWasmMesh(id, params, buildCylinderMesh);
+  };
+
+  /**
+   * @param {string} id
    * @param {ConeDesignParams} params
    */
   const updateConeMesh = (id, params) => {
@@ -655,6 +665,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     updateFuselageMesh,
     updateRocketBodyMesh,
     updateBoxMesh,
+    updateCylinderMesh,
     updateConeMesh,
     updateDiskMesh,
     updateEllipsoidMesh,

@@ -142,6 +142,8 @@ inline float bezier(float p0, float p1, float p2, float p3, float t) {
 
 /// Generates a rectangular solid whose front face is at X = 0.
 Mesh generate_box_mesh(float length, float breadth, float height);
+/// Generates a closed solid cylinder from X = 0 to X = length, radius = diameter / 2.
+Mesh generate_cylinder_mesh(float length, float diameter);
 /// Generates a cone whose base is in the YZ plane.
 Mesh generate_cone_mesh(float height, float diameter);
 /// Generates a disk in the YZ plane.

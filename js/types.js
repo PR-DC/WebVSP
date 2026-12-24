@@ -376,6 +376,15 @@
  */
 
 /**
+ * Dimensions of a closed solid cylinder along X with a circular cross-section.
+ * @typedef {object} CylinderDesignParams
+ * @property {number} length Longitudinal length along local X in model units.
+ * @property {number} diameter Full diameter in model length units.
+ * @jsonConstraint length {"exclusiveMinimum":0}
+ * @jsonConstraint diameter {"exclusiveMinimum":0}
+ */
+
+/**
  * Axisymmetric cone with a circular base.
  * @typedef {object} ConeDesignParams
  * @property {number} height Total vertical size in model length units.
@@ -745,6 +754,12 @@
  */
 
 /**
+ * Closed solid-cylinder definition.
+ * @typedef {object} CylinderGeometryData
+ * @property {CylinderDesignParams} [design] Closed solid cylinder along X with a circular cross-section.
+ */
+
+/**
  * Conical solid definition.
  * @typedef {object} ConeGeometryData
  * @property {ConeDesignParams} [design] Axisymmetric cone with a circular base.
@@ -836,6 +851,7 @@
  * @property {FuselageGeometryData} [fuselage] Parameters for a fuselage node.
  * @property {RocketBodyGeometryData} [rocketBody] Parameters for a rocket-body node.
  * @property {BoxGeometryData} [box] Parameters for a box node.
+ * @property {CylinderGeometryData} [cylinder] Parameters for a cylinder node.
  * @property {ConeGeometryData} [cone] Parameters for a cone node.
  * @property {DiskGeometryData} [disk] Parameters for a disk node.
  * @property {EllipsoidGeometryData} [ellipsoid] Parameters for a ellipsoid node.
@@ -869,6 +885,7 @@
  * @property {( stations: Float32Array, stationCount: number, chordDivs: number, closedEnd: boolean ) => { positions: Float32Array; indices: Uint32Array }} generate_rocket_body
  * @property {( types: Uint32Array, shape: Float32Array, stations: Float32Array, stationCount: number, chordDivs: number, closedEnd: boolean, filePoints: Float32Array, filePointCounts: Uint32Array, profiles: Float32Array, profilePointCounts: Uint32Array ) => { positions: Float32Array; indices: Uint32Array }} generate_rocket_body_sections
  * @property {( length: number, breadth: number, height: number ) => { positions: Float32Array; indices: Uint32Array }} generate_box_mesh
+ * @property {( length: number, diameter: number ) => { positions: Float32Array; indices: Uint32Array }} generate_cylinder_mesh
  * @property {(height: number, diameter: number) => { positions: Float32Array; indices: Uint32Array }} generate_cone_mesh
  * @property {(diameter: number) => { positions: Float32Array; indices: Uint32Array }} generate_disk_mesh
  * @property {( aRadius: number, bRadius: number, cRadius: number ) => { positions: Float32Array; indices: Uint32Array }} generate_ellipsoid_mesh

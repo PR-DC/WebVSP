@@ -317,6 +317,30 @@ export const createEditPanelDesign = (state, geometry) => {
         }
       ]
     },
+    cylinder: {
+      type: 'cylinder',
+      getParams: (geomId) => geometry.getCylinderDesignParams(geomId),
+      fields: [
+        {
+          rangeId: 'design-cylinder-length-range',
+          inputId: 'design-cylinder-length',
+          getValue: (design) => design.length,
+          setValue: (design, value) => {
+            design.length = clampPositive(value);
+          },
+          clamp: clampPositive
+        },
+        {
+          rangeId: 'design-cylinder-diameter-range',
+          inputId: 'design-cylinder-diameter',
+          getValue: (design) => design.diameter,
+          setValue: (design, value) => {
+            design.diameter = clampPositive(value);
+          },
+          clamp: clampPositive
+        }
+      ]
+    },
     cone: {
       type: 'cone',
       getParams: (geomId) => geometry.getConeDesignParams(geomId),

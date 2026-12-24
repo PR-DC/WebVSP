@@ -10,6 +10,7 @@
 /** @typedef {import('../types.js').AirfoilParams} AirfoilParams */
 /** @typedef {import('../types.js').AirfoilsState} AirfoilsState */
 /** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
+/** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
 /** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
@@ -49,6 +50,7 @@ import {
   cloneCrossSectionParams,
   cloneWingPlanDefaults,
   cloneBoxDesignDefaults,
+  cloneCylinderDesignDefaults,
   cloneConeDesignDefaults,
   cloneDiskDesignDefaults,
   cloneEllipsoidDesignDefaults,
@@ -276,6 +278,13 @@ export const createGeometryState = (state, scene) => {
         entry.box = { design: cloneBoxDesignDefaults() };
       } else if(!entry.box.design) {
         entry.box.design = cloneBoxDesignDefaults();
+      }
+    },
+    cylinder: (entry) => {
+      if(!entry.cylinder) {
+        entry.cylinder = { design: cloneCylinderDesignDefaults() };
+      } else if(!entry.cylinder.design) {
+        entry.cylinder.design = cloneCylinderDesignDefaults();
       }
     },
     cone: (entry) => {
@@ -509,6 +518,15 @@ export const createGeometryState = (state, scene) => {
   const getBoxDesignParams = (id) => {
     const entry = getEntryForType(id, 'box');
     return entry?.box?.design ?? null;
+  };
+
+  /**
+   * @param {string} id
+   * @returns {CylinderDesignParams | null}
+   */
+  const getCylinderDesignParams = (id) => {
+    const entry = getEntryForType(id, 'cylinder');
+    return entry?.cylinder?.design ?? null;
   };
 
   /**
@@ -1067,6 +1085,26 @@ export const createGeometryState = (state, scene) => {
       length: clampPositiveOr(incoming.length, defaults.length),
       breadth: clampPositiveOr(incoming.breadth, defaults.breadth),
       height: clampPositiveOr(incoming.height, defaults.height)
+    };
+  };
+
+  /**
+   * @param {CylinderDesignParams | null} [incoming]
+   * @returns {CylinderDesignParams}
+   */
+  const normalizeCylinderDesignParams = (incoming) => {
+    const defaults = cloneCylinderDesignDefaults();
+    if(!incoming) {
+      return defaults;
+    }
+    // A cylinder can be far below the 0.1 m default clamp used by the other
+    // primitives. Use the 0.01 m non-degenerate floor that the C++
+    // generate_cylinder_mesh already applies, so small parts are not clamped
+    // up to 100 mm.
+    const min = 0.01;
+    return {
+      length: clampPositiveOr(incoming.length, defaults.length, min),
+      diameter: clampPositiveOr(incoming.diameter, defaults.diameter, min)
     };
   };
 
@@ -1691,6 +1729,7 @@ export const createGeometryState = (state, scene) => {
       'rocket-body': 'rocketBody',
       wing: 'wing',
       box: 'box',
+      cylinder: 'cylinder',
       cone: 'cone',
       disk: 'disk',
       ellipsoid: 'ellipsoid',
@@ -1746,6 +1785,7 @@ export const createGeometryState = (state, scene) => {
     getFuselageDesignParams,
     getRocketBodyDesignParams,
     getBoxDesignParams,
+    getCylinderDesignParams,
     getConeDesignParams,
     getDiskDesignParams,
     getEllipsoidDesignParams,
@@ -1772,6 +1812,7 @@ export const createGeometryState = (state, scene) => {
     getImageParams,
     normalizeImageParams,
     normalizeBoxDesignParams,
+    normalizeCylinderDesignParams,
     normalizeConeDesignParams,
     normalizeDiskDesignParams,
     normalizeEllipsoidDesignParams,

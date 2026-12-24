@@ -9,6 +9,7 @@
 /** @typedef {import('../state.js').AppState} AppState */
 /** @typedef {import('../types.js').AirfoilsState} AirfoilsState */
 /** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
+/** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DisplayMode} DisplayMode */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
@@ -39,6 +40,7 @@ import { getEffectiveDisplayMode } from '../ui/geometry-browser-panel.js';
 import {
   cloneWingPlanDefaults,
   cloneBoxDesignDefaults,
+  cloneCylinderDesignDefaults,
   cloneConeDesignDefaults,
   cloneDiskDesignDefaults,
   cloneEllipsoidDesignDefaults,
@@ -75,6 +77,7 @@ import { normalizeAppearance } from './geometry-appearance.js';
  * @property {(incoming?: RocketProfileState | null, noseLengthFrac?: number) => RocketProfileState} normalizeRocketProfile
  * @property {(incoming?: ImageGeometryData | null) => ImageGeometryData} normalizeImageParams
  * @property {(incoming?: BoxDesignParams | null) => BoxDesignParams} normalizeBoxDesignParams
+ * @property {(incoming?: CylinderDesignParams | null) => CylinderDesignParams} normalizeCylinderDesignParams
  * @property {(incoming?: ConeDesignParams | null) => ConeDesignParams} normalizeConeDesignParams
  * @property {(incoming?: DiskDesignParams | null) => DiskDesignParams} normalizeDiskDesignParams
  * @property {(incoming?: EllipsoidDesignParams | null) => EllipsoidDesignParams} normalizeEllipsoidDesignParams
@@ -295,6 +298,28 @@ export const createGeometrySerialization = (state, scene, deps) => {
         state.geometryById.set(node.id, {
           type: 'box',
           box: { design },
+          massProps,
+          xform,
+          appearance
+        });
+      }
+    },
+    cylinder: {
+      build: ({ node, entry, base, geometries }) => {
+        const design = entry.cylinder?.design ?? cloneCylinderDesignDefaults();
+        entry.cylinder = { design };
+        geometries[node.id] = {
+          ...base,
+          cylinder: {
+            design: cloneJson(design)
+          }
+        };
+      },
+      apply: ({ node, geometryData, xform, appearance, massProps }) => {
+        const design = deps.normalizeCylinderDesignParams(geometryData?.cylinder?.design ?? null);
+        state.geometryById.set(node.id, {
+          type: 'cylinder',
+          cylinder: { design },
           massProps,
           xform,
           appearance
@@ -615,6 +640,9 @@ export const createGeometrySerialization = (state, scene, deps) => {
       deps.updateGeometryMesh(node.id);
       deps.applyXformToRender(node.id);
       scene.setGeometryLabel(node.id, node.label);
+      if(typeof node.visible === 'boolean') {
+        scene.setGeometryVisible(node.id, node.visible);
+      }
       const effective = getEffectiveDisplayMode(node.id, state.displayMode);
       scene.setGeometryDisplayMode(node.id, effective, node.displayMode === 'inherit');
     });

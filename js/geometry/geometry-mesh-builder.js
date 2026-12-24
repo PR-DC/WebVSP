@@ -8,6 +8,7 @@
 
 /** @typedef {import('../types.js').AirfoilParams} AirfoilParams */
 /** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
+/** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
 /** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
@@ -623,6 +624,13 @@ export const buildImagePlaneMesh = (params) => {
  */
 export const buildBoxMesh = (wasmApi, params) =>
   wasmApi.generate_box_mesh(params.length, params.breadth, params.height);
+
+/**
+ * @param {WasmApi} wasmApi
+ * @param {CylinderDesignParams} params
+ */
+export const buildCylinderMesh = (wasmApi, params) =>
+  wasmApi.generate_cylinder_mesh(params.length, params.diameter);
 
 /**
  * @param {WasmApi} wasmApi

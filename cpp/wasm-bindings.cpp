@@ -123,6 +123,15 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
     return mesh_object(generate_box_mesh(length, breadth, height));
   });
   /**
+   * Exposes the closed solid-cylinder generator to JavaScript.
+   * @param length Extent along X.
+   * @param diameter Full radial diameter.
+   * @return Object with copied position and triangle index buffers.
+   */
+  emscripten::function("generate_cylinder_mesh", +[](float length, float diameter) {
+    return mesh_object(generate_cylinder_mesh(length, diameter));
+  });
+  /**
    * Exposes the cone surface generator to JavaScript.
    * @param height Distance from base to tip along X.
    * @param diameter Base diameter.
