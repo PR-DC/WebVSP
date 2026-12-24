@@ -7,6 +7,13 @@ import { measureCoordinates, topologyBytes } from '../shape-measurement.js';
 
 let baseline;
 
+// Keep the original Rust coordinate reference. The cone and pod now have
+// outward winding and one triangle per sector at each collapsed ring.
+const closedTipIndices = {
+  'cone/default': { length: 3072, sha256: '31d3f46433d47b5546ffe76c6f36c2c96f7ffd4621b205831860dc356add3566' },
+  'pod/default': { length: 5952, sha256: 'ee87cc191758f7425cace89089cd01c6cb01c1c5e9cbbf2cdf9ab7bcd9d066a3' }
+};
+
 const compare = async (gui, id, name) => {
   baseline ??= fetch(new URL('../fixtures/shape-baseline.json', import.meta.url)).then((response) => {
     if(!response.ok) {
@@ -27,10 +34,11 @@ const compare = async (gui, id, name) => {
     });
   }
   const indices = mesh.getIndex().array;
-  gui.equal(indices.length, expected.indices.length, name + ' index count');
+  const topology = closedTipIndices[name] ?? expected.indices;
+  gui.equal(indices.length, topology.length, name + ' index count');
   const digest = await crypto.subtle.digest('SHA-256', topologyBytes(indices));
   const hex = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
-  gui.equal(hex, expected.indices.sha256, name + ' ordered triangle connectivity');
+  gui.equal(hex, topology.sha256, name + ' ordered triangle connectivity');
   if(expected.volume !== undefined) {
     const actual = gui.app.geometry.getHumanAnthropometricParams(id).volume;
     gui.closeTo(actual, expected.volume, name + ' volume', 2e-5 + 1e-5 * Math.abs(expected.volume));

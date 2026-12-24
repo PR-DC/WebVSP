@@ -173,6 +173,8 @@ export const fileTests = [
     const { id: containerId } = await gui.add('box');
     const { id: subjectId } = await gui.add('box');
     const snapshot = gui.app.commands.getSnapshot();
+    // Clearances below are in model units, independent of previous I/O tests.
+    snapshot.exportScale = 1;
     snapshot.geometries[subjectId].box.design.length = 1;
     snapshot.geometries[subjectId].box.design.breadth = 1;
     snapshot.geometries[subjectId].box.design.height = 1;
@@ -213,6 +215,7 @@ export const fileTests = [
     const { id: tubeId } = await gui.add('duct');
     const { id: subjectId } = await gui.add('box');
     const snapshot = gui.app.commands.getSnapshot();
+    snapshot.exportScale = 1;
     snapshot.geometries[subjectId].box.design.length = 0.1;
     snapshot.geometries[subjectId].box.design.breadth = 0.1;
     snapshot.geometries[subjectId].box.design.height = 0.1;
@@ -244,6 +247,30 @@ export const fileTests = [
     await gui.mesh(subjectId);
     gui.ok(!gui.app.commands.checkBuildability(report.policy).summary.passed,
       'Component intersecting the duct wall fails the cavity fit');
+  }],
+
+  ['Small cylinder clearance is independent of output units', async (gui) => {
+    const { id: container } = await gui.add('box');
+    gui.tab('design');
+    for(const field of ['length', 'breadth', 'height']) {
+      gui.enter('#design-box-' + field, 0.004);
+    }
+    const { id: subject } = await gui.add('cylinder');
+    gui.tab('design');
+    gui.enter('#design-cylinder-length', 0.002);
+    gui.enter('#design-cylinder-diameter', 0.001);
+    gui.tab('xform');
+    gui.enter('#xform-xloc', 0.001);
+    for(const scale of [1, 1e-8, 1000]) {
+      for(const clearance of [0.0009, 0.0011]) {
+        const report = gui.app.commands.checkBuildability({
+          requirements: [{ id: 'pin', subject, container, relation: 'inside', clearance: clearance * scale }]
+        }, { scale });
+        gui.ok(report.components.every(({ instances }) => instances[0].mesh.watertight),
+          'Closed parts at output scale ' + scale);
+        gui.equal(report.summary.passed, clearance < 0.001, 'Pin clearance at output scale ' + scale);
+      }
+    }
   }],
 
   ...['stl', 'glb'].map((kind) => ['Export and import ' + kind.toUpperCase(), async (gui) => {

@@ -167,7 +167,7 @@ std::size_t divisions(float value) {
 Propeller read_prop(std::span<const float> values) {
   const auto get = [&](std::size_t i, float fallback) { return i < values.size() ? values[i] : fallback; };
   const auto number = [&](std::size_t i, float fallback) { return finite(get(i, fallback), fallback); };
-  const auto radius = std::max(number(0, 30) * 0.5f, 0.05f);
+  const auto radius = get(0, 30) * 0.5f;
   return {radius, number(2, 0), number(3, 20), number(4, 0), number(6, 0), number(7, 0.5f), number(8, 0.5f),
     number(9, 0), number(11, 0), number(13, 0), number(17, 0), number(18, 0),
     {number(15, 0) * radius, number(14, 0.2f) * radius, number(16, 0) * radius},
@@ -279,8 +279,11 @@ std::vector<BladeSection> read_blade(std::span<const std::uint32_t> types, std::
     close_perimeter(perimeter);
     samples = std::max(samples, perimeter.size());
     const auto p = controls.subspan(i * section_stride, section_stride);
+    if(!positive_dimension(p[5])) {
+      return {};
+    }
     stations.push_back({std::clamp(p[0], 0.0f, 1.0f), finite(p[2], 0), finite(p[3], 0), finite(p[4], 0),
-      std::max(finite(p[5], 1), 0.01f), finite(p[6], 0), divisions(p[1]), type == 1, std::move(perimeter), type});
+      p[5], finite(p[6], 0), divisions(p[1]), type == 1, std::move(perimeter), type});
   }
   if(cursor != files.size()) {
     return {};
@@ -327,7 +330,7 @@ std::vector<Point> blade_row(const BladeSection& a, const BladeSection& b, float
   const auto dx = mix(a.dx, b.dx, t);
   const auto dy = mix(a.dy, b.dy, t);
   const auto theta = mix(a.angle, b.angle, t) * radians_per_degree;
-  const auto scale = std::max(mix(a.scale, b.scale, t), 0.01f);
+  const auto scale = std::lerp(a.scale, b.scale, t);
   const auto c = std::cos(theta);
   const auto s = std::sin(theta);
   for(auto& point : row) {
@@ -387,6 +390,9 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
   }
 
   const auto prop = read_prop(parameters);
+  if(!positive_dimension(prop.radius)) {
+    return {};
+  }
   const auto rev = prop.reverse ? -1.0f : 1.0f;
   Mesh result;
   if(prop.mode <= 1.0f) {
@@ -459,7 +465,7 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
           auto v = position.point({z * chord, 0, (prop.reverse ? 1.0f - x : x) * chord - 0.5f * chord});
           if(prop.cylindrical) {
             const auto radial = std::sqrt(v.y * v.y + v.z * v.z);
-            if(radial > vector_epsilon) {
+            if(radial > 0) {
               const auto factor = (r * prop.radius) / radial;
               v.y *= factor;
               v.z *= factor;

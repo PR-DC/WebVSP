@@ -22,7 +22,7 @@ import * as THREE from 'three';
  * @property {THREE.Vector3} defaultCameraTarget
  * @property {() => THREE.Vector3} [getCameraTarget]
  * @property {() => { width: number; height: number }} getViewportSize
- * @property {() => THREE.Box3 | null} getVisibleBounds
+ * @property {(id?: string) => THREE.Box3 | null} getVisibleBounds
  * @property {CameraControls} controls
  */
 
@@ -53,7 +53,6 @@ export const createSceneCamera = (options) => {
   let afterMoveCallback = null;
   const boundsSphere = new THREE.Sphere();
   const cameraSpaceCenter = new THREE.Vector3();
-  const cameraInverse = new THREE.Matrix4();
 
   const getCamera = () => activeCamera;
   /**
@@ -80,7 +79,7 @@ export const createSceneCamera = (options) => {
     const target = getTarget();
     const distance = orthoCamera.position.distanceTo(target);
     const fov = THREE.MathUtils.degToRad(perspectiveCamera.fov);
-    const halfHeight = Math.max(0.1, Math.tan(fov / 2) * distance);
+    const halfHeight = Math.tan(fov / 2) * (distance || 1);
     const halfWidth = halfHeight * aspect;
     orthoCamera.left = -halfWidth;
     orthoCamera.right = halfWidth;
@@ -113,6 +112,13 @@ export const createSceneCamera = (options) => {
     }
     const nextCamera = mode === 'orthographic' ? orthoCamera : perspectiveCamera;
     syncCameraTransform(activeCamera, nextCamera);
+    // Orthographic wheel zoom changes magnification, while perspective zoom
+    // moves the eye. Match the visible height at the orbit target on a switch.
+    if(activeCamera.isOrthographicCamera) {
+      const distance = getViewHeight() / (2 * Math.tan(THREE.MathUtils.degToRad(perspectiveCamera.fov / 2)));
+      nextCamera.position.sub(getTarget()).setLength(distance).add(getTarget());
+    }
+    nextCamera.zoom = 1;
     activeCamera = nextCamera;
     cameraMode = mode;
     opts.onCameraChanged(activeCamera);
@@ -123,34 +129,34 @@ export const createSceneCamera = (options) => {
     }
   };
 
+  /** @returns {number} View height in model units at the orbit target. */
+  const getViewHeight = () => {
+    if(activeCamera.isOrthographicCamera) {
+      return (activeCamera.top - activeCamera.bottom) / activeCamera.zoom;
+    }
+    const distance = activeCamera.position.distanceTo(getTarget());
+    return 2 * distance * Math.tan(THREE.MathUtils.degToRad(activeCamera.getEffectiveFOV() / 2));
+  };
+
   /**
-   * @param {THREE.Box3 | null} bounds
+   * Keep the near plane close to the point being inspected even if other
+   * components extend far behind it. Allow room for the grid in empty views.
+   * @param {THREE.Box3 | null} bounds Visible world bounds without helpers.
    */
   const updateCameraClipping = (bounds) => {
-    if(!bounds) {
-      return;
+    activeCamera.updateMatrixWorld(true);
+    const distance = activeCamera.position.distanceTo(getTarget());
+    const span = getViewHeight();
+    let near = distance - 8 * span;
+    let far = distance + 8 * span;
+    if(bounds) {
+      bounds.getBoundingSphere(boundsSphere);
+      cameraSpaceCenter.copy(boundsSphere.center).applyMatrix4(activeCamera.matrixWorldInverse);
+      near = Math.min(near, -cameraSpaceCenter.z - 2 * boundsSphere.radius);
+      far = Math.max(far, -cameraSpaceCenter.z + 2 * boundsSphere.radius);
     }
-    bounds.getBoundingSphere(boundsSphere);
-    const radius = Math.max(1.0e-3, boundsSphere.radius);
-    if(activeCamera instanceof THREE.OrthographicCamera) {
-      activeCamera.updateMatrixWorld(true);
-      cameraInverse.copy(activeCamera.matrixWorld).invert();
-      cameraSpaceCenter.copy(boundsSphere.center).applyMatrix4(cameraInverse);
-      const centerDepth = Math.abs(cameraSpaceCenter.z);
-      const pad = Math.max(radius * 20, 1000);
-      const far = Math.max(10000, centerDepth + radius + pad);
-      activeCamera.near = -far;
-      activeCamera.far = far;
-      activeCamera.updateProjectionMatrix();
-      return;
-    }
-    const target = getTarget();
-    const distance = activeCamera.position.distanceTo(target);
-    const pad = radius * 4;
-    const near = Math.max(0.01, distance - pad);
-    const far = Math.max(near + 1, distance + pad);
-    if(activeCamera instanceof THREE.PerspectiveCamera) {
-      activeCamera.near = near;
+    if(distance > 0 && far > near) {
+      activeCamera.near = activeCamera.isPerspectiveCamera ? distance * 0.001 : near;
       activeCamera.far = far;
       activeCamera.updateProjectionMatrix();
     }
@@ -169,45 +175,33 @@ export const createSceneCamera = (options) => {
     afterMoveCallback?.();
   };
 
-  const fitToVisible = () => {
-    const bounds = getVisibleBounds();
+  /** @param {string} [id] Fit just this visible component when provided. */
+  const fitToVisible = (id) => {
+    const bounds = getVisibleBounds(id);
     if(!bounds) {
       return;
     }
     const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+    if(sphere.radius <= 0) {
+      return;
+    }
     const center = sphere.center.clone();
     const target = getTarget();
     const direction = new THREE.Vector3().subVectors(activeCamera.position, target).normalize();
     if(!Number.isFinite(direction.lengthSq()) || direction.lengthSq() === 0) {
       direction.set(1, -1, 0.8).normalize();
     }
-    const margin = 1.2;
-    let distance = sphere.radius * margin;
-    if(activeCamera instanceof THREE.PerspectiveCamera) {
-      const vFov = THREE.MathUtils.degToRad(activeCamera.fov);
-      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * activeCamera.aspect);
-      const fitFov = Math.min(vFov, hFov);
-      distance = sphere.radius / Math.sin(fitFov / 2);
-      distance *= margin;
-    }
+    const viewport = getViewportSize();
+    const aspect = Math.max(1, viewport.width) / Math.max(1, viewport.height);
+    const halfFov = THREE.MathUtils.degToRad(perspectiveCamera.fov / 2);
+    const limitingAngle = Math.atan(Math.tan(halfFov) * Math.min(1, aspect));
+    const distance = 1.2 * sphere.radius / Math.sin(limitingAngle);
     setTarget(center);
-    activeCamera.position.copy(center.add(direction.multiplyScalar(distance)));
-    if(activeCamera instanceof THREE.OrthographicCamera) {
-      const { width, height } = getViewportSize();
-      const viewWidth = Math.max(1, width);
-      const viewHeight = Math.max(1, height);
-      updateOrthoFrustum({ width: viewWidth, height: viewHeight });
-      const frustumWidth = Math.abs(activeCamera.right - activeCamera.left);
-      const frustumHeight = Math.abs(activeCamera.top - activeCamera.bottom);
-      const size = Math.max(1.0e-3, sphere.radius * 2);
-      const zoomX = frustumWidth / size;
-      const zoomY = frustumHeight / size;
-      activeCamera.zoom = Math.min(zoomX, zoomY) * Math.min(viewWidth / viewHeight, 1.0);
-      activeCamera.updateProjectionMatrix();
-    }
+    activeCamera.zoom = 1;
+    activeCamera.position.copy(center).addScaledVector(direction, distance);
     controls.update();
     updateCameraAfterMove();
-    updateCameraClipping(bounds);
+    updateCameraClippingForVisible();
   };
 
   /**
@@ -215,6 +209,7 @@ export const createSceneCamera = (options) => {
    * @param {{ width: number; height: number }} [viewport]
    */
   const resetView = (defaultCameraPosition, viewport) => {
+    activeCamera.zoom = 1;
     activeCamera.position.copy(defaultCameraPosition);
     activeCamera.up.set(0, 0, 1);
     activeCamera.lookAt(defaultCameraTarget);
@@ -234,6 +229,7 @@ export const createSceneCamera = (options) => {
 
   return {
     getCamera,
+    getViewHeight,
     applyCameraMode,
     updateOrthoFrustum,
     updateCameraAfterMove,

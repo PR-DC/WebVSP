@@ -8,6 +8,8 @@ import * as THREE from 'three';
 
 const primitiveInputs = {
   box: [['design-box-length', 8, 9], ['design-box-breadth', 9, 10], ['design-box-height', 4, 5]],
+  sphere: [['design-sphere-radius', 2, 3]],
+  cylinder: [['design-cylinder-length', 8, 9], ['design-cylinder-diameter', 2, 4]],
   cone: [['design-cone-height', 6, 7], ['design-cone-diameter', 3, 4]],
   disk: [['design-disk-diameter', 4, 5]],
   ellipsoid: [['design-ellipsoid-a', 2, 3], ['design-ellipsoid-b', 2, 3], ['design-ellipsoid-c', 2, 3]],
@@ -21,6 +23,8 @@ const primitiveInputs = {
 
 const primitiveDesignReaders = {
   box: (geometry, id) => geometry.getBoxDesignParams(id),
+  sphere: (geometry, id) => geometry.getSphereDesignParams(id),
+  cylinder: (geometry, id) => geometry.getCylinderDesignParams(id),
   cone: (geometry, id) => geometry.getConeDesignParams(id),
   disk: (geometry, id) => geometry.getDiskDesignParams(id),
   ellipsoid: (geometry, id) => geometry.getEllipsoidDesignParams(id),
@@ -29,10 +33,15 @@ const primitiveDesignReaders = {
 };
 
 const primitiveValueReaders = {
+  sphere: { 'design-sphere-radius': (design) => design.radius },
   box: {
     'design-box-length': (design) => design.length,
     'design-box-breadth': (design) => design.breadth,
     'design-box-height': (design) => design.height
+  },
+  cylinder: {
+    'design-cylinder-length': (design) => design.length,
+    'design-cylinder-diameter': (design) => design.diameter
   },
   cone: {
     'design-cone-height': (design) => design.height,
@@ -77,11 +86,10 @@ const measureShapeMesh = async (gui, id, label) => {
   const position = mesh.getAttribute('position');
   const points = measureCoordinates(position.array, 3);
   const extents = points.max.map((value, axis) => value - points.min[axis]);
-  gui.ok(extents.some((extent) => extent > 1e-6), label + ' has no geometric extent');
+  gui.ok(extents.some((extent) => extent > 0), label + ' has no geometric extent');
 
   const indices = mesh.getIndex().array;
-  const scale = Math.max(...extents, 1);
-  const areaThreshold = scale * scale * 1e-10;
+  const areaThreshold = Math.max(...extents) ** 4 * 1e-20;
   let nondegenerate = 0;
   for(let index = 0; index < indices.length; index += 3) {
     const ia = indices[index];
@@ -125,6 +133,20 @@ const assertDefaultShapeContract = (gui, id, type, measured) => {
       closeExtent(2, design.height, 'Box height extent');
       gui.equal(measured.mesh.getAttribute('position').count, 24, 'Box has six independent quad faces');
       gui.equal(measured.mesh.getIndex().count, 36, 'Box has twelve triangles');
+      break;
+    }
+    case 'sphere': {
+      const { radius } = gui.app.geometry.getSphereDesignParams(id);
+      for(const axis of [0, 1, 2]) {
+        closeExtent(axis, 2 * radius, 'Sphere diameter');
+      }
+      break;
+    }
+    case 'cylinder': {
+      const design = gui.app.geometry.getCylinderDesignParams(id);
+      closeExtent(0, design.length, 'Cylinder axial extent');
+      closeExtent(1, design.diameter, 'Cylinder lateral diameter');
+      closeExtent(2, design.diameter, 'Cylinder vertical diameter');
       break;
     }
     case 'cone': {
@@ -294,13 +316,85 @@ export const geometryTests = [
   ['The geometry selector exposes every component', async (gui) => {
     await gui.panel('geom');
     const types = [...gui.control('#add-geometry-type').options].map(({ value }) => value);
-    gui.equal(types.join(','), 'wing,fuselage,rocket-body,box,cone,disk,ellipsoid,pod,duct,prop,bor,human,image', 'Addable components');
+    gui.equal(types.join(','), 'wing,fuselage,rocket-body,primitive,pod,duct,prop,bor,human,image', 'Addable components');
+    gui.choose('#add-geometry-type', 'primitive');
+    const shapes = [...gui.control('#add-primitive-shape').options].map(({ value }) => value);
+    gui.equal(shapes.join(','), 'box,sphere,cylinder,cone,disk,ellipsoid', 'Primitive shapes');
+    gui.choose('#add-geometry-type', 'wing');
+    gui.ok(!gui.find('#add-primitive-shape'), 'The second selector only appears for Primitive');
   }],
-  ...['wing', 'fuselage', 'rocket-body', 'box', 'cone', 'disk', 'ellipsoid', 'pod', 'duct', 'prop', 'bor', 'human', 'image']
+  ['Primitive grouping keeps each shape independently available through the API', async (gui) => {
+    const { commands } = gui.app;
+    const shapes = ['box', 'sphere', 'cylinder', 'cone', 'disk', 'ellipsoid'];
+    const nodes = shapes.map((shape) => commands.addGeometry(shape));
+    const snapshot = commands.getSnapshot();
+    commands.applySnapshot(snapshot);
+    for(const [index, node] of nodes.entries()) {
+      const shape = shapes[index];
+      const entry = commands.getGeometry(node.id);
+      gui.equal(entry.type, shape, 'API shape type');
+      gui.ok(snapshot.geometries[node.id][shape].design, 'Concrete project block for ' + shape);
+      const measured = await measureShapeMesh(gui, node.id, shape);
+      assertDefaultShapeContract(gui, node.id, shape, measured);
+    }
+  }],
+  ['Primitive shape changes preserve component identity and shared dimensions', async (gui) => {
+    const { id } = await gui.add('cylinder');
+    gui.tab('xform');
+    gui.enter('#xform-xloc', 12);
+    gui.tab('mass');
+    gui.enter('#mass-density', 2.5);
+    gui.tab('design');
+    gui.enter('#design-cylinder-length', 0.004);
+    gui.enter('#design-cylinder-diameter', 0.002);
+    const snapshot = () => gui.app.commands.getSnapshot();
+    const original = snapshot().geometries[id];
+    gui.choose('#design-primitive-shape', 'cone');
+    gui.equal(gui.children().find((node) => node.id === id).type, 'cone', 'Tree type changed');
+    gui.equal(snapshot().geometries[id].cone.design.height, 0.004, 'Cone retains cylinder length');
+    gui.ok(!snapshot().geometries[id].cylinder, 'Replaced shape is absent from the file');
+    gui.key('z', { ctrlKey: true });
+    await gui.wait(() => snapshot().geometries[id]?.type === 'cylinder', 'Undo primitive change');
+    gui.key('y', { ctrlKey: true });
+    await gui.wait(() => snapshot().geometries[id]?.type === 'cone', 'Redo primitive change');
+    gui.contextMenu(gui.row(id));
+    gui.click('#menu-rename');
+    gui.enter('#rename-input', 'Locating pin');
+    gui.tab('design');
+    for(const shape of ['box', 'ellipsoid', 'cylinder', 'disk', 'sphere']) {
+      gui.choose('#design-primitive-shape', shape);
+      const data = snapshot().geometries[id];
+      gui.equal(data.type, shape, 'Shape stored by its concrete name');
+      gui.equal(data.xform.xLoc, 12, 'Transform retained');
+      gui.equal(data.massProps.density, 2.5, 'Material density retained');
+      if(shape === 'box') {
+        gui.closeTo(data.massProps.volume, 0.004 * 0.002 ** 2, 'Recomputed box volume', 1e-14);
+      }
+      gui.equal(JSON.stringify(data.appearance), JSON.stringify(original.appearance), 'Appearance retained');
+      const mesh = await measureShapeMesh(gui, id, shape);
+      gui.closeTo(mesh.extents[1], 0.002, 'Diameter retained', 1e-9);
+    }
+    gui.app.commands.applySnapshot(snapshot());
+    gui.equal(gui.children().find((node) => node.id === id)?.label, 'Locating pin', 'Custom label retained');
+    gui.tab('design');
+    gui.equal(gui.control('#design-primitive-shape').value, 'sphere', 'Shape restored in the editor');
+    gui.equal(Number(gui.control('#design-sphere-radius').value), 0.001, 'Sphere radius after reload');
+    gui.equal(gui.app.commands.setPrimitiveShape(id, 'wing'), false, 'Cannot convert a primitive to a wing');
+    gui.equal(gui.app.commands.setPrimitiveShape(id, 'cylinder'), true, 'Command uses the same shape conversion');
+    gui.equal(gui.control('#design-primitive-shape').value, 'cylinder', 'Editor follows shape commands');
+    gui.equal(gui.app.geometry.getCylinderDesignParams(id).diameter, 0.002, 'Command preserves the diameter');
+  }],
+  ...['wing', 'fuselage', 'rocket-body', 'box', 'sphere', 'cylinder', 'cone', 'disk', 'ellipsoid', 'pod', 'duct', 'prop', 'bor', 'human', 'image']
     .map((type) => ['Add and render ' + type, async (gui) => {
       const node = await gui.add(type);
       gui.equal(node.type, type, 'Component type');
       gui.ok(gui.find(gui.row(node.id)), 'Component is missing from the tree');
+      if(type === 'sphere') {
+        gui.tab('design');
+        gui.equal(gui.control('#design-primitive-shape').value, type, 'Design shows the added primitive');
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await gui.app.bridge.test.capturePage('primitive-sphere.png');
+      }
       if(type === 'image') {
         gui.tab('image');
         const canvas = document.createElement('canvas');
@@ -316,6 +410,11 @@ export const geometryTests = [
         gui.closeTo(read().imageAspect, 2, 'Imported image aspect ratio');
         await gui.editPair('#image-width', 12, 14, () => read().width);
         gui.closeTo(read().height, 7, 'Image height with aspect lock');
+        gui.enter('#image-width', 0.0004);
+        const small = await measureShapeMesh(gui, node.id, type);
+        gui.closeTo(small.extents[0], 0.0004, 'Small image width', 1e-10);
+        gui.closeTo(small.extents[2], 0.0002, 'Small image height with aspect lock', 1e-10);
+        gui.enter('#image-width', 14);
         gui.click('#image-keep-aspect');
         gui.equal(read().keepAspect, false, 'Image aspect lock disabled');
         await gui.editPair('#image-height', 8, 9, () => read().height);
@@ -348,6 +447,160 @@ export const geometryTests = [
       gui.ok(after.some((position, i) => position !== before[i]), 'Duct inversion left the rendered mesh unchanged');
     }
   }]),
+  ...[
+    ['box', [0.002, 0.001, 0.003], [0.002, 0.001, 0.003]],
+    ['sphere', [0.00025], [0.0005, 0.0005, 0.0005]],
+    ['cylinder', [0.002, 0.001], [0.002, 0.001, 0.001]],
+    ['cone', [0.002, 0.001], [0.002, 0.001, 0.001]],
+    ['disk', [0.00025], [0, 0.00025, 0.00025]],
+    ['ellipsoid', [0.002, 0.001, 0.003], [0.004, 0.002, 0.006]],
+    ['pod', [0.003, 6], [0.003, 0.001, 0.001]]
+  ].map(([type, values, expected]) => ['Small dimensions survive editing and reload for ' + type, async (gui) => {
+    const { id } = await gui.add(type);
+    gui.tab('design');
+    const fields = primitiveInputs[type];
+    values.forEach((value, index) => gui.enter('#' + fields[index][0], value));
+    const first = '#' + fields[0][0];
+    for(const invalid of [0, -1]) {
+      gui.enter(first, invalid);
+      gui.equal(Number(gui.find(first).value), values[0], 'Invalid size restores the last positive value');
+    }
+    for(const stage of ['edited', 'reloaded']) {
+      if(stage === 'reloaded') {
+        gui.app.commands.applySnapshot(gui.app.commands.getSnapshot());
+      }
+      const design = primitiveDesignReaders[type](gui.app.geometry, id);
+      const measured = await measureShapeMesh(gui, id, type);
+      values.forEach((value, index) => gui.equal(primitiveValueReaders[type][fields[index][0]](design), value,
+        stage + ' ' + fields[index][0]));
+      expected.forEach((size, axis) => gui.closeTo(measured.extents[axis], size, stage + ' axis ' + axis, 1e-9));
+      if(type !== 'disk') {
+        const { total } = gui.app.commands.analyzeMassProperties({ scale: 1e-5, targetMass: 1 });
+        gui.ok(total.mesh.watertight && total.volume > 0, type + ' remains a closed solid in small output units');
+        if(type !== 'pod') {
+          const fraction = type === 'cone' ? 0.25 : 0.5;
+          gui.closeTo(total.centerOfMass[0], expected[0] * fraction * 1e-5, type + ' centroid', 1e-14);
+        }
+      }
+    }
+  }]),
+  ['Small wing dimensions retain a pointed tip and uniform scale', async (gui) => {
+    const { id } = await gui.add('wing');
+    gui.tab('plan');
+    gui.enter('#plan-span', 0.003);
+    gui.enter('#plan-root-chord', 0.002);
+    gui.enter('#plan-tip-chord', 0);
+    gui.tab('xform');
+    gui.enter('#xform-scale', 0.0005);
+    gui.app.commands.applySnapshot(gui.app.commands.getSnapshot());
+    const { wing, xform } = gui.app.commands.getGeometry(id);
+    gui.equal(wing.plan.rootChord, 0.002, 'Root chord');
+    gui.equal(wing.plan.tipChord, 0, 'Pointed wing tip');
+    gui.equal(xform.scale, 0.0005, 'Small transform scale');
+    const measured = await measureShapeMesh(gui, id, 'wing');
+    gui.closeTo(measured.extents[1], 0.003, 'Small span', 1e-9);
+    const meshes = gui.app.scene.modules.visibility.getVisibleMeshes().filter((mesh) => mesh.userData.nodeId === id);
+    gui.equal(meshes.length, 2, 'Only wing halves are pickable after reload');
+    const report = gui.app.commands.analyzeMassProperties({ componentIds: [id] });
+    gui.equal(report.components[0].instances.length, 2, 'Section guides do not contribute to mass');
+  }],
+  ['Small fuselage and rocket retain length and thin walls', async (gui) => {
+    const { id: fuselage } = await gui.add('fuselage');
+    gui.tab('design');
+    gui.enter('#design-length', 0.004);
+    gui.choose('#fuselage-surface-type', 'thin');
+    gui.tab('xsec');
+    for(const index of [2, 3, 4]) {
+      gui.enter('#xsec-index', index);
+      gui.enter('#xsec-width', 0.0005);
+      gui.enter('#xsec-height', 0.0006);
+    }
+    const outer = await gui.validMesh(fuselage);
+    gui.enter('#xsec-wall-thickness', 2e-7);
+    const { id: rocket } = await gui.add('rocket-body');
+    gui.tab('design');
+    gui.enter('#rocket-design-length', 0.003);
+    gui.tab('xsec');
+    for(const index of [1, 2]) {
+      gui.enter('#rocket-station-index', index);
+      gui.enter('#rocket-station-radius', 0.0002);
+      gui.enter('#rocket-station-thickness', 2e-7);
+    }
+    gui.app.commands.applySnapshot(gui.app.commands.getSnapshot());
+    const body = await measureShapeMesh(gui, fuselage, 'thin fuselage');
+    gui.closeTo(body.extents[0], 0.004, 'Small fuselage length', 1e-9);
+    gui.ok(body.mesh.getAttribute('position').count > outer.getAttribute('position').count,
+      'Sub-microunit wall generates an inner skin');
+    const tube = await measureShapeMesh(gui, rocket, 'thin rocket');
+    gui.closeTo(tube.extents[0], 0.003, 'Small rocket length', 1e-9);
+    gui.closeTo(tube.extents[1], 0.0004, 'Small rocket diameter', 1e-9);
+  }],
+  ['Small duct and propeller preserve their proportions after reload', async (gui) => {
+    const { id: duct } = await gui.add('duct');
+    const original = await measureShapeMesh(gui, duct, 'duct');
+    gui.tab('design');
+    for(const field of ['spine-width', 'spine-height', 'airfoil-chord']) {
+      gui.enter('#duct-' + field, 0.0002);
+    }
+    const { id: prop } = await gui.add('prop');
+    gui.tab('design');
+    gui.enter('#prop-diameter', 0.004);
+    gui.tab('modify');
+    gui.enter('#propsec-scale', 0.002);
+    gui.app.commands.applySnapshot(gui.app.commands.getSnapshot());
+    const small = await measureShapeMesh(gui, duct, 'small duct');
+    original.extents.forEach((value, axis) =>
+      gui.closeTo(small.extents[axis], value * 0.0002, 'Scaled duct axis ' + axis, 1e-9));
+    const sections = gui.app.geometry.getPropSectionState(prop);
+    gui.equal(sections.sections[sections.activeIndex].transform.scale, 0.002, 'Small blade section scale');
+    const blades = await measureShapeMesh(gui, prop, 'small propeller');
+    gui.ok(Math.max(...blades.extents) < 0.005, 'Blade dimensions follow the propeller diameter');
+    gui.click(gui.row(prop));
+    gui.tab('design');
+    gui.choose('#prop-mode', 'disk');
+    const disk = await measureShapeMesh(gui, prop, 'small propeller disk');
+    gui.closeTo(disk.extents[1], 0.004, 'Small propeller disk diameter', 1e-9);
+  }],
+  ['Small cylinder fits in both camera modes and retains its volume away from the origin', async (gui) => {
+    const { id } = await gui.add('cylinder');
+    gui.tab('design');
+    gui.enter('#design-cylinder-length', 2e-6);
+    gui.enter('#design-cylinder-diameter', 1e-6);
+    gui.click('#cross-section-toggle');
+    try {
+      const section = gui.app.scene.modules.crossSection;
+      gui.ok(section.group.children.some((child) => child.isMesh && child.visible && child.geometry.index?.count),
+        'Tiny cylinder has a filled cross-section');
+    } finally {
+      gui.click('#cross-section-toggle');
+    }
+    gui.tab('xform');
+    gui.enter('#xform-xloc', 10);
+    gui.enter('#xform-yloc', 20);
+    gui.enter('#xform-zloc', 34);
+    const { commands, scene } = gui.app;
+    const { total } = commands.analyzeMassProperties({ scale: 1, targetMass: 2, componentIds: [id] });
+    const volume = 16 * Math.sin(Math.PI / 16) * (0.5e-6) ** 2 * 2e-6;
+    gui.closeTo(total.volume, volume, 'Volume of translated 32-sided cylinder', volume * 1e-6);
+    gui.closeTo(total.centerOfMass[0], 10.000001, 'Center of translated cylinder', 1e-12);
+    gui.ok(total.inertiaAtCenterOfMass.ixx > 0, 'Translated cylinder retains its axial inertia');
+    try {
+      for(const mode of ['orthographic', 'perspective']) {
+        commands.setCameraMode(mode);
+        commands.fitToVisible();
+        const camera = scene.modules.camera.getCamera();
+        camera.updateMatrixWorld(true);
+        const center = new THREE.Vector3(10.000001, 20, 34).project(camera);
+        gui.ok(Math.abs(center.z) < 1 && Math.abs(center.x) < 0.01 && Math.abs(center.y) < 0.01,
+          mode + ' Fit keeps the part centered and within the clipping planes');
+        const edge = new THREE.Vector3(10.000002, 20, 34).project(camera);
+        gui.ok(Math.hypot(edge.x, edge.y) > 0.05, mode + ' Fit fills the viewport');
+      }
+    } finally {
+      commands.setCameraMode('perspective');
+      commands.resetView();
+    }
+  }],
   ['Rocket nose profiles and custom points rebuild the body', async (gui) => {
     const { id } = await gui.add('rocket-body');
     const entry = gui.app.geometry.getGeometryEntry(id);

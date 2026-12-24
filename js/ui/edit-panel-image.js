@@ -10,7 +10,7 @@
 /** @typedef {import('../geometry/geometry.js').Geometry} Geometry */
 /** @typedef {import('../types.js').ImageGeometryData} ImageGeometryData */
 import { emitHistoryCommit } from '../history.js';
-import { bindNumberInputCommit } from '../helpers.js';
+import { bindRangePair, setRangePairValue } from '../helpers.js';
 
 /**
  * @param {AppState} state
@@ -26,32 +26,14 @@ export const createEditPanelImage = (state, geometry) => {
       fileName.textContent = params.fileName ?? '-';
     }
     const keepAspectInput = document.getElementById('image-keep-aspect');
-    const widthInput = document.getElementById('image-width');
-    const widthRange = document.getElementById('image-width-range');
-    const heightInput = document.getElementById('image-height');
-    const heightRange = document.getElementById('image-height-range');
     if(keepAspectInput) {
       keepAspectInput.checked = params.keepAspect;
     }
-    if(widthInput) {
-      widthInput.value = params.width.toString();
-    }
-    if(widthRange) {
-      widthRange.value = params.width.toString();
-    }
-    if(heightInput) {
-      heightInput.value = params.height.toString();
-    }
-    if(heightRange) {
-      heightRange.value = params.height.toString();
-    }
+    setRangePairValue('image-width-range', 'image-width', params.width);
+    setRangePairValue('image-height-range', 'image-height', params.height);
   };
 
   const attachImageHandlers = () => {
-    const widthInput = document.getElementById('image-width');
-    const widthRange = document.getElementById('image-width-range');
-    const heightInput = document.getElementById('image-height');
-    const heightRange = document.getElementById('image-height-range');
     const keepAspectInput = document.getElementById('image-keep-aspect');
 
     /**
@@ -80,35 +62,24 @@ export const createEditPanelImage = (state, geometry) => {
       if(!params) {
         return;
       }
-      const nextValue = Math.max(0.1, value);
       const aspect = resolveAspect(params);
       if(params.keepAspect && Number.isFinite(aspect) && aspect > 0) {
         if(target === 'width') {
-          params.width = nextValue;
-          params.height = Math.max(0.1, nextValue / aspect);
+          params.width = value;
+          params.height = value / aspect;
         } else {
-          params.height = nextValue;
-          params.width = Math.max(0.1, nextValue * aspect);
+          params.height = value;
+          params.width = value * aspect;
         }
       } else {
-        params[target] = nextValue;
+        params[target] = value;
       }
       applyImageInputs(params);
       geometry.updateGeometryMesh(state.activeGeometryId);
     };
 
-    widthRange?.addEventListener('input', () => {
-      applySize(Number.parseFloat(widthRange.value), 'width');
-    });
-    bindNumberInputCommit(widthInput, (value) => {
-      applySize(value, 'width');
-    });
-    heightRange?.addEventListener('input', () => {
-      applySize(Number.parseFloat(heightRange.value), 'height');
-    });
-    bindNumberInputCommit(heightInput, (value) => {
-      applySize(value, 'height');
-    });
+    bindRangePair('image-width-range', 'image-width', (value) => applySize(value, 'width'));
+    bindRangePair('image-height-range', 'image-height', (value) => applySize(value, 'height'));
 
     const fileInput = document.getElementById('image-file');
     fileInput?.addEventListener('change', () => {
@@ -132,9 +103,7 @@ export const createEditPanelImage = (state, geometry) => {
           if(Number.isFinite(aspect) && aspect > 0) {
             params.imageAspect = aspect;
           }
-          const base = Math.max(10, params.width, params.height);
-          params.width = base;
-          params.height = aspect > 0 ? base / aspect : base;
+          params.height = params.width / aspect;
           applyImageInputs(params);
           geometry.updateGeometryMesh(geomId);
           emitHistoryCommit();
@@ -162,9 +131,7 @@ export const createEditPanelImage = (state, geometry) => {
       if(!wasKeepAspect && params.keepAspect) {
         const aspect = resolveAspect(params);
         if(Number.isFinite(aspect) && aspect > 0) {
-          const base = Math.max(0.1, params.width);
-          params.width = base;
-          params.height = Math.max(0.1, base / aspect);
+          params.height = params.width / aspect;
           applyImageInputs(params);
           geometry.updateGeometryMesh(state.activeGeometryId);
         }

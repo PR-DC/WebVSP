@@ -28,7 +28,7 @@ import * as THREE from 'three';
  * @property {(render: GeometryRender, enabled: boolean) => void} setSkinningGuidesVisible
  * @property {(render: GeometryRender, activeIndex: number | null, enabled: boolean) => void} updateSectionBox
  * @property {(render: GeometryRender, activeIndex: number | null, enabled: boolean) => void} setActiveSection
- * @property {( render: GeometryRender, matrix: THREE.Matrix4, baseMatrices: THREE.Matrix4[], addToScene: (obj: THREE.Object3D) => void ) => THREE.Object3D[]} cloneSectionWires
+ * @property {( render: GeometryRender, matrix: THREE.Matrix4 ) => THREE.Group | null} cloneSectionWires
  */
 
 /**
@@ -131,10 +131,6 @@ export const createSceneGeometry = (options) => {
     render.pivot.updateMatrixWorld(true);
     const baseMeshMatrix = render.mesh.matrixWorld.clone();
     const baseWireMatrix = render.wire?.matrixWorld.clone();
-    const baseSectionMatrices = [
-      ...(render.sectionWires ?? []),
-      ...(render.sectionInnerWires ?? [])
-    ].map((line) => line.matrixWorld.clone());
 
     for(const sym of symMatrices) {
       const meshClone = new THREE.Mesh(render.mesh.geometry, render.mesh.material);
@@ -156,11 +152,10 @@ export const createSceneGeometry = (options) => {
         render.symmetry.push(wireClone);
       }
 
-      const sectionClones = activeSection.cloneSectionWires(render, sym, baseSectionMatrices, (obj) =>
-        geomGroup.add(obj)
-      );
-      if(sectionClones.length > 0) {
-        render.symmetry.push(...sectionClones);
+      const sections = activeSection.cloneSectionWires(render, sym);
+      if(sections) {
+        geomGroup.add(sections);
+        render.symmetry.push(sections);
       }
     }
 
@@ -317,22 +312,7 @@ export const createSceneGeometry = (options) => {
         const effective = render.displayMode ?? getDefaultDisplayMode();
         render.wire.visible = visible && effective === 'shaded-wire';
       }
-      if(render.sectionWires) {
-        render.sectionWires.forEach((lineObj) => {
-          const line = lineObj;
-          if(line.visible !== undefined) {
-            line.visible = visible && (render.activeSectionEnabled ?? false);
-          }
-        });
-      }
-      if(render.sectionInnerWires) {
-        render.sectionInnerWires.forEach((lineObj) => {
-          const line = lineObj;
-          if(line.visible !== undefined) {
-            line.visible = visible && (render.activeSectionEnabled ?? false);
-          }
-        });
-      }
+      activeSection.setActiveSection(render, render.activeSectionIndex ?? null, visible && !!render.activeSectionEnabled);
       if(render.sectionBox) {
         render.sectionBox.visible = visible && (render.activeSectionBoxEnabled ?? false);
       }
@@ -345,7 +325,7 @@ export const createSceneGeometry = (options) => {
         });
       }
       render.symmetry.forEach((obj) => {
-        obj.visible = visible;
+        obj.visible = obj instanceof THREE.LineSegments ? !!render.wire?.visible : visible;
       });
       if(!visible) {
         updateOutlineSelectionById(null);
@@ -452,7 +432,7 @@ export const createSceneGeometry = (options) => {
   const setSectionHighlight = (id, activeIndex, enabled) => {
     withRender(id, (render) => {
       render.activeSectionEnabled = enabled;
-      activeSection.setActiveSection(render, activeIndex, enabled);
+      activeSection.setActiveSection(render, activeIndex, enabled && render.mesh.visible);
     });
   };
 
@@ -475,7 +455,7 @@ export const createSceneGeometry = (options) => {
     withRender(id, (render) => {
       render.activeSectionBoxEnabled = enabled;
       render.activeSectionBoxIndex = activeIndex;
-      activeSection.updateSectionBox(render, activeIndex, enabled);
+      activeSection.updateSectionBox(render, activeIndex, enabled && render.mesh.visible);
     });
   };
 

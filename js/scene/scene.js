@@ -177,6 +177,7 @@ export const createScene = (options) => {
 
   const viewHelper = createSceneViewHelper({
     renderer,
+    target: controls.target,
     getCamera: () => activeCamera
   });
   camera.setAfterMoveCallback(() => viewHelper.setCamera());
@@ -196,6 +197,7 @@ export const createScene = (options) => {
 
   const picking = createScenePicking({
     viewport,
+    getVisibleMeshes,
     getCamera: () => activeCamera,
     getRenderByNode: () => renderByNode,
     onPickGeometry
@@ -204,6 +206,8 @@ export const createScene = (options) => {
 
   const sceneStats = createSceneStats({
     element: statsEl,
+    getGridSpacing: grid.getSpacing,
+    getViewHeight: camera.getViewHeight,
     controls,
     getCamera: () => activeCamera,
     getRenderByNode: () => renderByNode
@@ -227,7 +231,7 @@ export const createScene = (options) => {
     return {
       mode: 'geometry',
       matrix: new THREE.Matrix4().compose(position, orientation, new THREE.Vector3(1, 1, 1)),
-      radius: Math.max(bounds.getSize(new THREE.Vector3()).length() * 0.5, 1),
+      radius: bounds.getSize(new THREE.Vector3()).length() * 0.5,
       onChange: (nextMatrix) => {
         const nextPosition = new THREE.Vector3();
         const nextRotation = new THREE.Quaternion();
@@ -255,7 +259,7 @@ export const createScene = (options) => {
         return {
           mode: 'section',
           matrix: crossSection.getMatrix(),
-          radius: Math.max(bounds?.getSize(new THREE.Vector3()).length() * 0.08 || 1, 1),
+          radius: bounds ? bounds.getSize(new THREE.Vector3()).length() * 0.08 : 0,
           onChange: (nextMatrix) => crossSection.setMatrix(nextMatrix)
         };
       }
@@ -275,6 +279,7 @@ export const createScene = (options) => {
     outlinePassLight,
     getActiveCamera,
     camera,
+    grid,
     controls,
     viewHelper,
     sceneStats,

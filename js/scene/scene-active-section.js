@@ -198,7 +198,7 @@ export const createSceneActiveSection = () => {
       return;
     }
 
-    const epsilon = 1.0e-4;
+    const epsilon = Math.min(1, max.distanceTo(min)) * 1.0e-4;
     const size = new THREE.Vector3(
       Math.max(epsilon, max.x - min.x),
       Math.max(epsilon, max.y - min.y),
@@ -243,45 +243,47 @@ export const createSceneActiveSection = () => {
         line.material.depthTest = !isActive;
       });
     });
+    const lines = [...(render.sectionWires ?? []), ...(render.sectionInnerWires ?? [])];
+    for(const obj of render.symmetry) {
+      if(obj instanceof THREE.Group) {
+        obj.children.forEach((clone, index) => {
+          const source = lines[index];
+          if(source) {
+            clone.material = source.material;
+            clone.visible = source.visible;
+            clone.renderOrder = source.renderOrder;
+          }
+        });
+      }
+    }
   };
 
   /**
+   * Line2 extends Mesh. Keep section guides inside a group so mesh consumers
+   * never count them as solids or replace their line materials.
    * @param {GeometryRender} render
-   * @param {THREE.Matrix4} matrix
-   * @param {THREE.Matrix4[]} baseMatrices
-   * @param {(obj: THREE.Object3D) => void} addToScene
+   * @param {THREE.Matrix4} matrix World-space symmetry transform.
+   * @returns {THREE.Group | null} Section guides sharing the original geometry.
    */
-  const cloneSectionWires = (
-    render,
-    matrix,
-    baseMatrices,
-    addToScene
-  ) => {
+  const cloneSectionWires = (render, matrix) => {
     const lines = [...(render.sectionWires ?? []), ...(render.sectionInnerWires ?? [])];
-    if(lines.length === 0) {
-      return [];
+    if(!lines.length) {
+      return null;
     }
-    /**
-     * @type {THREE.Object3D[]}
-     */
-    const clones = [];
-    lines.forEach((lineObj, index) => {
-      const line = lineObj;
-      const baseMatrix = baseMatrices[index];
-      if(!baseMatrix) {
-        return;
-      }
+    const group = new THREE.Group();
+    group.matrixAutoUpdate = false;
+    group.matrix.copy(matrix);
+    group.visible = render.mesh.visible;
+    for(const line of lines) {
       const clone = new Line2(line.geometry, line.material);
       clone.matrixAutoUpdate = false;
       clone.userData.nodeId = render.mesh.userData.nodeId;
       clone.visible = line.visible;
       clone.renderOrder = line.renderOrder;
-      clone.material.depthTest = (line.material).depthTest;
-      clone.matrix.copy(matrix.clone().multiply(baseMatrix));
-      addToScene(clone);
-      clones.push(clone);
-    });
-    return clones;
+      clone.matrix.copy(line.matrixWorld);
+      group.add(clone);
+    }
+    return group;
   };
 
   return {

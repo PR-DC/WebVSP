@@ -43,6 +43,7 @@ import { createEditPanelPose } from './edit-panel-pose.js';
 import { beginInputDefaultSession, captureInputDefaults, initInputContextMenu } from './input-context-menu.js';
 /** @typedef {typeof import('../scene/scene.js').createScene} CreateScene */
 import { createLayoutUI } from './edit-panel-layout.js';
+import { changePrimitiveShape } from '../geometry/geometry-primitives.js';
 import { getGeometryDefinitions } from '../geometry/geometry-registry.js';
 
 /**
@@ -547,6 +548,12 @@ export const initGeometryManager = (
     box: (id) => {
       geometry.getBoxDesignParams(id);
     },
+    sphere: (id) => {
+      geometry.getSphereDesignParams(id);
+    },
+    cylinder: (id) => {
+      geometry.getCylinderDesignParams(id);
+    },
     cone: (id) => {
       geometry.getConeDesignParams(id);
     },
@@ -687,6 +694,14 @@ export const initGeometryManager = (
   });
 
   const browser = initGeometryBrowser({
+    onChangePrimitive: (node, shape) => {
+      const entry = geometry.getGeometryEntry(node.id);
+      if(entry?.type !== node.type || !changePrimitiveShape(entry, shape)) {
+        return false;
+      }
+      geometry.updateGeometryMesh(node.id);
+      return true;
+    },
     onAddGeometry: (node) => {
       initializeGeometryNode(node);
       finalizeGeometryNode(node);
@@ -743,6 +758,12 @@ export const initGeometryManager = (
       }
     },
     onStateChange: options?.onStateChange
+  });
+
+  document.getElementById('design-primitive-shape')?.addEventListener('change', (event) => {
+    if(state.activeGeometryId) {
+      browser.setPrimitiveShape(state.activeGeometryId, event.target.value);
+    }
   });
 
   return { openGeomEditor, collectGeometryNodes, selectGeometryFromScene, browser };

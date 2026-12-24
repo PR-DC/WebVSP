@@ -45,7 +45,7 @@ A node in the project hierarchy. Component IDs link these nodes to the geometrie
 
 Geometry kinds recognized by WebVSP. The vehicle kind is reserved for the project root.
 
-`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'cylinder' \| 'cone' \| 'disk' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
+`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'sphere' \| 'cylinder' \| 'cone' \| 'disk' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
 
 ## DisplayModeSetting
 
@@ -73,6 +73,7 @@ Parameters for the geometry node with the matching tree ID. Include only the com
 | `fuselage` | `FuselageGeometryData` | No | None listed | Parameters for a fuselage node. |
 | `rocketBody` | `RocketBodyGeometryData` | No | None listed | Parameters for a rocket-body node. |
 | `box` | `BoxGeometryData` | No | None listed | Parameters for a box node. |
+| `sphere` | `SphereGeometryData` | No | None listed | Parameters for a sphere node. |
 | `cylinder` | `CylinderGeometryData` | No | None listed | Parameters for a cylinder node. |
 | `cone` | `ConeGeometryData` | No | None listed | Parameters for a cone node. |
 | `disk` | `DiskGeometryData` | No | None listed | Parameters for a disk node. |
@@ -543,6 +544,22 @@ Dimensions of a rectangular solid along X, Y, and Z.
 | `breadth` | `number` | Yes | `7` | Transverse dimension along local Y in model units. Greater than 0. |
 | `height` | `number` | Yes | `3` | Total vertical size in model length units. Greater than 0. |
 
+## SphereGeometryData
+
+Sphere with a single editable radius.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `design` | `SphereDesignParams` | No | None listed | Equal radii on all three axes. |
+
+## SphereDesignParams
+
+Solid sphere centered at (radius, 0, 0) along the local X axis.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `radius` | `number` | Yes | `1` | Sphere radius in model length units. Defaults to 1. Greater than 0. |
+
 ## CylinderGeometryData
 
 Closed solid-cylinder definition.
@@ -557,8 +574,8 @@ Dimensions of a closed solid cylinder along X with a circular cross-section.
 
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `length` | `number` | Yes | None listed | Longitudinal length along local X in model units. Greater than 0. |
-| `diameter` | `number` | Yes | None listed | Full diameter in model length units. Greater than 0. |
+| `length` | `number` | Yes | `5` | Longitudinal length along local X in model units. Greater than 0. |
+| `diameter` | `number` | Yes | `3` | Full diameter in model length units. Greater than 0. |
 
 ## ConeGeometryData
 
@@ -789,7 +806,7 @@ Propeller disk and blade layout settings.
 
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `diameter` | `number` | Yes | `30` | Full diameter in model length units. Minimum 0.1. |
+| `diameter` | `number` | Yes | `30` | Full diameter in model length units. Greater than 0. |
 | `numBlades` | `number` | Yes | `3` | Number of equally spaced blades. Minimum 1. |
 | `rotate` | `number` | Yes | `0` | Overall blade clocking angle in degrees. |
 | `beta34` | `number` | Yes | `20` | Blade angle at 75% radius in degrees when useBeta34 is enabled. |
@@ -877,7 +894,7 @@ Local transformation of one propeller airfoil before placing it on the blade.
 | `deltaX` | `number` | Yes | None listed | Local chordwise translation as a fraction of chord. |
 | `deltaY` | `number` | Yes | None listed | Local airfoil height translation as a fraction of chord. |
 | `theta` | `number` | Yes | None listed | Section rotation in degrees. |
-| `scale` | `number` | Yes | None listed | Multiplier for the section profile before placement. Minimum 0.01. |
+| `scale` | `number` | Yes | None listed | Multiplier for the section profile before placement. Greater than 0. |
 | `shiftLE` | `number` | Yes | None listed | Chordwise leading-edge shift parameter. |
 
 ## PropMoreParams

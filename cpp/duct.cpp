@@ -87,11 +87,15 @@ std::vector<Point> sample_spine(float shape, float width, float height, std::uin
  */
 Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height, float chord,
   float thickness, float camber, float camber_loc, bool invert, std::uint32_t chord_divs) {
+  if(!positive_dimension(spine_width) || !positive_dimension(spine_height) || !positive_dimension(chord)) {
+    return {};
+  }
   chord_divs = std::max(chord_divs, std::uint32_t{4});
-  const auto spine = sample_spine(std::clamp(spine_shape, -1.0f, 1.0f), std::fmax(spine_width, 0.1f),
-    std::fmax(spine_height, 0.1f), std::max(chord_divs * 2, std::uint32_t{24}));
-  chord = std::fmax(chord, 0.1f);
+  const auto spine = sample_spine(std::clamp(spine_shape, -1.0f, 1.0f), spine_width,
+    spine_height, std::max(chord_divs * 2, std::uint32_t{24}));
   auto profile = sample_naca_four(chord_divs, std::fmax(thickness, 0), camber, camber_loc, true);
+  // Check closure in normalized profile coordinates so it is independent of chord.
+  remove_closing_point(profile);
   for(auto& [x, z] : profile) {
     x = (x - 0.5f) * chord;
     z *= chord;
@@ -99,8 +103,6 @@ Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height
       z = -z;
     }
   }
-  remove_closing_point(profile);
-
   const auto rows = static_cast<std::uint32_t>(spine.size());
   const auto columns = static_cast<std::uint32_t>(profile.size());
   Mesh mesh;
@@ -122,12 +124,12 @@ Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height
     auto ty = next[0] - previous[0];
     auto tz = next[1] - previous[1];
     auto length = std::sqrt(ty * ty + tz * tz);
-    if(length < epsilon) {
+    if(length == 0) {
       ty = next[0] - current[0];
       tz = next[1] - current[1];
       length = std::sqrt(ty * ty + tz * tz);
     }
-    if(length < epsilon) {
+    if(length == 0) {
       ty = 1;
       tz = 0;
       length = 1;

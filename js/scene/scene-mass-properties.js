@@ -5,9 +5,8 @@
 
 import * as THREE from 'three';
 
-const EPSILON = 1.0e-18;
-
 const emptyRaw = () => ({
+  origin: [0, 0, 0],
   volume: 0,
   area: 0,
   volumeFirst: [0, 0, 0],
@@ -22,27 +21,18 @@ const emptyRaw = () => ({
   nonManifoldEdges: 0
 });
 
-const addVector = (target, source) => {
-  for(let axis = 0; axis < 3; axis += 1) {
-    target[axis] += source[axis];
-  }
-};
-
 const addSecond = (target, source) => {
   for(const key of ['xx', 'yy', 'zz', 'xy', 'xz', 'yz']) {
     target[key] += source[key];
   }
 };
 
+/** Totals and bounds only. Each instance integrates moments about its own origin. */
 const mergeRaw = (parts) => {
   const result = emptyRaw();
   for(const part of parts) {
     result.volume += part.volume;
     result.area += part.area;
-    addVector(result.volumeFirst, part.volumeFirst);
-    addVector(result.areaFirst, part.areaFirst);
-    addSecond(result.volumeSecond, part.volumeSecond);
-    addSecond(result.areaSecond, part.areaSecond);
     for(let axis = 0; axis < 3; axis += 1) {
       result.boundsMin[axis] = Math.min(result.boundsMin[axis], part.boundsMin[axis]);
       result.boundsMax[axis] = Math.max(result.boundsMax[axis], part.boundsMax[axis]);
@@ -92,7 +82,14 @@ const integrateMesh = (mesh, scale) => {
     }
   }
   const boundsSize = Math.hypot(...raw.boundsMax.map((value, axis) => value - raw.boundsMin[axis]));
-  const weldTolerance = Math.max(boundsSize * 1.0e-9, 1.0e-12);
+  // Use a nearby tetrahedron origin. Subtracting nearly equal world-space
+  // volumes loses both the mass and the centroid of small translated parts.
+  raw.origin = raw.boundsMin.map((min, axis) => min + (raw.boundsMax[axis] - min) / 2);
+  const origin = new THREE.Vector3().fromArray(raw.origin);
+  for(const point of points) {
+    point.sub(origin);
+  }
+  const weldTolerance = boundsSize * 1.0e-9 || 1;
   const pointKeys = points.map((point) => point.toArray()
     .map((value) => Math.round(value / weldTolerance)).join(','));
 
@@ -164,8 +161,15 @@ const addTensor = (target, source) => {
   }
 };
 
-const shiftTensorToCenter = (origin, mass, center) => {
-  const [x, y, z] = center;
+/**
+ * Applies the parallel axis theorem. A positive correction translates to
+ * the centroid and a negative correction translates away from it.
+ * @param {number[][]} origin Inertia tensor at the starting point.
+ * @param {number} mass Signed mass for this correction.
+ * @param {number[]} offset Displacement between reference points in output units.
+ */
+const shiftTensor = (origin, mass, offset) => {
+  const [x, y, z] = offset;
   return [
     [origin[0][0] - mass * (y * y + z * z), origin[0][1] + mass * x * y, origin[0][2] + mass * x * z],
     [origin[1][0] + mass * x * y, origin[1][1] - mass * (x * x + z * z), origin[1][2] + mass * y * z],
@@ -185,7 +189,7 @@ const principalSystem = (tensor) => {
         [p, q] = [left, right];
       }
     }
-    if(Math.abs(matrix[p][q]) < 1.0e-14 * Math.max(1, ...matrix.map((row) => Math.max(...row.map(Math.abs))))) {
+    if(Math.abs(matrix[p][q]) <= 1.0e-14 * Math.max(...matrix.map((row) => Math.max(...row.map(Math.abs))))) {
       break;
     }
     const angle = 0.5 * Math.atan2(2 * matrix[p][q], matrix[q][q] - matrix[p][p]);
@@ -220,33 +224,36 @@ const makeMassState = (raw, density, mode = 'solid') => {
   const first = mode === 'shell' ? raw.areaFirst : raw.volumeFirst;
   const second = mode === 'shell' ? raw.areaSecond : raw.volumeSecond;
   const mass = density * measure;
-  const center = measure > EPSILON ? first.map((value) => value / measure) : [0, 0, 0];
-  const inertiaOrigin = tensorFromSecond(second, density);
-  return { raw, density, mode, mass, center, inertiaOrigin };
+  const localCenter = measure > 0 ? first.map((value) => value / measure) : [0, 0, 0];
+  const center = measure > 0 ? localCenter.map((value, axis) => value + raw.origin[axis]) : [0, 0, 0];
+  const inertiaCenter = shiftTensor(tensorFromSecond(second, density), mass, localCenter);
+  return { raw, density, mode, mass, center, inertiaCenter };
 };
 
-const combineStates = (states) => {
+/** Combine centroidal tensors using only the distance between centers. */
+const combineStates = (states, mode = 'assembly', density = null) => {
   const raw = mergeRaw(states.map((state) => state.raw));
   const mass = states.reduce((sum, state) => sum + state.mass, 0);
   const center = [0, 0, 0];
-  const inertiaOrigin = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  // A component retains its geometric centroid even at zero density.
+  const weight = (state) => mode === 'assembly' ? state.mass : mode === 'shell' ? state.raw.area : state.raw.volume;
+  const totalWeight = weight({ mass, raw });
   for(const state of states) {
+    const fraction = totalWeight > 0 ? weight(state) / totalWeight : 0;
     for(let axis = 0; axis < 3; axis += 1) {
-      center[axis] += state.mass * state.center[axis];
-    }
-    addTensor(inertiaOrigin, state.inertiaOrigin);
-  }
-  if(mass > EPSILON) {
-    for(let axis = 0; axis < 3; axis += 1) {
-      center[axis] /= mass;
+      center[axis] += fraction * state.center[axis];
     }
   }
-  return { raw, density: raw.volume > EPSILON ? mass / raw.volume : 0, mode: 'assembly', mass, center, inertiaOrigin };
+  const inertiaCenter = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for(const state of states) {
+    const offset = state.center.map((value, axis) => value - center[axis]);
+    addTensor(inertiaCenter, shiftTensor(state.inertiaCenter, -state.mass, offset));
+  }
+  return { raw, density: density ?? (raw.volume > 0 ? mass / raw.volume : 0), mode, mass, center, inertiaCenter };
 };
 
 const publicState = (state) => {
-  const { raw, mass, center, inertiaOrigin } = state;
-  const inertiaCenter = shiftTensorToCenter(inertiaOrigin, mass, center);
+  const { raw, mass, center, inertiaCenter } = state;
   const principal = principalSystem(inertiaCenter);
   const finiteBounds = raw.boundsMin.every(Number.isFinite) && raw.boundsMax.every(Number.isFinite);
   const minimum = finiteBounds ? raw.boundsMin : [0, 0, 0];
@@ -269,7 +276,7 @@ const publicState = (state) => {
     mesh: {
       vertices: raw.vertices,
       triangles: raw.triangles,
-      watertight: raw.boundaryEdges === 0 && raw.nonManifoldEdges === 0 && raw.volume > EPSILON,
+      watertight: raw.boundaryEdges === 0 && raw.nonManifoldEdges === 0 && raw.volume > 0,
       boundaryEdges: raw.boundaryEdges,
       nonManifoldEdges: raw.nonManifoldEdges
     }
@@ -304,44 +311,43 @@ export const analyzeSceneMassProperties = (renderByNode, options) => {
       continue;
     }
     const meshes = [render.mesh, ...render.symmetry.filter((object) => object instanceof THREE.Mesh && object.visible)];
-    const instances = meshes.map((mesh, index) => ({
-      index,
-      raw: integrateMesh(mesh, scale)
-    }));
+    const instances = meshes.map((mesh) => integrateMesh(mesh, scale));
     if(instances.length) {
-      prepared.push({ metadata, instances, raw: mergeRaw(instances.map(({ raw }) => raw)) });
+      prepared.push({ metadata, instances });
     }
   }
   if(!prepared.length) {
     throw new Error('The selected component set has no visible triangle geometry.');
   }
-  const geometricVolume = prepared.reduce((sum, component) => sum + component.raw.volume, 0);
+  const geometricVolume = prepared.flatMap(({ instances }) => instances)
+    .reduce((sum, raw) => sum + raw.volume, 0);
   const targetMass = options.targetMass == null ? null : Number(options.targetMass);
   if(targetMass !== null && (!Number.isFinite(targetMass) || targetMass <= 0)) {
     throw new RangeError('Target mass must be a positive number.');
   }
-  if(targetMass !== null && geometricVolume <= EPSILON) {
+  if(targetMass !== null && geometricVolume <= 0) {
     throw new Error('A positive target mass requires closed geometry with non-zero volume.');
   }
   const uniformDensity = targetMass === null ? null : targetMass / geometricVolume;
 
   const componentStates = [];
-  const components = prepared.map(({ metadata, instances, raw }) => {
+  const components = prepared.map(({ metadata, instances }) => {
     const shell = targetMass === null && metadata.massProps?.shell === true;
     const density = uniformDensity ?? (shell
       ? Math.max(0, Number(metadata.massProps?.massArea) || 0) / (scale ** 2)
       : Math.max(0, Number(metadata.massProps?.density) || 0) / (scale ** 3));
     const mode = shell ? 'shell' : 'solid';
-    const state = makeMassState(raw, density, mode);
+    const instanceStates = instances.map((raw) => makeMassState(raw, density, mode));
+    const state = combineStates(instanceStates, mode, density);
     componentStates.push(state);
     return {
       id: metadata.id,
       label: metadata.label,
       type: metadata.type,
       ...publicState(state),
-      instances: instances.map(({ index, raw: instanceRaw }) => ({
+      instances: instanceStates.map((instance, index) => ({
         index,
-        ...publicState(makeMassState(instanceRaw, density, mode))
+        ...publicState(instance)
       }))
     };
   });

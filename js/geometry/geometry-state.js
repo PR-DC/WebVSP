@@ -9,6 +9,7 @@
 /** @typedef {import('../state.js').AppState} AppState */
 /** @typedef {import('../types.js').AirfoilParams} AirfoilParams */
 /** @typedef {import('../types.js').AirfoilsState} AirfoilsState */
+/** @typedef {import('../types.js').SphereDesignParams} SphereDesignParams */
 /** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
 /** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
@@ -49,11 +50,6 @@ import {
   cloneCrossSectionDefaults,
   cloneCrossSectionParams,
   cloneWingPlanDefaults,
-  cloneBoxDesignDefaults,
-  cloneCylinderDesignDefaults,
-  cloneConeDesignDefaults,
-  cloneDiskDesignDefaults,
-  cloneEllipsoidDesignDefaults,
   clonePodDesignDefaults,
   cloneBorDesignDefaults,
   cloneHumanAnthropometricDefaults,
@@ -78,8 +74,9 @@ import {
   createSeedAirfoilParams,
   createSkinningParams
 } from './geometry-defaults.js';
+import { createPrimitiveDesign, primitiveShapes } from './geometry-primitives.js';
 import { createDefaultAppearance, normalizeAppearance } from './geometry-appearance.js';
-import { clampNonNegativeOr, clampPositiveOr, clampRangeOr, getActiveItem } from '../helpers.js';
+import { clampNonNegativeOr, clampRangeOr, getActiveItem, isPositive, positiveOr } from '../helpers.js';
 
 /**
  * @typedef {ReturnType<CreateScene>} Scene
@@ -273,41 +270,10 @@ export const createGeometryState = (state, scene) => {
         }
       }
     },
-    box: (entry) => {
-      if(!entry.box) {
-        entry.box = { design: cloneBoxDesignDefaults() };
-      } else if(!entry.box.design) {
-        entry.box.design = cloneBoxDesignDefaults();
-      }
-    },
-    cylinder: (entry) => {
-      if(!entry.cylinder) {
-        entry.cylinder = { design: cloneCylinderDesignDefaults() };
-      } else if(!entry.cylinder.design) {
-        entry.cylinder.design = cloneCylinderDesignDefaults();
-      }
-    },
-    cone: (entry) => {
-      if(!entry.cone) {
-        entry.cone = { design: cloneConeDesignDefaults() };
-      } else if(!entry.cone.design) {
-        entry.cone.design = cloneConeDesignDefaults();
-      }
-    },
-    disk: (entry) => {
-      if(!entry.disk) {
-        entry.disk = { design: cloneDiskDesignDefaults() };
-      } else if(!entry.disk.design) {
-        entry.disk.design = cloneDiskDesignDefaults();
-      }
-    },
-    ellipsoid: (entry) => {
-      if(!entry.ellipsoid) {
-        entry.ellipsoid = { design: cloneEllipsoidDesignDefaults() };
-      } else if(!entry.ellipsoid.design) {
-        entry.ellipsoid.design = cloneEllipsoidDesignDefaults();
-      }
-    },
+    ...Object.fromEntries(primitiveShapes.map((shape) => [shape, (entry) => {
+      entry[shape] ??= {};
+      entry[shape].design ??= createPrimitiveDesign(shape);
+    }])),
     pod: (entry) => {
       if(!entry.pod) {
         entry.pod = { design: clonePodDesignDefaults() };
@@ -519,6 +485,12 @@ export const createGeometryState = (state, scene) => {
     const entry = getEntryForType(id, 'box');
     return entry?.box?.design ?? null;
   };
+
+  /**
+   * @param {string} id
+   * @returns {SphereDesignParams | null}
+   */
+  const getSphereDesignParams = (id) => getEntryForType(id, 'sphere')?.sphere?.design ?? null;
 
   /**
    * @param {string} id
@@ -1054,8 +1026,8 @@ export const createGeometryState = (state, scene) => {
     if(!incoming) {
       return defaults;
     }
-    const width = Number.isFinite(incoming.width) ? Math.max(0.1, incoming.width) : defaults.width;
-    const height = Number.isFinite(incoming.height) ? Math.max(0.1, incoming.height) : defaults.height;
+    const width = positiveOr(incoming.width, defaults.width);
+    const height = positiveOr(incoming.height, defaults.height);
     const aspectCandidate =
       typeof incoming.imageAspect === 'number' && Number.isFinite(incoming.imageAspect) && incoming.imageAspect > 0
         ? incoming.imageAspect
@@ -1073,87 +1045,6 @@ export const createGeometryState = (state, scene) => {
   };
 
   /**
-   * @param {BoxDesignParams | null} [incoming]
-   * @returns {BoxDesignParams}
-   */
-  const normalizeBoxDesignParams = (incoming) => {
-    const defaults = cloneBoxDesignDefaults();
-    if(!incoming) {
-      return defaults;
-    }
-    return {
-      length: clampPositiveOr(incoming.length, defaults.length),
-      breadth: clampPositiveOr(incoming.breadth, defaults.breadth),
-      height: clampPositiveOr(incoming.height, defaults.height)
-    };
-  };
-
-  /**
-   * @param {CylinderDesignParams | null} [incoming]
-   * @returns {CylinderDesignParams}
-   */
-  const normalizeCylinderDesignParams = (incoming) => {
-    const defaults = cloneCylinderDesignDefaults();
-    if(!incoming) {
-      return defaults;
-    }
-    // A cylinder can be far below the 0.1 m default clamp used by the other
-    // primitives. Use the 0.01 m non-degenerate floor that the C++
-    // generate_cylinder_mesh already applies, so small parts are not clamped
-    // up to 100 mm.
-    const min = 0.01;
-    return {
-      length: clampPositiveOr(incoming.length, defaults.length, min),
-      diameter: clampPositiveOr(incoming.diameter, defaults.diameter, min)
-    };
-  };
-
-  /**
-   * @param {ConeDesignParams | null} [incoming]
-   * @returns {ConeDesignParams}
-   */
-  const normalizeConeDesignParams = (incoming) => {
-    const defaults = cloneConeDesignDefaults();
-    if(!incoming) {
-      return defaults;
-    }
-    return {
-      height: clampPositiveOr(incoming.height, defaults.height),
-      diameter: clampPositiveOr(incoming.diameter, defaults.diameter)
-    };
-  };
-
-  /**
-   * @param {DiskDesignParams | null} [incoming]
-   * @returns {DiskDesignParams}
-   */
-  const normalizeDiskDesignParams = (incoming) => {
-    const defaults = cloneDiskDesignDefaults();
-    if(!incoming) {
-      return defaults;
-    }
-    return {
-      diameter: clampPositiveOr(incoming.diameter, defaults.diameter)
-    };
-  };
-
-  /**
-   * @param {EllipsoidDesignParams | null} [incoming]
-   * @returns {EllipsoidDesignParams}
-   */
-  const normalizeEllipsoidDesignParams = (incoming) => {
-    const defaults = cloneEllipsoidDesignDefaults();
-    if(!incoming) {
-      return defaults;
-    }
-    return {
-      aRadius: clampPositiveOr(incoming.aRadius, defaults.aRadius),
-      bRadius: clampPositiveOr(incoming.bRadius, defaults.bRadius),
-      cRadius: clampPositiveOr(incoming.cRadius, defaults.cRadius)
-    };
-  };
-
-  /**
    * @param {PodDesignParams | null} [incoming]
    * @returns {PodDesignParams}
    */
@@ -1164,7 +1055,7 @@ export const createGeometryState = (state, scene) => {
     }
     const fineRatio = Number.isFinite(incoming.fineRatio) ? incoming.fineRatio : defaults.fineRatio;
     return {
-      length: clampPositiveOr(incoming.length, defaults.length),
+      length: positiveOr(incoming.length, defaults.length),
       fineRatio: Math.max(1, fineRatio)
     };
   };
@@ -1180,7 +1071,7 @@ export const createGeometryState = (state, scene) => {
     }
     const angle = Number.isFinite(incoming.angle) ? incoming.angle : defaults.angle;
     return {
-      diameter: clampPositiveOr(incoming.diameter, defaults.diameter),
+      diameter: clampNonNegativeOr(incoming.diameter, defaults.diameter),
       angle: Math.min(180, Math.max(-180, angle))
     };
   };
@@ -1324,12 +1215,12 @@ export const createGeometryState = (state, scene) => {
       return defaults;
     }
     const spine = incoming.spine ?? defaults.spine;
-    const width = clampPositiveOr(spine.width, defaults.spine.width);
-    const height = clampPositiveOr(spine.height, defaults.spine.height);
+    const width = positiveOr(spine.width, defaults.spine.width);
+    const height = positiveOr(spine.height, defaults.spine.height);
     const shape = clampRangeOr(Number(spine.shape), -1, 1, defaults.spine.shape);
 
     const airfoil = incoming.airfoil ?? defaults.airfoil;
-    const chord = clampPositiveOr(airfoil.chord, defaults.airfoil.chord);
+    const chord = positiveOr(airfoil.chord, defaults.airfoil.chord);
     const thickness = Number.isFinite(airfoil.thickness) ? Math.max(0, airfoil.thickness) : defaults.airfoil.thickness;
     const camber = Number.isFinite(airfoil.camber) ? airfoil.camber : defaults.airfoil.camber;
     const camberLoc = Number.isFinite(airfoil.camberLoc)
@@ -1386,6 +1277,16 @@ export const createGeometryState = (state, scene) => {
    * @param {number} value
    * @param {string} label
    */
+  const requirePositive = (value, label) => {
+    if(!isPositive(value)) {
+      throw new Error(`Prop ${label} must be positive`);
+    }
+    return value;
+  };
+  /**
+   * @param {number} value
+   * @param {string} label
+   */
   const requireInteger = (value, label) => {
     const finite = requireFinite(value, label);
     if(!Number.isInteger(finite)) {
@@ -1421,7 +1322,7 @@ export const createGeometryState = (state, scene) => {
       }
       return value;
     };
-    const diameter = requireMin(incoming.diameter, 0.1, 'diameter');
+    const diameter = requirePositive(incoming.diameter, 'diameter');
     const numBlades = requireMin(Math.round(requireFinite(incoming.numBlades, 'numBlades')), 1, 'numBlades');
     const rotate = requireFinite(incoming.rotate, 'rotate');
     const beta34 = requireFinite(incoming.beta34, 'beta34');
@@ -1531,7 +1432,7 @@ export const createGeometryState = (state, scene) => {
         deltaX: requireFinite(transform.deltaX, 'section.transform.deltaX'),
         deltaY: requireFinite(transform.deltaY, 'section.transform.deltaY'),
         theta: requireFinite(transform.theta, 'section.transform.theta'),
-        scale: requireMin(transform.scale, 0.01, 'section.transform.scale'),
+        scale: requirePositive(transform.scale, 'section.transform.scale'),
         shiftLE: requireFinite(transform.shiftLE, 'section.transform.shiftLE')
       }
     };
@@ -1721,29 +1622,10 @@ export const createGeometryState = (state, scene) => {
    */
   const resetGeometryParams = (id) => {
     const entry = state.geometryById.get(id);
-    if(!entry || !entryInitializers[entry.type]) {
+    if(!entry || entry.type === 'external' || !entryInitializers[entry.type]) {
       return false;
     }
-    const keyByType = {
-      fuselage: 'fuselage',
-      'rocket-body': 'rocketBody',
-      wing: 'wing',
-      box: 'box',
-      cylinder: 'cylinder',
-      cone: 'cone',
-      disk: 'disk',
-      ellipsoid: 'ellipsoid',
-      pod: 'pod',
-      bor: 'bor',
-      human: 'human',
-      duct: 'duct',
-      prop: 'prop',
-      image: 'image'
-    };
-    const key = keyByType[entry.type];
-    if(!key) {
-      return false;
-    }
+    const key = entry.type === 'rocket-body' ? 'rocketBody' : entry.type;
     delete entry[key];
     entryInitializers[entry.type](entry);
     return true;
@@ -1785,6 +1667,7 @@ export const createGeometryState = (state, scene) => {
     getFuselageDesignParams,
     getRocketBodyDesignParams,
     getBoxDesignParams,
+    getSphereDesignParams,
     getCylinderDesignParams,
     getConeDesignParams,
     getDiskDesignParams,
@@ -1811,11 +1694,13 @@ export const createGeometryState = (state, scene) => {
     removeFuselageXSec,
     getImageParams,
     normalizeImageParams,
-    normalizeBoxDesignParams,
-    normalizeCylinderDesignParams,
-    normalizeConeDesignParams,
-    normalizeDiskDesignParams,
-    normalizeEllipsoidDesignParams,
+    // Keep the per-shape state API available to existing scripts.
+    normalizeBoxDesignParams: (incoming) => createPrimitiveDesign('box', incoming),
+    normalizeSphereDesignParams: (incoming) => createPrimitiveDesign('sphere', incoming),
+    normalizeCylinderDesignParams: (incoming) => createPrimitiveDesign('cylinder', incoming),
+    normalizeConeDesignParams: (incoming) => createPrimitiveDesign('cone', incoming),
+    normalizeDiskDesignParams: (incoming) => createPrimitiveDesign('disk', incoming),
+    normalizeEllipsoidDesignParams: (incoming) => createPrimitiveDesign('ellipsoid', incoming),
     normalizePodDesignParams,
     normalizeBorDesignParams,
     normalizeHumanAnthropometricParams,

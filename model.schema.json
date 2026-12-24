@@ -139,6 +139,7 @@
         "fuselage",
         "rocket-body",
         "box",
+        "sphere",
         "cylinder",
         "cone",
         "disk",
@@ -236,6 +237,14 @@
           "allOf": [
             {
               "$ref": "#/definitions/BoxGeometryData"
+            }
+          ]
+        },
+        "sphere": {
+          "description": "Parameters for a sphere node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SphereGeometryData"
             }
           ]
         },
@@ -2232,6 +2241,37 @@
       ],
       "additionalProperties": false
     },
+    "SphereGeometryData": {
+      "description": "Sphere with a single editable radius.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Equal radii on all three axes.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SphereDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SphereDesignParams": {
+      "description": "Solid sphere centered at (radius, 0, 0) along the local X axis.",
+      "type": "object",
+      "properties": {
+        "radius": {
+          "description": "Sphere radius in model length units. Defaults to 1.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        }
+      },
+      "required": [
+        "radius"
+      ],
+      "additionalProperties": false
+    },
     "CylinderGeometryData": {
       "description": "Closed solid-cylinder definition.",
       "type": "object",
@@ -2254,12 +2294,14 @@
         "length": {
           "description": "Longitudinal length along local X in model units.",
           "type": "number",
-          "exclusiveMinimum": 0
+          "exclusiveMinimum": 0,
+          "default": 5
         },
         "diameter": {
           "description": "Full diameter in model length units.",
           "type": "number",
-          "exclusiveMinimum": 0
+          "exclusiveMinimum": 0,
+          "default": 3
         }
       },
       "required": [
@@ -2976,7 +3018,7 @@
         "diameter": {
           "description": "Full diameter in model length units.",
           "type": "number",
-          "minimum": 0.1,
+          "exclusiveMinimum": 0,
           "default": 30
         },
         "numBlades": {
@@ -3331,7 +3373,7 @@
         "scale": {
           "description": "Multiplier for the section profile before placement.",
           "type": "number",
-          "minimum": 0.01
+          "exclusiveMinimum": 0
         },
         "shiftLE": {
           "description": "Chordwise leading-edge shift parameter.",

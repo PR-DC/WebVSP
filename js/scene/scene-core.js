@@ -45,6 +45,8 @@ export const createSceneCore = (options) => {
   controls.dampingFactor = 0.08;
   (controls.target).copy(defaultCameraTarget);
   controls.screenSpacePanning = true;
+  controls.zoomToCursor = true;
+  controls.zoomSpeed = 3;
   controls.minPolarAngle = 0.01;
   controls.maxPolarAngle = Math.PI - 0.01;
   controls.update();

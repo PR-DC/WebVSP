@@ -461,8 +461,7 @@ export const createEditPanelPropSections = (
         const section = getActivePropSection(sectionState);
         section.transform.scale = value;
         updateSectionMesh();
-      },
-      { clamp: (value) => Math.max(0.01, value) }
+      }
     );
     bindRangePair('propsec-shift-le-range', 'propsec-shift-le', (value) => {
       const sectionState = getActiveSectionState();

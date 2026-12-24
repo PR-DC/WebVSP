@@ -65,7 +65,8 @@ const run = async () => {
     win = new BrowserWindow({
       width: 1200,
       height: 800,
-      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+      // The splash waits for two animation frames even when the test window is occluded.
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
     });
     win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
       if(level === 3) {
@@ -156,6 +157,38 @@ const run = async () => {
     assert.equal(glb.toString('ascii', 0, 4), 'glTF');
     assert.equal(glb.readUInt32LE(8), glb.length);
     tests.push({ name: 'Browser export buttons download valid STL and GLB headers', passed: true });
+
+    await click('.sidebar-button[data-panel="geom"]');
+    await win.webContents.executeJavaScript(`(() => {
+      const type = document.getElementById('add-geometry-type');
+      type.value = 'primitive';
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+      const shape = document.getElementById('add-primitive-shape');
+      if(!shape.getClientRects().length) throw new Error('Missing primitive shape selector');
+      shape.value = 'sphere';
+      shape.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await click('#add-geometry');
+    await click('.editor-tab[data-tab="design"]');
+    await waitFor('document.getElementById("design-sphere-radius").getClientRects().length', 'sphere radius control');
+    await win.webContents.executeJavaScript(`(() => {
+      const radius = document.getElementById('design-sphere-radius');
+      radius.focus();
+      radius.value = '0.0003';
+      radius.blur();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F', shiftKey: true, bubbles: true }));
+    })()`);
+    await waitFor(`(() => {
+      const { camera, grid } = window.app.scene.modules;
+      const height = camera.getViewHeight();
+      const spacing = grid.getSpacing();
+      return height > 0.0006 && height < 0.002 && spacing > 0 && spacing < 0.0003;
+    })()`, 'fitted sphere and scaled grid in the browser');
+    await click('.sidebar-button[data-panel="io"]');
+    const model = JSON.parse(await downloadFrom('#save-wvsp', 'sphere.wvsp'));
+    const sphere = model.tree.root.children.find((node) => node.type === 'sphere');
+    assert.equal(model.geometries[sphere.id].sphere.design.radius, 0.0003);
+    tests.push({ name: 'Browser adds, fits and saves a small sphere with an adaptive grid', passed: true });
   } catch(error) {
     tests.push({ name: 'Browser GUI', passed: false, error: String(error) });
     console.error(error);

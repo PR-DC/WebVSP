@@ -24,6 +24,8 @@ class WEBVSP_MODEL_SCHEMA {
     FuselageDesignParams: defaults.fuselageDesignDefaults,
     RocketBodyDesignParams: defaults.rocketBodyDesignDefaults,
     BoxDesignParams: defaults.boxDesignDefaults,
+    SphereDesignParams: defaults.sphereDesignDefaults,
+    CylinderDesignParams: defaults.cylinderDesignDefaults,
     ConeDesignParams: defaults.coneDesignDefaults,
     DiskDesignParams: defaults.diskDesignDefaults,
     EllipsoidDesignParams: defaults.ellipsoidDesignDefaults,

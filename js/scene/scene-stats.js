@@ -15,6 +15,8 @@ import { t } from '../i18n.js';
  * @typedef {object} SceneStatsOptions
  * @property {HTMLElement | null} element
  * @property {OrbitControls} controls
+ * @property {() => number} getViewHeight World height at the orbit target.
+ * @property {() => number | null} getGridSpacing Visible cell size in model units.
  * @property {() => THREE.Camera} getCamera
  * @property {() => Map<string, GeometryRender>} getRenderByNode
  */
@@ -28,9 +30,16 @@ export const createSceneStats = (options) => {
   let lastUpdate = 0;
 
   /**
-   * @param {THREE.Vector3} vec
+   * Resolve offsets down to about a thousandth of the current view height.
+   * @param {THREE.Vector3} vec Eye or orbit center in world units.
+   * @param {number} decimals Decimal places needed at the current zoom.
    */
-  const formatVec = (vec) => `${vec.x.toFixed(2)}, ${vec.y.toFixed(2)}, ${vec.z.toFixed(2)}`;
+  const formatVec = (vec, decimals) => vec.toArray().map((value) => {
+    if(decimals <= 2) {
+      return value.toFixed(2).replace('-0.00', '0.00');
+    }
+    return Number(value.toFixed(Math.min(100, decimals)));
+  }).join(', ');
 
   /**
    * @param {THREE.Euler} rot
@@ -46,13 +55,19 @@ export const createSceneStats = (options) => {
     }
     const camera = getCamera();
     const target = controls.target;
-    element.textContent = [
+    const spacing = options.getGridSpacing();
+    const decimals = Math.ceil(3 - Math.log10(options.getViewHeight()));
+    const lines = [
       `${t('sceneStats.triangles')}: ${sceneStats.triangles}`,
       `${t('sceneStats.vertices')}: ${sceneStats.vertices}`,
-      `${t('sceneStats.position')}: ${formatVec(camera.position)}`,
-      `${t('sceneStats.target')}: ${formatVec(target)}`,
+      `${t('sceneStats.position')}: ${formatVec(camera.position, decimals)}`,
+      `${t('sceneStats.target')}: ${formatVec(target, decimals)}`,
       `${t('sceneStats.rotation')}: ${formatRot(camera.rotation)}`
-    ].join('\n');
+    ];
+    if(spacing !== null) {
+      lines.push(t('sceneStats.gridSpacing') + ': ' + Number(spacing.toPrecision(2)));
+    }
+    element.textContent = lines.join('\n');
   };
 
   const updateMeshStats = () => {

@@ -392,7 +392,11 @@ export class WEBVSP_GUI {
   async add(type) {
     await this.panel('geom');
     const ids = new Set(this.children().map(({ id }) => id));
-    this.choose('#add-geometry-type', type);
+    const primitive = [...document.querySelectorAll('#add-primitive-shape option')].some((option) => option.value === type);
+    this.choose('#add-geometry-type', primitive ? 'primitive' : type);
+    if(primitive) {
+      this.choose('#add-primitive-shape', type);
+    }
     this.click('#add-geometry');
     return this.wait(() => this.children().find(({ id }) => !ids.has(id)), type + ' geometry');
   }

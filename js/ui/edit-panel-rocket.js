@@ -174,7 +174,7 @@ export const createEditPanelRocket = (state, geometry, scene, xsecSync) => {
       station.x = Math.max(previous + 0.001, Math.min(next - 0.001, value));
     }, (value) => Math.max(0, Math.min(1, value)));
     bind('rocket-station-radius-range', 'rocket-station-radius', (station, value) => {
-      const ratio = station.shape.width > Number.EPSILON ? station.shape.height / station.shape.width : 1;
+      const ratio = station.shape.width > 0 ? station.shape.height / station.shape.width : 1;
       station.radius = Math.max(0, value);
       station.shape.width = station.radius * 2;
       station.shape.height = station.shape.type === 'circle' ? station.shape.width : station.shape.width * ratio;

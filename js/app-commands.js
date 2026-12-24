@@ -79,6 +79,16 @@ export class WEBVSP_APP_COMMANDS {
   }
 
   /**
+   * Switches a primitive's shape in place, preserving its ID and placement.
+   * @param {string} id Geometry identifier.
+   * @param {import('./geometry/geometry-primitives.js').PrimitiveShape} shape Destination primitive.
+   * @returns {boolean} Whether a different shape was applied.
+   */
+  setPrimitiveShape(id, shape) {
+    return this.requireUi().geometryBrowser.setPrimitiveShape(id, shape);
+  }
+
+  /**
    * Removes a geometry node from the project.
    * @param {string} id Geometry identifier.
    * @returns Geometry-browser removal result.
@@ -183,11 +193,12 @@ export class WEBVSP_APP_COMMANDS {
   }
 
   /**
-   * Fits the camera to all visible geometry.
+   * Fits the camera to all visible geometry or to a single component.
+   * @param {string} [id] Visible component identifier, including its symmetry copies.
    */
-  fitToVisible() {
+  fitToVisible(id) {
     this.requireReady();
-    this.app.scene.fitToVisible();
+    this.app.scene.fitToVisible(id);
   }
 
   /**

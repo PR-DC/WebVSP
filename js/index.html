@@ -120,6 +120,15 @@
         </button>
         <button
           class="viewport-tool-button"
+            id="view-fit"
+            type="button"
+            data-i18n-title="button.fitView"
+            data-i18n-aria-label="button.fitView"
+          >
+            <span class="viewport-tool-icon" data-icon="fit-view" aria-hidden="true"></span>
+          </button>
+          <button
+            class="viewport-tool-button"
           id="view-reset"
           type="button"
           data-i18n-title="button.resetView"
@@ -254,16 +263,12 @@
       <div class="geom-browser panel-window" id="geom-browser" data-panel="geom">
         <div class="geom-header">
           <span data-i18n="panel.geomBrowser">Geom Browser</span>
-          <div class="geom-actions">
-            <select class="geom-select" id="add-geometry-type" data-i18n-aria-label="geom.type"></select>
-            <button class="geom-button" id="add-geometry" data-i18n="geom.add">+ Add</button>
-            <button
-              class="panel-close"
-              type="button"
-              data-panel="geom"
-              data-i18n-aria-label="panel.close"
-            ></button>
-          </div>
+          <button class="panel-close" type="button" data-panel="geom" data-i18n-aria-label="panel.close"></button>
+        </div>
+        <div class="geom-actions">
+          <select class="geom-select" id="add-geometry-type" data-i18n-aria-label="geom.type"></select>
+          <select class="geom-select" id="add-primitive-shape" data-i18n-aria-label="field.primitiveShape" hidden></select>
+          <button class="geom-button" id="add-geometry" data-i18n="geom.add">+ Add</button>
         </div>
         <div class="geom-tree">
           <ul class="tree-list" id="geom-tree"></ul>
@@ -286,7 +291,7 @@
           <div class="panel-title" data-i18n="io.section.export">Export</div>
           <div class="field">
             <label for="export-scale" data-i18n="io.exportScale">Export scale</label>
-            <input id="export-scale" type="number" min="0.000000000001" step="any" value="1" list="export-scale-presets" />
+            <input id="export-scale" type="number" min="0" step="any" value="1" list="export-scale-presets" />
             <datalist id="export-scale-presets">
               <option value="1" label="m"></option>
               <option value="0.01" label="cm"></option>
@@ -579,8 +584,8 @@
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.scale">Scale</span></div>
               <div class="slider-controls">
-                <input id="xform-scale-range" type="range" min="0.1" max="5" step="0.01" />
-                <input id="xform-scale" type="number" step="0.01" />
+                <input id="xform-scale-range" type="range" min="0" max="5" step="0.01" />
+                <input id="xform-scale" type="number" min="0" step="any" data-positive />
               </div>
             </div>
             <div class="panel-title" data-i18n="panel.symmetry">Symmetry</div>
@@ -721,8 +726,8 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.length">Length</span></div>
                 <div class="slider-controls">
-                  <input id="design-length-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-length" type="number" step="0.1" />
+                  <input id="design-length-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-length" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="field">
@@ -738,8 +743,8 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.length">Length</span></div>
                 <div class="slider-controls">
-                  <input id="rocket-design-length-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="rocket-design-length" type="number" step="0.1" />
+                  <input id="rocket-design-length-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="rocket-design-length" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="field">
@@ -812,26 +817,57 @@
                 <div class="curve-editor curve-editor-tall" id="rocket-nose-editor"></div>
               </div>
             </div>
+            <div class="design-group" data-design="primitive">
+              <div class="field">
+                <label for="design-primitive-shape" data-i18n="field.primitiveShape">Shape</label>
+                <select id="design-primitive-shape"></select>
+              </div>
+            </div>
             <div class="design-group" data-design="box">
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.length">Length</span></div>
                 <div class="slider-controls">
-                  <input id="design-box-length-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-box-length" type="number" step="0.1" />
+                  <input id="design-box-length-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-box-length" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.breadth">Breadth</span></div>
                 <div class="slider-controls">
-                  <input id="design-box-breadth-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-box-breadth" type="number" step="0.1" />
+                  <input id="design-box-breadth-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-box-breadth" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.height">Height</span></div>
                 <div class="slider-controls">
-                  <input id="design-box-height-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-box-height" type="number" step="0.1" />
+                  <input id="design-box-height-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-box-height" type="number" min="0" step="any" data-positive />
+                </div>
+              </div>
+            </div>
+            <div class="design-group" data-design="sphere">
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.radius">Radius</span></div>
+                <div class="slider-controls">
+                  <input id="design-sphere-radius-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-sphere-radius" type="number" min="0" step="any" data-positive />
+                </div>
+              </div>
+            </div>
+            <div class="design-group" data-design="cylinder">
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.length">Length</span></div>
+                <div class="slider-controls">
+                  <input id="design-cylinder-length-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-cylinder-length" type="number" min="0" step="any" data-positive />
+                </div>
+              </div>
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.diameter">Diameter</span></div>
+                <div class="slider-controls">
+                  <input id="design-cylinder-diameter-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-cylinder-diameter" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
             </div>
@@ -839,15 +875,15 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.height">Height</span></div>
                 <div class="slider-controls">
-                  <input id="design-cone-height-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-cone-height" type="number" step="0.1" />
+                  <input id="design-cone-height-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-cone-height" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.diameter">Diameter</span></div>
                 <div class="slider-controls">
-                  <input id="design-cone-diameter-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-cone-diameter" type="number" step="0.1" />
+                  <input id="design-cone-diameter-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-cone-diameter" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
             </div>
@@ -855,8 +891,8 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.diameter">Diameter</span></div>
                 <div class="slider-controls">
-                  <input id="design-disk-diameter-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-disk-diameter" type="number" step="0.1" />
+                  <input id="design-disk-diameter-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-disk-diameter" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
             </div>
@@ -864,22 +900,22 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.radiusA">A Radius</span></div>
                 <div class="slider-controls">
-                  <input id="design-ellipsoid-a-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-ellipsoid-a" type="number" step="0.1" />
+                  <input id="design-ellipsoid-a-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-ellipsoid-a" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.radiusB">B Radius</span></div>
                 <div class="slider-controls">
-                  <input id="design-ellipsoid-b-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-ellipsoid-b" type="number" step="0.1" />
+                  <input id="design-ellipsoid-b-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-ellipsoid-b" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.radiusC">C Radius</span></div>
                 <div class="slider-controls">
-                  <input id="design-ellipsoid-c-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-ellipsoid-c" type="number" step="0.1" />
+                  <input id="design-ellipsoid-c-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-ellipsoid-c" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
             </div>
@@ -887,8 +923,8 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.length">Length</span></div>
                 <div class="slider-controls">
-                  <input id="design-pod-length-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-pod-length" type="number" step="0.1" />
+                  <input id="design-pod-length-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-pod-length" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row">
@@ -904,15 +940,15 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.width">Width</span></div>
                 <div class="slider-controls">
-                  <input id="duct-spine-width-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="duct-spine-width" type="number" step="0.1" />
+                  <input id="duct-spine-width-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="duct-spine-width" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row auto-range" id="duct-spine-height-row">
                 <div class="slider-label"><span data-i18n="field.height">Height</span></div>
                 <div class="slider-controls">
-                  <input id="duct-spine-height-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="duct-spine-height" type="number" step="0.1" />
+                  <input id="duct-spine-height-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="duct-spine-height" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row">
@@ -926,8 +962,8 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.chord">Chord</span></div>
                 <div class="slider-controls">
-                  <input id="duct-airfoil-chord-range" type="range" min="0.1" max="20" step="0.1" />
-                  <input id="duct-airfoil-chord" type="number" step="0.1" />
+                  <input id="duct-airfoil-chord-range" type="range" min="0" max="20" step="0.1" />
+                  <input id="duct-airfoil-chord" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row">
@@ -960,8 +996,8 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.diameter">Diameter</span></div>
                 <div class="slider-controls">
-                  <input id="design-bor-diameter-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="design-bor-diameter" type="number" step="0.1" />
+                  <input id="design-bor-diameter-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="design-bor-diameter" type="number" min="0" step="any" />
                 </div>
               </div>
               <div class="slider-row">
@@ -986,8 +1022,8 @@
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.diameter">Diameter</span></div>
                 <div class="slider-controls">
-                  <input id="prop-diameter-range" type="range" min="0.1" max="200" step="0.1" />
-                  <input id="prop-diameter" type="number" step="0.1" />
+                  <input id="prop-diameter-range" type="range" min="0" max="200" step="0.1" />
+                  <input id="prop-diameter" type="number" min="0" step="any" data-positive />
                 </div>
               </div>
               <div class="slider-row">
@@ -1157,8 +1193,8 @@
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.scale">Scale</span></div>
               <div class="slider-controls">
-                <input id="propsec-scale-range" type="range" min="0.1" max="2" step="0.01" />
-                <input id="propsec-scale" type="number" step="0.01" />
+                <input id="propsec-scale-range" type="range" min="0" max="2" step="0.01" />
+                <input id="propsec-scale" type="number" min="0" step="any" data-positive />
               </div>
             </div>
             <div class="slider-row">
@@ -1505,22 +1541,22 @@
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.span">Span</span></div>
               <div class="slider-controls">
-                <input id="plan-span-range" type="range" min="0.1" max="50" step="0.1" />
-                <input id="plan-span" type="number" step="0.1" />
+                <input id="plan-span-range" type="range" min="0" max="50" step="0.1" />
+                <input id="plan-span" type="number" min="0" step="any" data-positive />
               </div>
             </div>
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.rootChord">Root Chord</span></div>
               <div class="slider-controls">
-                <input id="plan-root-chord-range" type="range" min="0.1" max="20" step="0.1" />
-                <input id="plan-root-chord" type="number" step="0.1" />
+                <input id="plan-root-chord-range" type="range" min="0" max="20" step="0.1" />
+                <input id="plan-root-chord" type="number" min="0" step="any" data-positive />
               </div>
             </div>
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.tipChord">Tip Chord</span></div>
               <div class="slider-controls">
-                <input id="plan-tip-chord-range" type="range" min="0.1" max="20" step="0.1" />
-                <input id="plan-tip-chord" type="number" step="0.1" />
+                <input id="plan-tip-chord-range" type="range" min="0" max="20" step="0.1" />
+                <input id="plan-tip-chord" type="number" min="0" step="any" />
               </div>
             </div>
             <div class="slider-row">
@@ -1621,22 +1657,22 @@
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.span">Span</span></div>
               <div class="slider-controls">
-                <input id="sect-span-range" type="range" min="0.1" max="50" step="0.1" />
-                <input id="sect-span" type="number" step="0.1" />
+                <input id="sect-span-range" type="range" min="0" max="50" step="0.1" />
+                <input id="sect-span" type="number" min="0" step="any" data-positive />
               </div>
             </div>
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.rootChord">Root Chord</span></div>
               <div class="slider-controls">
-                <input id="sect-root-chord-range" type="range" min="0.1" max="20" step="0.1" />
-                <input id="sect-root-chord" type="number" step="0.1" />
+                <input id="sect-root-chord-range" type="range" min="0" max="20" step="0.1" />
+                <input id="sect-root-chord" type="number" min="0" step="any" data-positive />
               </div>
             </div>
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.tipChord">Tip Chord</span></div>
               <div class="slider-controls">
-                <input id="sect-tip-chord-range" type="range" min="0.1" max="20" step="0.1" />
-                <input id="sect-tip-chord" type="number" step="0.1" />
+                <input id="sect-tip-chord-range" type="range" min="0" max="20" step="0.1" />
+                <input id="sect-tip-chord" type="number" min="0" step="any" />
               </div>
             </div>
             <div class="panel-title" data-i18n="field.sweep">Sweep</div>
@@ -1710,14 +1746,14 @@
                 <div class="slider-label"><span data-i18n="field.rocketStationRadius">Radius</span></div>
                 <div class="slider-controls">
                   <input id="rocket-station-radius-range" type="range" min="0" max="20" step="0.01" />
-                  <input id="rocket-station-radius" type="number" min="0" step="0.01" />
+                  <input id="rocket-station-radius" type="number" min="0" step="any" />
                 </div>
               </div>
               <div class="slider-row">
                 <div class="slider-label"><span data-i18n="field.thickness">Thickness</span></div>
                 <div class="slider-controls">
                   <input id="rocket-station-thickness-range" type="range" min="0" max="20" step="0.01" />
-                  <input id="rocket-station-thickness" type="number" min="0" step="0.01" />
+                  <input id="rocket-station-thickness" type="number" min="0" step="any" />
                 </div>
               </div>
             </div>
@@ -1807,21 +1843,21 @@
                 <div class="slider-label"><span data-i18n="field.width">Width</span></div>
                 <div class="slider-controls">
                   <input id="xsec-width-range" type="range" min="0" max="20" step="0.1" />
-                  <input id="xsec-width" type="number" step="0.1" />
+                  <input id="xsec-width" type="number" min="0" step="any" />
                 </div>
               </div>
               <div class="slider-row auto-range" id="xsec-height-row">
                 <div class="slider-label"><span data-i18n="field.height">Height</span></div>
                 <div class="slider-controls">
                   <input id="xsec-height-range" type="range" min="0" max="20" step="0.1" />
-                  <input id="xsec-height" type="number" step="0.1" />
+                  <input id="xsec-height" type="number" min="0" step="any" />
                 </div>
               </div>
               <div class="slider-row auto-range" id="xsec-wall-thickness-row">
                 <div class="slider-label"><span data-i18n="field.wallThickness">Wall thickness</span></div>
                 <div class="slider-controls">
                   <input id="xsec-wall-thickness-range" type="range" min="0" max="20" step="0.1" />
-                  <input id="xsec-wall-thickness" type="number" min="0" step="0.1" />
+                  <input id="xsec-wall-thickness" type="number" min="0" step="any" />
                 </div>
               </div>
             </div>
@@ -2769,15 +2805,15 @@
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.width">Width</span></div>
               <div class="slider-controls">
-                <input id="image-width-range" type="range" min="0.1" max="100" step="0.1" />
-                <input id="image-width" type="number" step="0.1" />
+                <input id="image-width-range" type="range" min="0" max="100" step="0.1" />
+                <input id="image-width" type="number" min="0" step="any" data-positive />
               </div>
             </div>
             <div class="slider-row auto-range">
               <div class="slider-label"><span data-i18n="field.height">Height</span></div>
               <div class="slider-controls">
-                <input id="image-height-range" type="range" min="0.1" max="100" step="0.1" />
-                <input id="image-height" type="number" step="0.1" />
+                <input id="image-height-range" type="range" min="0" max="100" step="0.1" />
+                <input id="image-height" type="number" min="0" step="any" data-positive />
               </div>
             </div>
           </div>

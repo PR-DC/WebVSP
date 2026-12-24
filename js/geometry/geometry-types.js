@@ -8,7 +8,7 @@
 
 /**
  * Geometry kinds recognized by WebVSP. The vehicle kind is reserved for the project root.
- * @typedef {'vehicle' | 'wing' | 'fuselage' | 'rocket-body' | 'box' | 'cylinder' | 'cone' | 'disk' | 'ellipsoid' | 'pod' | 'bor' | 'human' | 'duct' | 'prop' | 'image' | 'external'} GeometryType
+ * @typedef {'vehicle' | 'wing' | 'fuselage' | 'rocket-body' | 'box' | 'sphere' | 'cylinder' | 'cone' | 'disk' | 'ellipsoid' | 'pod' | 'bor' | 'human' | 'duct' | 'prop' | 'image' | 'external'} GeometryType
  */
 
 export {};

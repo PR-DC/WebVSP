@@ -199,8 +199,7 @@ export const createEditPanelProp = (state, geometry) => {
         updateDesign((design) => {
           design.diameter = value;
         });
-      },
-      { clamp: (value) => Math.max(0.1, value) }
+      }
     );
 
     bindRangePair(

@@ -123,6 +123,14 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
     return mesh_object(generate_box_mesh(length, breadth, height));
   });
   /**
+   * Exposes a sphere using the equal-axis ellipsoid kernel.
+   * @param radius Positive radius in model units.
+   * @return Object with copied position and triangle index buffers.
+   */
+  emscripten::function("generate_sphere_mesh", +[](float radius) {
+    return mesh_object(generate_ellipsoid_mesh(radius, radius, radius));
+  });
+  /**
    * Exposes the closed solid-cylinder generator to JavaScript.
    * @param length Extent along X.
    * @param diameter Full radial diameter.

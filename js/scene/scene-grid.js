@@ -18,34 +18,14 @@ import * as THREE from 'three';
  * @param {GridOptions} options
  */
 export const createSceneGrid = ({ scene }) => {
-  /**
-   * @param {number} color1
-   * @param {number} color2
-   * @param {number} opacity
-   */
-  const createGrid = (color1, color2, opacity) => {
-    const grid = new THREE.GridHelper(80, 40, color1, color2);
-    grid.rotateX(Math.PI / 2);
-    const gridMaterial = grid.material;
-    /**
-     * @param {THREE.LineBasicMaterial} material
-     */
-    const softenGrid = (material) => {
-      material.transparent = true;
-      material.opacity = opacity;
-    };
-    if(Array.isArray(gridMaterial)) {
-      gridMaterial.forEach(softenGrid);
-    } else {
-      softenGrid(gridMaterial);
-    }
-    return grid;
-  };
-
-  let grid = createGrid(0xbec7d1, 0x8793a0, 0.6);
+  // The mesh has one unit per cell. Only its transform changes while navigating.
+  const grid = new THREE.GridHelper(100, 100);
+  grid.rotateX(Math.PI / 2);
+  grid.material.transparent = true;
+  grid.material.depthWrite = false;
   scene.add(grid);
 
-  const axesHelper = new THREE.AxesHelper(10);
+  const axesHelper = new THREE.AxesHelper(5);
   const axesMaterial = axesHelper.material;
   axesMaterial.depthTest = false;
   axesMaterial.depthWrite = false;
@@ -61,21 +41,51 @@ export const createSceneGrid = ({ scene }) => {
       theme === 'light'
         ? { color1: 0x4f5b6b, color2: 0x8c98a6, opacity: 0.35, axesOpacity: 0.65 }
         : { color1: 0xbec7d1, color2: 0x8793a0, opacity: 0.6, axesOpacity: 1 };
-    const nextGrid = createGrid(config.color1, config.color2, config.opacity);
-    const isGridVisible = grid.visible;
-    scene.remove(grid);
-    grid.geometry.dispose();
-    if(Array.isArray(grid.material)) {
-      grid.material.forEach((material) => material.dispose());
-    } else {
-      grid.material.dispose();
+    const major = new THREE.Color(config.color1);
+    const minor = new THREE.Color(config.color2);
+    const colors = grid.geometry.getAttribute('color');
+    // GridHelper stores four vertices per pair of perpendicular lines.
+    for(let index = 0; index < colors.count; index += 1) {
+      const color = Math.floor(index / 4) % 5 === 0 ? major : minor;
+      colors.setXYZ(index, color.r, color.g, color.b);
     }
-    grid = nextGrid;
-    grid.visible = isGridVisible;
-    scene.add(grid);
+    colors.needsUpdate = true;
+    grid.material.opacity = config.opacity;
     axesMaterial.transparent = config.axesOpacity !== 1;
     axesMaterial.opacity = config.axesOpacity;
   };
+
+  updateTheme('dark');
+
+  /**
+   * Choose a 1, 2 or 5 multiple of a power of ten in model units. A small
+   * overlap between levels prevents flicker near a spacing boundary.
+   * @param {number} viewHeight Visible height at the orbit target in model units.
+   * @param {number} pixels Viewport height in CSS pixels.
+   * @param {THREE.Vector3} target Current orbit target in world coordinates.
+   */
+  const updateScale = (viewHeight, pixels, target) => {
+    if(!(viewHeight > 0) || !Number.isFinite(viewHeight) || !(pixels > 0)) {
+      return;
+    }
+    const unitsPerPixel = viewHeight / pixels;
+    const cellPixels = grid.scale.x / unitsPerPixel;
+    if(cellPixels < 36 || cellPixels > 110) {
+      const desired = unitsPerPixel * 64;
+      const decade = 10 ** Math.floor(Math.log10(desired));
+      const fraction = desired / decade;
+      const step = decade * (fraction < 1.5 ? 1 : fraction < 3.2 ? 2 : fraction < 7 ? 5 : 10);
+      grid.scale.setScalar(step);
+      axesHelper.scale.setScalar(step);
+    }
+    // Recenter in whole major cells. The XY lattice remains fixed to the
+    // world origin, including while panning far from it. Z stays at zero.
+    const major = grid.scale.x * 5;
+    grid.position.set(Math.round(target.x / major) * major, Math.round(target.y / major) * major, 0);
+  };
+
+  /** @returns {number | null} Minor cell width in model units, or null if hidden. */
+  const getSpacing = () => grid.visible ? grid.scale.x : null;
 
   /**
    * @param {boolean} visible
@@ -95,5 +105,5 @@ export const createSceneGrid = ({ scene }) => {
 
   const getOriginObject = () => axesHelper;
 
-  return { setGridVisible, setOriginVisible, updateTheme, getGridObject, getOriginObject };
+  return { setGridVisible, setOriginVisible, updateTheme, updateScale, getSpacing, getGridObject, getOriginObject };
 };

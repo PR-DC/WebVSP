@@ -16,8 +16,9 @@ import * as THREE from 'three';
  * @property {{ setSize: (width: number, height: number) => void; render: () => void }} outlineComposer
  * @property {{ setSize: (width: number, height: number) => void }} outlinePassLight
  * @property {() => THREE.Camera} getActiveCamera
- * @property {{ updateOrthoFrustum: (viewport: { width: number; height: number }) => void; updateCameraClippingForVisible: () => void; }} camera
- * @property {{ update: () => void; enabled: boolean }} controls
+ * @property {ReturnType<typeof import('./scene-camera.js').createSceneCamera>} camera
+ * @property {ReturnType<typeof import('./scene-grid.js').createSceneGrid>} grid
+ * @property {import('three/examples/jsm/controls/OrbitControls.js').OrbitControls} controls
  * @property {{ tick: (delta: number) => boolean; render: () => void }} viewHelper
  * @property {{ sync: () => void }} transformGizmo
  * @property {{ tick: () => void }} sceneStats
@@ -39,6 +40,7 @@ export const createSceneFrame = (options) => {
     outlinePassLight,
     getActiveCamera,
     camera,
+    grid,
     controls,
     viewHelper,
     transformGizmo,
@@ -49,6 +51,7 @@ export const createSceneFrame = (options) => {
     activeSection
   } = options;
   const clock = new THREE.Clock();
+  const size = new THREE.Vector2();
 
   const resize = () => {
     if(!viewport) {
@@ -72,12 +75,13 @@ export const createSceneFrame = (options) => {
   /** @param {boolean} [showViewHelper=true] Draw the orientation widget. */
   const renderFrame = (showViewHelper = true) => {
     const delta = clock.getDelta();
-    sceneStats.tick();
     transformGizmo.sync();
     const animating = viewHelper.tick(delta);
     controls.enabled = !animating && !transformGizmo.isDragging();
     controls.update();
     camera.updateCameraClippingForVisible();
+    grid.updateScale(camera.getViewHeight(), renderer.getSize(size).y, controls.target);
+    sceneStats.tick();
     outlineComposer.render();
     edgeCompositePass.uniforms.tEdge1.value = outlineLightData.renderTargetEdgeBuffer1.texture;
     edgeCompositePass.uniforms.tEdge2.value = outlineLightData.renderTargetEdgeBuffer2.texture;

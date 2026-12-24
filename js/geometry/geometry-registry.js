@@ -6,6 +6,8 @@
  * @version 0.1.0
  */
 
+import { primitiveShapes } from './geometry-primitives.js';
+
 /** @typedef {import('./geometry-types.js').GeometryType} GeometryType */
 
 /**
@@ -68,26 +70,7 @@ const geometryDefinitionInputs = [
     type: 'rocket-body',
     tabs: ['gen', 'xform', 'mass', 'design', 'xsec']
   },
-  {
-    type: 'box',
-    tabs: ['gen', 'xform', 'mass', 'design']
-  },
-  {
-    type: 'cylinder',
-    tabs: ['gen', 'xform', 'mass', 'design']
-  },
-  {
-    type: 'cone',
-    tabs: ['gen', 'xform', 'mass', 'design']
-  },
-  {
-    type: 'disk',
-    tabs: ['gen', 'xform', 'mass', 'design']
-  },
-  {
-    type: 'ellipsoid',
-    tabs: ['gen', 'xform', 'mass', 'design']
-  },
+  ...primitiveShapes.map((type) => ({ type, tabs: ['gen', 'xform', 'mass', 'design'] })),
   {
     type: 'pod',
     tabs: ['gen', 'xform', 'mass', 'design']

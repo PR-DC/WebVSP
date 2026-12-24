@@ -41,33 +41,19 @@ export const createSceneVisibility = (options) => {
     return meshes;
   };
 
-  const getVisibleBounds = () => {
+  /**
+   * Bounds of the visible model, independent of the camera-scaled grid.
+   * @param {string} [id] Limit the bounds to a component and its symmetry copies.
+   * @returns {THREE.Box3 | null} World bounds, or null for an empty selection.
+   */
+  const getVisibleBounds = (id) => {
     const box = new THREE.Box3();
-    /**
-     * @param {THREE.Object3D} obj
-     */
-    const addBounds = (obj) => {
-      obj.updateMatrixWorld(true);
-      const objBox = new THREE.Box3().setFromObject(obj);
-      if(objBox.isEmpty()) {
-        return;
+    for(const mesh of getVisibleMeshes()) {
+      if(!id || mesh.userData.nodeId === id) {
+        box.expandByObject(mesh);
       }
-      box.union(objBox);
-    };
-    const meshes = getVisibleMeshes();
-    meshes.forEach(addBounds);
-    const gridObject = resolveGrid();
-    if(gridObject && gridObject.visible) {
-      addBounds(gridObject);
     }
-    const originObject = resolveOrigin();
-    if(originObject && originObject.visible) {
-      addBounds(originObject);
-    }
-    if(box.isEmpty()) {
-      return null;
-    }
-    return box;
+    return box.isEmpty() ? null : box;
   };
 
   /**

@@ -94,6 +94,9 @@ export const createEditPanelSections = (
 
     setRangePairValue('sect-span-range', 'sect-span', section.span);
     setRangePairValue('sect-root-chord-range', 'sect-root-chord', section.rootChord);
+    // An interior tip is also the next section's root, which must be positive.
+    document.getElementById('sect-tip-chord')?.toggleAttribute('data-positive',
+      sectionState.activeIndex < sectionState.sections.length - 1);
     setRangePairValue('sect-tip-chord-range', 'sect-tip-chord', section.tipChord);
     setRangePairValue('sect-sweep-range', 'sect-sweep', section.sweep);
     setRangePairValue('sect-sweep-loc-range', 'sect-sweep-loc', section.sweepLoc);

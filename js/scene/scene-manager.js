@@ -53,6 +53,12 @@ export class WEBVSP_SCENE_MANAGER {
      * @type {{ x: number; y: number } | null}
      */
     let pointerDownPos = null;
+    /** @param {MouseEvent | KeyboardEvent} event */
+    const fitView = (event) => {
+      const selectedId = event.shiftKey ? app.state.activeGeometryId : null;
+      scene.fitToVisible(selectedId ?? undefined);
+    };
+    document.getElementById('view-fit')?.addEventListener('click', fitView);
     const resetViewBtn = document.getElementById('view-reset');
     resetViewBtn?.addEventListener('click', () => scene.resetView());
     const transformGizmoToggle = document.getElementById('transform-gizmo-toggle');
@@ -105,7 +111,7 @@ export class WEBVSP_SCENE_MANAGER {
       switch(event.key) {
         case 'f':
         case 'F':
-          scene.fitToVisible();
+          fitView(event);
           break;
         case 'c':
         case 'C':

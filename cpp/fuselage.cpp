@@ -104,7 +104,7 @@ struct Station {
    * Checks whether a station is a collapsed nose or tail.
    * @return True when both section dimensions collapse to the pole.
    */
-  bool collapsed() const { return type == 0 || (std::abs(width) < ep && std::abs(height) < ep); }
+  bool collapsed() const { return type == 0 || (width == 0 && height == 0); }
 };
 
 /**
@@ -128,7 +128,7 @@ struct SpanSkin {
  * Returns the distance between stations, accounting for their largest radius change.
  * @param a Upstream station.
  * @param b Downstream station.
- * @return Positive scale used for longitudinal skin derivatives.
+ * @return Station spacing used for skin derivatives, zero for coincident stations.
  */
 float span_scale(const Station& a, const Station& b) {
   const auto x = b.x - a.x;
@@ -353,26 +353,32 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     // rectangle corner fractions into a circle would move the circle's
     // extrema off-axis and make a symmetric ring impossible.
     auto scaled = resample_section(std::move(profiles[i]), columns, section_node_policy(station.type));
-    const auto width = std::abs(station.width) > ep ? station.width : 0;
+    // Resolve directions on a section of comparable size regardless of the
+    // project's units. Tiny radii must not trigger the zero-vector fallback.
+    const auto extent = std::max(station.width, station.height);
+    const auto unit = extent > 0 ? extent : 1.0f;
+    const auto width = station.width / unit;
+    const auto height = station.height / unit;
     for(auto& [y, z] : scaled) {
-      y = (y - 0.5f) * width + station.y;
-      z = z * station.height + station.z;
+      station.points.push_back({station.x, (y - 0.5f) * station.width + station.y, z * station.height + station.z});
+      y = (y - 0.5f) * width;
+      z *= height;
     }
     close(scaled);
-    station.cardinals = section_cardinals(scaled, {station.y, station.z}, station.type,
-      station.width, station.height, station.shape);
+    if(scaled.size() > station.points.size()) {
+      station.points.push_back(station.points.front());
+    }
+    station.cardinals = section_cardinals(scaled, {0, 0}, station.type, width, height, station.shape);
     auto scale = i > 0 ? span_scale(stations[i - 1], station) : span_scale(station, stations[i + 1]);
     if(i > 0 && i + 1 < section_count) {
       scale = std::min(scale, span_scale(station, stations[i + 1]));
     }
-    station.scale = std::max(scale, 1.0e-4f);
+    station.scale = scale;
 
     for(std::size_t j = 0; j < scaled.size(); ++j) {
-      const auto [y, z] = scaled[j];
-      const auto dy = y - station.y;
-      const auto dz = z - station.z;
+      const auto [dy, dz] = scaled[j];
       float u = 0;
-      if(!(std::abs(dy) < ep && std::abs(dz) < ep)) {
+      if(dy != 0 || dz != 0) {
         u = (-std::atan2(dz, dy) / (2.0f * pi)) * 4.0f;
         if(u < 0) {
           u += 4.0f;
@@ -382,7 +388,6 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
         }
       }
       const auto radial = Vec3{0, dy, dz}.normalized({0, 1, 0});
-      station.points.push_back({station.x, y, z});
       station.radial.push_back(radial);
       station.tangent.push_back(radial.cross(axial).normalized({0, 0, 1}));
       station.u.push_back(u);
@@ -500,7 +505,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
   const auto outer_vertex_count = static_cast<std::uint32_t>(rows * columns);
   mesh.loft_vertex_count = outer_vertex_count;
   const auto hollow = std::any_of(row_wall_thickness.begin(), row_wall_thickness.end(), [](float thickness) {
-    return thickness > ep;
+    return thickness > 0;
   });
   std::uint32_t inner_start = outer_vertex_count;
   if(hollow) {
@@ -528,7 +533,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
         const auto dy = y - center_y;
         const auto dz = z - center_z;
         const auto radius = std::sqrt(dy * dy + dz * dz);
-        const auto scale = radius > ep ? std::max(0.0f, radius - thickness) / radius : 0.0f;
+        const auto scale = radius > 0 ? std::max(0.0f, radius - thickness) / radius : 0.0f;
         append(mesh.positions, {mesh.positions[offset], center_y + dy * scale, center_z + dz * scale});
       }
     }
@@ -583,7 +588,7 @@ Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station
     std::max(0.0f, last_x - first_x));
   const auto cap_front_x = last_x - cap_thickness;
   for(std::uint32_t i = 0; i < station_count; ++i) {
-    hollow = hollow || stations[i * 3 + 2] > 1.0e-6f;
+    hollow = hollow || stations[i * 3 + 2] > 0;
   }
   const auto ring_count = hollow ? ring * 2 : ring;
   mesh.positions.reserve(static_cast<std::size_t>(station_count) * ring_count * 3);
@@ -701,7 +706,7 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
     const auto width = std::max(0.0f, station[1]);
     const auto height = std::max(0.0f, station[2]);
     const auto thickness = std::min({std::max(0.0f, station[3]), width * 0.5f, height * 0.5f});
-    hollow = hollow || (thickness > section_epsilon && width > thickness * 2.0f
+    hollow = hollow || (thickness > 0 && width > thickness * 2.0f
       && height > thickness * 2.0f);
     std::array<float, shape_parameter_stride> params{};
     const auto source = shape.subspan(std::min<std::size_t>(i * shape_parameter_stride, shape.size()),
@@ -717,7 +722,7 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
     // height-to-width ratio. Airfoil and fuselage families retain their own
     // thickness/profile parameter in this slot.
     if(type == 2u || type == 3u || type == 4u || type == 20u) {
-      params[2] = width > section_epsilon ? height / width : 1.0f;
+      params[2] = width > 0 ? height / width : 1.0f;
     }
     const auto file_count = i < file_counts.size() ? file_counts[i] : 0;
     if(file_cursor > file_points.size() || file_count > (file_points.size() - file_cursor) / 2) {
@@ -778,8 +783,8 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
     const auto innerWidth = std::max(0.0f, width - thickness * 2.0f);
     const auto innerHeight = std::max(0.0f, height - thickness * 2.0f);
     for(auto& point : inner) {
-      point[0] = 0.5f + (point[0] - 0.5f) * (width > section_epsilon ? innerWidth / width : 0.0f);
-      point[1] = point[1] * (height > section_epsilon ? innerHeight / height : 0.0f);
+      point[0] = 0.5f + (point[0] - 0.5f) * (width > 0 ? innerWidth / width : 0.0f);
+      point[1] = point[1] * (height > 0 ? innerHeight / height : 0.0f);
     }
     outerProfiles.push_back(std::move(profile));
     innerProfiles.push_back(std::move(inner));

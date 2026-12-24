@@ -8,12 +8,7 @@
 
 /** @typedef {import('../state.js').AppState} AppState */
 /** @typedef {import('../types.js').AirfoilsState} AirfoilsState */
-/** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
-/** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
-/** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DisplayMode} DisplayMode */
-/** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
-/** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
 /** @typedef {import('../types.js').PodDesignParams} PodDesignParams */
 /** @typedef {import('../types.js').BorDesignParams} BorDesignParams */
 /** @typedef {import('../types.js').HumanAnthropometricParams} HumanAnthropometricParams */
@@ -39,11 +34,6 @@ import { getEffectiveDisplayMode } from '../ui/geometry-browser-panel.js';
 /** @typedef {import('./geometry-types.js').GeometryType} GeometryType */
 import {
   cloneWingPlanDefaults,
-  cloneBoxDesignDefaults,
-  cloneCylinderDesignDefaults,
-  cloneConeDesignDefaults,
-  cloneDiskDesignDefaults,
-  cloneEllipsoidDesignDefaults,
   clonePodDesignDefaults,
   cloneBorDesignDefaults,
   cloneDuctDesignDefaults,
@@ -60,6 +50,7 @@ import {
   setNextPropSectionId
 } from './geometry-defaults.js';
 import { getMaxPropSectionId, getMaxSectionId, getMaxXSecId } from './geometry-sections.js';
+import { createPrimitiveDesign, primitiveShapes } from './geometry-primitives.js';
 import { normalizeAppearance } from './geometry-appearance.js';
 
 /**
@@ -76,11 +67,6 @@ import { normalizeAppearance } from './geometry-appearance.js';
  * @property {(incoming?: XSecState | null) => XSecState} normalizeFuselageXSecState
  * @property {(incoming?: RocketProfileState | null, noseLengthFrac?: number) => RocketProfileState} normalizeRocketProfile
  * @property {(incoming?: ImageGeometryData | null) => ImageGeometryData} normalizeImageParams
- * @property {(incoming?: BoxDesignParams | null) => BoxDesignParams} normalizeBoxDesignParams
- * @property {(incoming?: CylinderDesignParams | null) => CylinderDesignParams} normalizeCylinderDesignParams
- * @property {(incoming?: ConeDesignParams | null) => ConeDesignParams} normalizeConeDesignParams
- * @property {(incoming?: DiskDesignParams | null) => DiskDesignParams} normalizeDiskDesignParams
- * @property {(incoming?: EllipsoidDesignParams | null) => EllipsoidDesignParams} normalizeEllipsoidDesignParams
  * @property {(incoming?: PodDesignParams | null) => PodDesignParams} normalizePodDesignParams
  * @property {(incoming?: BorDesignParams | null) => BorDesignParams} normalizeBorDesignParams
  * @property {(incoming?: HumanAnthropometricParams | null) => HumanAnthropometricParams} normalizeHumanAnthropometricParams
@@ -142,6 +128,20 @@ export const createGeometrySerialization = (state, scene, deps) => {
    * @property {(context: BuildContext) => void} build
    * @property {(context: ApplyContext) => void} apply
    */
+
+  /** @type {GeometryHandler} */
+  const primitiveHandler = {
+    build: ({ node, entry, base, geometries }) => {
+      const shape = node.type;
+      const design = entry[shape]?.design ?? createPrimitiveDesign(shape);
+      geometries[node.id] = { ...base, [shape]: { design: { ...design } } };
+    },
+    apply: ({ node, geometryData, xform, appearance, massProps }) => {
+      const shape = node.type;
+      const design = createPrimitiveDesign(shape, geometryData?.[shape]?.design);
+      state.geometryById.set(node.id, { type: shape, [shape]: { design }, massProps, xform, appearance });
+    }
+  };
 
   /**
    * @param {GeometryType} type
@@ -282,116 +282,7 @@ export const createGeometrySerialization = (state, scene, deps) => {
         });
       }
     },
-    box: {
-      build: ({ node, entry, base, geometries }) => {
-        const design = entry.box?.design ?? cloneBoxDesignDefaults();
-        entry.box = { design };
-        geometries[node.id] = {
-          ...base,
-          box: {
-            design: cloneJson(design)
-          }
-        };
-      },
-      apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const design = deps.normalizeBoxDesignParams(geometryData?.box?.design ?? null);
-        state.geometryById.set(node.id, {
-          type: 'box',
-          box: { design },
-          massProps,
-          xform,
-          appearance
-        });
-      }
-    },
-    cylinder: {
-      build: ({ node, entry, base, geometries }) => {
-        const design = entry.cylinder?.design ?? cloneCylinderDesignDefaults();
-        entry.cylinder = { design };
-        geometries[node.id] = {
-          ...base,
-          cylinder: {
-            design: cloneJson(design)
-          }
-        };
-      },
-      apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const design = deps.normalizeCylinderDesignParams(geometryData?.cylinder?.design ?? null);
-        state.geometryById.set(node.id, {
-          type: 'cylinder',
-          cylinder: { design },
-          massProps,
-          xform,
-          appearance
-        });
-      }
-    },
-    cone: {
-      build: ({ node, entry, base, geometries }) => {
-        const design = entry.cone?.design ?? cloneConeDesignDefaults();
-        entry.cone = { design };
-        geometries[node.id] = {
-          ...base,
-          cone: {
-            design: cloneJson(design)
-          }
-        };
-      },
-      apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const design = deps.normalizeConeDesignParams(geometryData?.cone?.design ?? null);
-        state.geometryById.set(node.id, {
-          type: 'cone',
-          cone: { design },
-          massProps,
-          xform,
-          appearance
-        });
-      }
-    },
-    disk: {
-      build: ({ node, entry, base, geometries }) => {
-        const design = entry.disk?.design ?? cloneDiskDesignDefaults();
-        entry.disk = { design };
-        geometries[node.id] = {
-          ...base,
-          disk: {
-            design: cloneJson(design)
-          }
-        };
-      },
-      apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const design = deps.normalizeDiskDesignParams(geometryData?.disk?.design ?? null);
-        state.geometryById.set(node.id, {
-          type: 'disk',
-          disk: { design },
-          massProps,
-          xform,
-          appearance
-        });
-      }
-    },
-    ellipsoid: {
-      build: ({ node, entry, base, geometries }) => {
-        const design = entry.ellipsoid?.design ?? cloneEllipsoidDesignDefaults();
-        entry.ellipsoid = { design };
-        geometries[node.id] = {
-          ...base,
-          ellipsoid: {
-            design: cloneJson(design)
-          }
-        };
-      },
-      apply: ({ node, geometryData, xform, appearance, massProps }) => {
-        const design = deps.normalizeEllipsoidDesignParams(geometryData?.ellipsoid?.design ?? null);
-        state.geometryById.set(node.id, {
-          type: 'ellipsoid',
-          ellipsoid: { design },
-          massProps,
-          xform,
-          appearance
-        });
-      }
-    },
+    ...Object.fromEntries(primitiveShapes.map((shape) => [shape, primitiveHandler])),
     pod: {
       build: ({ node, entry, base, geometries }) => {
         const design = entry.pod?.design ?? clonePodDesignDefaults();

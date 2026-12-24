@@ -8,6 +8,7 @@
 
 /** @typedef {import('../types.js').AirfoilParams} AirfoilParams */
 /** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
+/** @typedef {import('../types.js').SphereDesignParams} SphereDesignParams */
 /** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
@@ -355,13 +356,13 @@ export const buildRocketBodyMesh = (wasmApi, design, profile) => {
   const noseLength = Math.max(0.02, Math.min(0.9, design.noseLengthFrac)) * design.length;
   const shoulderRadius = Math.max(0, Number(shoulder?.radius) || 0);
   const shoulderThickness = Math.min(shoulderRadius, Math.max(0, Number(shoulder?.thickness) || 0));
-  const noseLengthRatio = noseLength / Math.max(shoulderRadius, Number.EPSILON);
+  const noseLengthRatio = shoulderRadius > 0 ? noseLength / shoulderRadius : 0;
   const noseU = Math.max(1, Math.round(design.noseU ?? 24));
   const noseStations = Array.from({ length: noseU + 1 }, (_, index) => {
     const t = index / noseU;
     const radius = shoulderRadius * evaluateRocketNoseProfile(design, t, noseLengthRatio, wasmApi);
     const shoulderShape = shoulder?.shape ?? { type: 'circle', width: shoulderRadius * 2, height: shoulderRadius * 2 };
-    const shapeScale = shoulderRadius > Number.EPSILON ? radius / shoulderRadius : 0;
+    const shapeScale = shoulderRadius > 0 ? radius / shoulderRadius : 0;
     return {
       id: `rocket-nose-${index + 1}`,
       x: noseLength * t / design.length,
@@ -539,7 +540,7 @@ const buildRocketCrossSectionPoints = (wasmApi, shape, divisions, width, height)
   writeCrossSectionShapeParams(params, 0, shape);
   if(shape.type === 'ellipse' || shape.type === 'super_ellipse'
     || shape.type === 'rectangle' || shape.type === 'rounded_rectangle') {
-    params[CROSS_SECTION_PARAM_INDEX.thickness] = width > Number.EPSILON ? height / width : 1;
+    params[CROSS_SECTION_PARAM_INDEX.thickness] = width > 0 ? height / width : 1;
   }
   const { points } = resolveXsecFileData(shape, divisions);
   const filePoints = new Float32Array(points.flatMap((point) => [point.x, point.z]));
@@ -606,10 +607,8 @@ export const buildRocketBodyInnerSectionRows = (wasmApi, design, profile) => {
  * @param {ImageGeometryData} params
  */
 export const buildImagePlaneMesh = (params) => {
-  const width = Math.max(0.1, params.width);
-  const height = Math.max(0.1, params.height);
-  const halfW = width * 0.5;
-  const halfH = height * 0.5;
+  const halfW = params.width * 0.5;
+  const halfH = params.height * 0.5;
 
   const positions = new Float32Array([-halfW, 0, -halfH, halfW, 0, -halfH, halfW, 0, halfH, -halfW, 0, halfH]);
   const indices = new Uint32Array([0, 1, 2, 0, 2, 3]);
@@ -624,6 +623,12 @@ export const buildImagePlaneMesh = (params) => {
  */
 export const buildBoxMesh = (wasmApi, params) =>
   wasmApi.generate_box_mesh(params.length, params.breadth, params.height);
+
+/**
+ * @param {WasmApi} wasmApi
+ * @param {SphereDesignParams} params
+ */
+export const buildSphereMesh = (wasmApi, params) => wasmApi.generate_sphere_mesh(params.radius);
 
 /**
  * @param {WasmApi} wasmApi
@@ -790,20 +795,17 @@ export const buildHumanMesh = (wasmApi, anthropometric, pose) => {
  */
 export const buildDuctMesh = (wasmApi, design) => {
   const chordDivs = Math.max(4, Math.round(design.chordDivs ?? 16));
-  const spineWidth = Math.max(0.1, design.spine.width);
-  const spineHeight = Math.max(0.1, design.spine.height);
   const spineShapeRaw = Number(design.spine.shape);
   const spineShape = Number.isFinite(spineShapeRaw) ? Math.min(1, Math.max(-1, spineShapeRaw)) : 0;
-  const chord = Math.max(0.1, design.airfoil.chord);
   const thickness = Math.max(0, design.airfoil.thickness);
   const camber = design.airfoil.camber ?? 0;
   const camberLoc = design.airfoil.camberLoc ?? 0.2;
   const invert = !!design.airfoil.invert;
   return wasmApi.generate_duct_mesh(
     spineShape,
-    spineWidth,
-    spineHeight,
-    chord,
+    design.spine.width,
+    design.spine.height,
+    design.airfoil.chord,
     thickness,
     camber,
     camberLoc,

@@ -146,7 +146,7 @@ export const createSceneMaterials = (options) => {
         applyMaterialParams(render, render.materialParams);
       }
       if(render.wire) {
-        render.wire.visible = true;
+        render.wire.visible = render.mesh.visible;
       }
     } else {
       if(render.baseMaterial) {

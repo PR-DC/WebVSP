@@ -41,22 +41,32 @@ void append_face(Mesh& mesh, const std::array<std::array<float, 3>, 4>& points) 
  */
 void append_ring(Mesh& mesh, float x, float radius) {
   for(std::uint32_t i = 0; i <= radial_segments; ++i) {
-    const auto angle = tau * (static_cast<float>(i) / radial_segments);
+    // Reuse angle zero at the seam. sin(2*pi) in float leaves a slit.
+    const auto angle = tau * (static_cast<float>(i % radial_segments) / radial_segments);
     append(mesh.positions, {x, radius * std::cos(angle), radius * std::sin(angle)});
   }
 }
 
 /**
- * Connects consecutive circular rings using the generator's winding order.
+ * Connects circular rings with outward-facing triangles, omitting the
+ * collapsed half of each quad at a pointed end.
  * @param mesh Mesh containing two adjacent rings.
- * @param count Number of samples in each ring, including the seam.
+ * @param count Number of strips between rings.
  */
 void connect_rings(Mesh& mesh, std::uint32_t count) {
   for(std::uint32_t row = 0; row < count; ++row) {
     const auto front = row * ring_stride;
     const auto back = front + ring_stride;
+    // Each ring starts at Y = radius, Z = 0.
+    const auto front_radius = mesh.positions[front * 3 + 1];
+    const auto back_radius = mesh.positions[back * 3 + 1];
     for(std::uint32_t i = 0; i < radial_segments; ++i) {
-      append(mesh.indices, {front + i, back + i, back + i + 1, front + i, back + i + 1, front + i + 1});
+      if(back_radius > 0) {
+        append(mesh.indices, {front + i, back + i + 1, back + i});
+      }
+      if(front_radius > 0) {
+        append(mesh.indices, {front + i, front + i + 1, back + i + 1});
+      }
     }
   }
 }
@@ -64,6 +74,7 @@ void connect_rings(Mesh& mesh, std::uint32_t count) {
 /**
  * Appends a circular cap around a center vertex and a newly generated rim.
  * @param mesh Mesh receiving the cap vertices and indices.
+ * @param x Longitudinal coordinate of the cap.
  * @param radius Cap radius in model units.
  * @param reverse Whether to reverse the cap triangle winding.
  */
@@ -88,15 +99,12 @@ void append_cap(Mesh& mesh, float x, float radius, bool reverse) {
  * @return Indexed box surface.
  */
 Mesh generate_box_mesh(float length, float breadth, float height) {
-  if(!std::isfinite(length) || !std::isfinite(breadth) || !std::isfinite(height)) {
+  if(!positive_dimension(length) || !positive_dimension(breadth) || !positive_dimension(height)) {
     return {};
   }
-  // 0.01 m (1 cm) floor keeps the box non-degenerate (avoids zero-area faces
-  // that break normal/integration) while still allowing small parts to be
-  // modelled at their true size.
-  const auto x = std::max(length, 0.01f);
-  const auto y = std::max(breadth, 0.01f) * 0.5f;
-  const auto z = std::max(height, 0.01f) * 0.5f;
+  const auto x = length;
+  const auto y = breadth * 0.5f;
+  const auto z = height * 0.5f;
   Mesh mesh;
   mesh.positions.reserve(72);
   mesh.indices.reserve(36);
@@ -112,28 +120,16 @@ Mesh generate_box_mesh(float length, float breadth, float height) {
 
 /**
  * Makes a closed solid cylinder from X = 0 to X = length, radius = diameter / 2.
- * Like the box, the surface is closed (watertight) so the volume integrator
- * treats it as a solid — unlike `rocket-body`, which is a thin revolved skin.
- * A solid cylinder has no corners, making it a clean fit inside a circular
- * or otherwise rounded opening without edge clearance issues.
  * @param length Extent along X.
  * @param diameter Full radial diameter (Y and Z).
  * @return Indexed capped-cylinder surface.
  */
 Mesh generate_cylinder_mesh(float length, float diameter) {
-  if(!std::isfinite(length) || !std::isfinite(diameter)) {
+  if(!positive_dimension(length) || !positive_dimension(diameter)) {
     return {};
   }
-  // 0.01 m (1 cm) floor keeps the cylinder non-degenerate (avoids zero-area
-  // faces that break normal/integration) while still allowing small parts to
-  // be modelled at their true size.
-  const auto x = std::max(length, 0.01f);
-  const auto radius = std::max(diameter, 0.01f) * 0.5f;
-  // Built from shared vertices (no duplicated seam) with caps that reuse the
-  // rim rings, so the surface is a clean manifold: every edge is shared by
-  // exactly two triangles (boundaryEdges == 0). This matters because the
-  // mass-properties integrator and the buildability solid/cavity checks both
-  // require a watertight mesh — a slit seam or open rim breaks both.
+  const auto radius = diameter * 0.5f;
+  // The caps share the side rings and the last sector wraps to the first.
   const std::uint32_t N = radial_segments;      // columns, seam wraps via % N
   const std::uint32_t H = height_segments;      // rows
   const auto vid = [N](std::uint32_t row, std::uint32_t col) {
@@ -143,7 +139,7 @@ Mesh generate_cylinder_mesh(float length, float diameter) {
   mesh.positions.reserve((H + 1) * N * 3 + 2 * 3);
   mesh.indices.reserve(H * N * 6 + 2 * N * 3);
   for(std::uint32_t row = 0; row <= H; ++row) {
-    const auto px = x * static_cast<float>(row) / H;
+    const auto px = length * (static_cast<float>(row) / H);
     for(std::uint32_t col = 0; col < N; ++col) {
       const auto angle = tau * static_cast<float>(col) / N;
       append(mesh.positions, {px, radius * std::cos(angle), radius * std::sin(angle)});
@@ -160,7 +156,7 @@ Mesh generate_cylinder_mesh(float length, float diameter) {
   const auto centerFront = static_cast<std::uint32_t>((H + 1) * N);
   const auto centerBack = static_cast<std::uint32_t>((H + 1) * N + 1);
   append(mesh.positions, {0.0f, 0.0f, 0.0f});
-  append(mesh.positions, {x, 0.0f, 0.0f});
+  append(mesh.positions, {length, 0.0f, 0.0f});
   for(std::uint32_t col = 0; col < N; ++col) {          // X = 0 cap, rim = row 0
     const auto a = vid(0, col), b = vid(0, (col + 1) % N);
     append(mesh.indices, {centerFront, b, a});
@@ -179,11 +175,10 @@ Mesh generate_cylinder_mesh(float length, float diameter) {
  * @return Indexed cone surface including the base.
  */
 Mesh generate_cone_mesh(float height, float diameter) {
-  if(!std::isfinite(height) || !std::isfinite(diameter)) {
+  if(!positive_dimension(height) || !positive_dimension(diameter)) {
     return {};
   }
-  height = std::max(height, 0.1f);
-  const auto radius = std::max(diameter * 0.5f, 0.05f);
+  const auto radius = diameter * 0.5f;
   Mesh mesh;
   mesh.positions.reserve(((height_segments + 1) * ring_stride + radial_segments + 2) * 3);
   mesh.indices.reserve((height_segments * 2 + 1) * radial_segments * 3);
@@ -202,13 +197,13 @@ Mesh generate_cone_mesh(float height, float diameter) {
  * @return Indexed disk surface.
  */
 Mesh generate_disk_mesh(float diameter) {
-  if(!std::isfinite(diameter)) {
+  if(!positive_dimension(diameter)) {
     return {};
   }
   Mesh mesh;
   mesh.positions.reserve((radial_segments + 2) * 3);
   mesh.indices.reserve(radial_segments * 3);
-  append_cap(mesh, 0.0f, std::max(diameter * 0.5f, 0.05f), false);
+  append_cap(mesh, 0.0f, diameter * 0.5f, false);
   return mesh;
 }
 
@@ -220,21 +215,18 @@ Mesh generate_disk_mesh(float diameter) {
  * @return Indexed ellipsoid surface.
  */
 Mesh generate_ellipsoid_mesh(float a_radius, float b_radius, float c_radius) {
-  if(!std::isfinite(a_radius) || !std::isfinite(b_radius) || !std::isfinite(c_radius)) {
+  if(!positive_dimension(a_radius) || !positive_dimension(b_radius) || !positive_dimension(c_radius)) {
     return {};
   }
-  a_radius = std::max(a_radius, 0.1f);
-  b_radius = std::max(b_radius, 0.1f);
-  c_radius = std::max(c_radius, 0.1f);
   Mesh mesh;
   mesh.positions.reserve((height_segments + 1) * ring_stride * 3);
   mesh.indices.reserve(height_segments * radial_segments * 6);
   for(std::uint32_t y = 0; y <= height_segments; ++y) {
     const auto theta = (static_cast<float>(y) / height_segments) * std::numbers::pi_v<float>;
-    const auto ring_radius = std::sin(theta);
+    const auto ring_radius = y == height_segments ? 0.0f : std::sin(theta);
     const auto y_axis = std::cos(theta) * b_radius;
     for(std::uint32_t x = 0; x <= radial_segments; ++x) {
-      const auto phi = (static_cast<float>(x) / radial_segments) * tau;
+      const auto phi = (static_cast<float>(x % radial_segments) / radial_segments) * tau;
       append(mesh.positions, {
         -std::cos(phi) * ring_radius * a_radius + a_radius,
         y_axis,
@@ -264,10 +256,9 @@ Mesh generate_ellipsoid_mesh(float a_radius, float b_radius, float c_radius) {
  * @return Indexed pod surface.
  */
 Mesh generate_pod_mesh(float length, float fine_ratio) {
-  if(!std::isfinite(length) || !std::isfinite(fine_ratio)) {
+  if(!positive_dimension(length) || !std::isfinite(fine_ratio)) {
     return {};
   }
-  length = std::max(length, 0.1f);
   const auto radius = length / std::max(fine_ratio, 1.0f);
   Mesh mesh;
   mesh.positions.reserve((height_segments * 2 + 1) * ring_stride * 3);

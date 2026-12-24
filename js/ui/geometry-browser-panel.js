@@ -9,6 +9,7 @@
 /** @typedef {import('../types.js').DisplayMode} DisplayMode */
 /** @typedef {import('../geometry/geometry-types.js').GeometryType} GeometryType */
 import { t } from '../i18n.js';
+import { primitiveShapes } from '../geometry/geometry-primitives.js';
 import {
   getAddableGeometryDefinitions,
   getGeometryDefinition,
@@ -37,6 +38,7 @@ import {
 /**
  * @typedef {object} GeometryBrowserOptions
  * @property {(node: GeometryNode) => void} [onAddGeometry]
+ * @property {(node: GeometryNode, shape: GeometryType) => boolean} [onChangePrimitive] Updates the design and mesh before the tree changes.
  * @property {(node: GeometryNode) => void} [onSelect]
  * @property {(node: GeometryNode) => void} [onDelete]
  * @property {(node: GeometryNode) => void} [onRename]
@@ -55,6 +57,7 @@ import {
 /**
  * @typedef {object} GeometryBrowser
  * @property {(type: GeometryType, parentId?: string, label?: string) => GeometryNode | null} addGeometry
+ * @property {(id: string, shape: GeometryType) => boolean} setPrimitiveShape
  * @property {(id: string) => GeometryNode | null} removeGeometry
  * @property {(id: string, label: string) => GeometryNode | null} renameGeometry
  * @property {(id: string, visible: boolean) => GeometryNode | null} setGeometryVisible
@@ -561,6 +564,28 @@ export function initGeometryBrowser(options = {}) {
       }
       return node;
     },
+    setPrimitiveShape: (id, shape) => {
+      const node = getGeometryNode(id);
+      if(!node || node.type === shape || !primitiveShapes.includes(node.type) || !primitiveShapes.includes(shape)
+        || !options.onChangePrimitive?.(node, shape)) {
+        return false;
+      }
+      // Keep custom part names and the original ID, which other commands may reference.
+      const suffix = Number(node.label.split(' ').at(-1));
+      if(Number.isInteger(suffix) && suffix > 0 && node.label === buildGeometryLabel(node.type, suffix)) {
+        node.label = buildGeometryLabel(shape, state.nextIndexByType[shape]++);
+      }
+      node.type = shape;
+      options.onRename?.(node);
+      if(state.selectedId === id) {
+        options.onSelect?.(node);
+      }
+      if(treeEl) {
+        renderTree(treeEl, options);
+      }
+      options.onStateChange?.();
+      return true;
+    },
     removeGeometry: (id) => {
       const node = removeNode(id) ?? null;
       if(!node) {
@@ -622,28 +647,30 @@ export function initGeometryBrowser(options = {}) {
   }
 
   const addTypeSelect = document.getElementById('add-geometry-type');
-  const refreshAddGeometryOptions = () => {
-    if(!addTypeSelect) {
-      return;
-    }
-    const selected = addTypeSelect.value;
-    addTypeSelect.innerHTML = '';
-    const definitions = getAddableGeometryDefinitions();
-    definitions.forEach((def) => {
-      const option = document.createElement('option');
-      const labelKey = getGeometryMenuLabelKey(def.type);
-      option.value = def.type;
-      option.setAttribute('data-i18n', labelKey);
-      option.textContent = t(labelKey);
-      addTypeSelect.appendChild(option);
-    });
-    const nextSelection = definitions.find((def) => def.type === selected)?.type ?? definitions[0]?.type;
-    if(nextSelection) {
-      addTypeSelect.value = nextSelection;
+  const addShapeSelect = document.getElementById('add-primitive-shape');
+  const designShapeSelect = document.getElementById('design-primitive-shape');
+  // The menu groups the shapes. A saved node always uses its concrete type.
+  const menuTypes = new Set(getAddableGeometryDefinitions().map(({ type }) =>
+    primitiveShapes.includes(type) ? 'primitive' : type));
+  /**
+   * @param {HTMLSelectElement} select Geometry or shape picker.
+   * @param {Iterable<string>} types Ordered options.
+   */
+  const fillOptions = (select, types) => {
+    select.replaceChildren();
+    for(const type of types) {
+      const key = type === 'primitive' ? 'geom.type.primitive' : getGeometryMenuLabelKey(type);
+      const option = new Option(t(key), type);
+      option.dataset.i18n = key;
+      select.add(option);
     }
   };
-
-  refreshAddGeometryOptions();
+  fillOptions(addTypeSelect, menuTypes);
+  fillOptions(addShapeSelect, primitiveShapes);
+  fillOptions(designShapeSelect, primitiveShapes);
+  addTypeSelect.addEventListener('change', () => {
+    addShapeSelect.hidden = addTypeSelect.value !== 'primitive';
+  });
 
   if(defaultRootLabels.includes(state.root.label)) {
     state.root.label = t('geom.vehicle');
@@ -653,7 +680,6 @@ export function initGeometryBrowser(options = {}) {
       state.root.label = t('geom.vehicle');
       renderTree(treeEl, options);
     }
-    refreshAddGeometryOptions();
   });
 
   document.getElementById('rename-confirm')?.addEventListener('click', () => {
@@ -673,12 +699,7 @@ export function initGeometryBrowser(options = {}) {
 
   const addButton = document.getElementById('add-geometry');
   addButton?.addEventListener('click', () => {
-    const selectedType = (addTypeSelect?.value ?? '');
-    const definition = getGeometryDefinition(selectedType);
-    if(!definition || !definition.addable) {
-      return;
-    }
-    browser.addGeometry(selectedType);
+    browser.addGeometry(addTypeSelect.value === 'primitive' ? addShapeSelect.value : addTypeSelect.value);
   });
 
   document.getElementById('menu-rename')?.addEventListener('click', () => {

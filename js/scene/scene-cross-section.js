@@ -206,12 +206,23 @@ export const createSceneCrossSection = (options) => {
     const b = new THREE.Vector3();
     const c = new THREE.Vector3();
     const localPlane = plane.clone().applyMatrix4(new THREE.Matrix4().copy(transform).invert());
+    // Intersections are computed before the object transform. Keep the
+    // tolerances relative to the local mesh when working below one unit.
+    if(!geometry.boundingBox) {
+      geometry.computeBoundingBox();
+    }
+    const size = Math.min(1, geometry.boundingBox.getSize(new THREE.Vector3()).length());
+    if(size === 0) {
+      return [];
+    }
+    const epsilon = size * 1.0e-10;
+    const mergeDistanceSquared = (size * 1.0e-6) ** 2;
     const segments = [];
     const segmentKeys = new Set();
     const keyForPoint = (point) => [point.x, point.y, point.z]
-      .map((value) => Math.round(value * 1.0e7)).join(':');
+      .map((value) => Math.round(value * 1.0e7 / size)).join(':');
     const addHit = (hits, point) => {
-      if(!hits.some((candidate) => candidate.distanceToSquared(point) < 1.0e-12)) {
+      if(!hits.some((candidate) => candidate.distanceToSquared(point) < mergeDistanceSquared)) {
         hits.push(point.clone());
       }
     };
@@ -230,7 +241,6 @@ export const createSceneCrossSection = (options) => {
       // other two vertices are on opposite sides. Rocket-body and fuselage
       // stations commonly put an entire ring exactly on the editor plane;
       // rejecting those zero-distance vertices would erase that section.
-      const epsilon = 1.0e-10;
       const hasPositive = da > epsilon || db > epsilon || dc > epsilon;
       const hasNegative = da < -epsilon || db < -epsilon || dc < -epsilon;
       const onPlaneCount = [da, db, dc].filter((distance) => Math.abs(distance) <= epsilon).length;
@@ -256,7 +266,7 @@ export const createSceneCrossSection = (options) => {
       edge(a, b, da, db);
       edge(b, c, db, dc);
       edge(c, a, dc, da);
-      if(hits.length !== 2 || hits[0].distanceToSquared(hits[1]) < 1.0e-12) {
+      if(hits.length !== 2 || hits[0].distanceToSquared(hits[1]) < mergeDistanceSquared) {
         continue;
       }
       const key = [keyForPoint(hits[0]), keyForPoint(hits[1])].sort().join('|');
@@ -271,9 +281,10 @@ export const createSceneCrossSection = (options) => {
   /**
    * Joins triangle intersection segments into closed section boundaries.
    * @param {THREE.Vector3[][]} segments
+   * @param {number} size Reference length in world units for joining endpoints.
    * @returns {THREE.Vector3[][]}
    */
-  const makeIntersectionLoops = (segments) => {
+  const makeIntersectionLoops = (segments, size) => {
     if(segments.length === 0) {
       return [];
     }
@@ -282,7 +293,7 @@ export const createSceneCrossSection = (options) => {
     const edges = [];
     const adjacency = [];
     const pointKey = (point) => [point.x, point.y, point.z]
-      .map((value) => Math.round(value * 1.0e7)).join(':');
+      .map((value) => Math.round(value * 1.0e7 / size)).join(':');
     const getNode = (point) => {
       const key = pointKey(point);
       if(!nodeMap.has(key)) {
@@ -360,17 +371,18 @@ export const createSceneCrossSection = (options) => {
    * plane rotations, including hollow sections.
    * @param {THREE.Vector3[][]} segments
    * @param {THREE.Quaternion} rotation
+   * @param {number} size Reference length in world units.
    * @returns {THREE.BufferGeometry}
    */
-  const buildCapGeometry = (segments, rotation) => {
+  const buildCapGeometry = (segments, rotation, size) => {
     const origin = plane.projectPoint(new THREE.Vector3(), new THREE.Vector3());
     const u = new THREE.Vector3(1, 0, 0).applyQuaternion(rotation);
     const v = new THREE.Vector3(0, 1, 0).applyQuaternion(rotation);
-    const intersectionLoops = makeIntersectionLoops(segments);
+    const intersectionLoops = makeIntersectionLoops(segments, size);
     const loops = intersectionLoops.map((loop) => loop.map((point) => {
       const offset = point.clone().sub(origin);
       return new THREE.Vector2(offset.dot(u), offset.dot(v));
-    })).filter((loop) => Math.abs(THREE.ShapeUtils.area(loop)) > 1.0e-10);
+    })).filter((loop) => Math.abs(THREE.ShapeUtils.area(loop)) > size ** 2 * 1.0e-10);
     const infos = loops.map((loop) => ({ loop, area: Math.abs(THREE.ShapeUtils.area(loop)), parent: null }));
     infos.forEach((info) => {
       info.parent = infos.filter((candidate) => candidate !== info
@@ -431,6 +443,7 @@ export const createSceneCrossSection = (options) => {
     }
     const rotation = getPlaneRotation();
     const outlineSegments = [];
+    let size = 1;
     /** @type {{source: THREE.Mesh; cap: THREE.Mesh; bounds: THREE.Box3} | null} */
     let capPair = null;
     pairs.forEach((pair) => {
@@ -443,12 +456,15 @@ export const createSceneCrossSection = (options) => {
         return;
       }
       const segments = collectIntersectionSegments(source);
+      if(segments.length) {
+        size = Math.min(size, bounds.getSize(new THREE.Vector3()).length());
+      }
       outlineSegments.push(...segments);
       capPair ??= pair;
     });
     if(capPair) {
       capPair.cap.geometry.dispose();
-      capPair.cap.geometry = buildCapGeometry(outlineSegments, rotation);
+      capPair.cap.geometry = buildCapGeometry(outlineSegments, rotation, size);
       capPair.cap.visible = capPair.cap.geometry.getAttribute('position')?.count > 0
         && (capPair.cap.geometry.index?.count ?? 0) > 0;
       capPair.cap.position.copy(plane.projectPoint(new THREE.Vector3(), new THREE.Vector3()));

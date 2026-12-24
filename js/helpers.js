@@ -55,9 +55,10 @@ export const clamp01 = (value) => clampRange(value, 0, 1);
 export const clampNonNegative = (value) => Math.max(0, value);
 
 /**
- * @param {number} value
+ * @param {number} value Candidate dimension or scale.
+ * @returns {boolean} Whether the value can be used as a positive quantity.
  */
-export const clampPositive = (value, min = 0.1) => Math.max(min, value);
+export const isPositive = (value) => Number.isFinite(value) && value > 0;
 
 /**
  * @param {number} value
@@ -79,8 +80,7 @@ export const clampNonNegativeOr = (value, fallback) =>
  * @param {number} value
  * @param {number} fallback
  */
-export const clampPositiveOr = (value, fallback, min = 0.1) =>
-  Number.isFinite(value) ? clampPositive(value, min) : fallback;
+export const positiveOr = (value, fallback) => isPositive(value) ? value : fallback;
 
 /**
  * @param {number} value
@@ -366,11 +366,15 @@ export const bindNumberInputCommit = (input, onCommit) => {
 
   const commit = () => {
     const value = parseNumber(input.value);
+    if(value === null && input.hasAttribute('data-positive') && input.dataset.lastPositive) {
+      input.value = input.dataset.lastPositive;
+      return;
+    }
     if(value === null || Object.is(value, lastValue)) {
       return;
     }
-    lastValue = value;
     onCommit(value);
+    lastValue = parseNumber(input.value);
   };
 
   /**
@@ -392,8 +396,9 @@ export const bindNumberInputCommit = (input, onCommit) => {
         nextValue = Math.min(max, nextValue);
       }
     }
-    const decimals = getStepDecimals(step);
-    nextValue = roundToDecimals(nextValue, decimals);
+    nextValue = input.step === 'any'
+      ? Number(nextValue.toPrecision(15))
+      : roundToDecimals(nextValue, getStepDecimals(step));
     input.value = nextValue.toString();
     commit();
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -832,6 +837,35 @@ const bindStepperButtons = (
 };
 
 /**
+ * Keeps free-form dimensions exact in the number field. The slider step is
+ * only an editing increment. Reduce it for small parts and restore it when
+ * switching back to larger geometry.
+ * @param {HTMLInputElement | null} rangeEl
+ * @param {HTMLInputElement | null} inputEl
+ * @param {number} value Committed value in the control's units.
+ */
+const displayRangeValue = (rangeEl, inputEl, value) => {
+  const text = value.toString();
+  if(inputEl) {
+    inputEl.value = text;
+    if(inputEl.hasAttribute('data-positive') && isPositive(value)) {
+      // Sliders snap to steps, so keep the exact value to undo an invalid edit.
+      inputEl.dataset.lastPositive = text;
+    }
+  }
+  if(rangeEl) {
+    if(inputEl?.step === 'any') {
+      rangeEl.dataset.baseStep ??= rangeEl.step;
+      const step = Number(rangeEl.dataset.baseStep);
+      rangeEl.step = isPositive(value) && value < step * 10
+        ? '1e' + (Math.floor(Math.log10(value)) - 1)
+        : rangeEl.dataset.baseStep;
+    }
+    rangeEl.value = text;
+  }
+};
+
+/**
  * @param {InputTarget} range
  * @param {InputTarget} input
  * @param {number} value
@@ -860,13 +894,7 @@ export const setRangePairValue = (
     }
     return;
   }
-  const text = value.toString();
-  if(rangeEl) {
-    rangeEl.value = text;
-  }
-  if(inputEl) {
-    inputEl.value = text;
-  }
+  displayRangeValue(rangeEl, inputEl, value);
 };
 
 /**
@@ -941,14 +969,23 @@ export const bindRangePair = (
     if(!Number.isFinite(value)) {
       return;
     }
+    if(inputEl.hasAttribute('data-positive') && !isPositive(value)) {
+      const previous = parseNumberAttr(inputEl.dataset.lastPositive);
+      if(previous !== null) {
+        displayRangeValue(rangeEl, inputEl, previous);
+      }
+      return;
+    }
     let nextValue = options?.clamp ? options.clamp(value) : value;
+    if(inputEl.step === 'any' && inputEl.min === '0') {
+      nextValue = clampNonNegative(nextValue);
+    }
     if(options?.isInt) {
       nextValue = Math.round(nextValue);
     }
     autoRangeValue(nextValue, source);
     onChange(nextValue);
-    rangeEl.value = nextValue.toString();
-    inputEl.value = nextValue.toString();
+    displayRangeValue(rangeEl, inputEl, nextValue);
   };
   rangeEl.addEventListener('input', () => {
     applyValue(Number.parseFloat(rangeEl.value), 'range');

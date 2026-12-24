@@ -13,6 +13,7 @@ import * as THREE from 'three';
  * @typedef {object} PickingOptions
  * @property {HTMLElement | null} viewport
  * @property {() => THREE.Camera} getCamera
+ * @property {() => THREE.Mesh[]} getVisibleMeshes
  * @property {() => Map<string, GeometryRender>} getRenderByNode
  * @property {(nodeId: string, label?: string) => void} [onPickGeometry]
  */
@@ -34,20 +35,8 @@ export const createScenePicking = (options) => {
     const rect = options.viewport.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    /**
-     * @type {THREE.Mesh[]}
-     */
-    const meshes = [];
-    options.getRenderByNode().forEach((render) => {
-      meshes.push(render.mesh);
-      render.symmetry.forEach((obj) => {
-        if(obj instanceof THREE.Mesh) {
-          meshes.push(obj);
-        }
-      });
-    });
     raycaster.setFromCamera(pointer, options.getCamera());
-    const hits = raycaster.intersectObjects(meshes, false);
+    const hits = raycaster.intersectObjects(options.getVisibleMeshes(), false);
     if(hits.length === 0) {
       return;
     }

@@ -113,6 +113,13 @@ export const createGeometry = (state, scene) => {
       }
     },
     {
+      type: 'sphere',
+      hasData: (entry) => !!entry.sphere?.design,
+      update: (id, entry) => {
+        meshApi.updateSphereMesh(id, entry.sphere.design);
+      }
+    },
+    {
       type: 'cylinder',
       hasData: (entry) => !!entry.cylinder?.design,
       update: (id, entry) => {
@@ -363,11 +370,6 @@ export const createGeometry = (state, scene) => {
     normalizeFuselageXSecState: stateApi.normalizeFuselageXSecState,
     normalizeRocketProfile: stateApi.normalizeRocketProfile,
     normalizeImageParams: stateApi.normalizeImageParams,
-    normalizeBoxDesignParams: stateApi.normalizeBoxDesignParams,
-    normalizeCylinderDesignParams: stateApi.normalizeCylinderDesignParams,
-    normalizeConeDesignParams: stateApi.normalizeConeDesignParams,
-    normalizeDiskDesignParams: stateApi.normalizeDiskDesignParams,
-    normalizeEllipsoidDesignParams: stateApi.normalizeEllipsoidDesignParams,
     normalizePodDesignParams: stateApi.normalizePodDesignParams,
     normalizeBorDesignParams: stateApi.normalizeBorDesignParams,
     normalizeHumanAnthropometricParams: stateApi.normalizeHumanAnthropometricParams,
@@ -426,6 +428,8 @@ export const createGeometry = (state, scene) => {
     getFuselageDesignParams: stateApi.getFuselageDesignParams,
     getRocketBodyDesignParams: stateApi.getRocketBodyDesignParams,
     getBoxDesignParams: stateApi.getBoxDesignParams,
+    getSphereDesignParams: stateApi.getSphereDesignParams,
+    getCylinderDesignParams: stateApi.getCylinderDesignParams,
     getConeDesignParams: stateApi.getConeDesignParams,
     getDiskDesignParams: stateApi.getDiskDesignParams,
     getEllipsoidDesignParams: stateApi.getEllipsoidDesignParams,

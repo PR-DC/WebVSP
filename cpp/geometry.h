@@ -9,6 +9,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
@@ -17,6 +18,15 @@
 #include <vector>
 
 namespace webvsp {
+
+/**
+ * Tests a required dimension without imposing a minimum in model units.
+ * @param value Length or scale passed to a single-precision generator.
+ * @return True for finite positive values.
+ */
+inline bool positive_dimension(float value) {
+  return std::isfinite(value) && value > 0;
+}
 
 /**
  * Indexed triangle mesh with consecutive X, Y, and Z coordinates.

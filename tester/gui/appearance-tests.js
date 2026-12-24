@@ -39,6 +39,79 @@ const assertRightDialogClearance = (gui, label) => {
 };
 
 export const appearanceTests = [
+  ['Small part zoom follows the pointer and the grid adapts in both projections', async (gui) => {
+    await gui.add('box');
+    const { id } = await gui.add('sphere');
+    gui.tab('design');
+    gui.enter('#design-sphere-radius', 1e-6);
+    gui.tab('xform');
+    gui.enter('#xform-xloc', 12);
+    gui.find('#xform-xloc').blur();
+    const { scene, commands } = gui.app;
+    const { camera, grid, visibility } = scene.modules;
+    const canvas = gui.control('#viewport canvas');
+    const rect = canvas.getBoundingClientRect();
+    const originalMode = scene.controls.object.isPerspectiveCamera ? 'perspective' : 'orthographic';
+    const showGrid = grid.getGridObject().visible;
+    const target = new Vector3(12.000001, 0, 0);
+    const pointer = { clientX: rect.left + 0.55 * rect.width, clientY: rect.top + rect.height / 2 };
+    try {
+      commands.setGridVisible(true);
+      for(const mode of ['perspective', 'orthographic']) {
+        commands.setCameraMode(mode);
+        gui.click('#view-fit');
+        scene.renderFrame();
+        const overallSpacing = grid.getSpacing();
+        gui.ok(camera.getViewHeight() > 10, 'Fit includes the large component');
+        if(mode === 'perspective') {
+          gui.key('F', { shiftKey: true });
+        } else {
+          gui.control('#view-fit').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+        }
+        scene.renderFrame();
+        gui.closeTo(scene.controls.target.distanceTo(target), 0, mode + ' fits the selected sphere', 1e-11);
+        const height = camera.getViewHeight();
+        gui.ok(height > 2e-6 && height < 6e-6, mode + ' fits the tiny component');
+        const spacing = grid.getSpacing();
+        gui.ok(spacing > 0 && spacing < overallSpacing / 1e6, 'Grid spacing follows the selected part');
+        const pixels = rect.height * spacing / height;
+        gui.ok(pixels >= 35 && pixels <= 111, 'Readable grid spacing');
+        const gridX = grid.getGridObject().position.x;
+        gui.ok(Math.abs(gridX - target.x) < spacing * 3, 'Grid follows translated part');
+        gui.closeTo(gridX / spacing, Math.round(gridX / spacing), 'Grid stays world aligned', 1e-6);
+        const picked = scene.pickRotationCenter(pointer);
+        gui.ok(picked && picked.distanceTo(target) < 1.01e-6, 'Wheel is over the small sphere');
+        for(let index = 0; index < 8; index += 1) {
+          canvas.dispatchEvent(new WheelEvent('wheel', { ...pointer, bubbles: true, cancelable: true, deltaY: -120 }));
+          scene.renderFrame();
+        }
+        const zoomHeight = camera.getViewHeight();
+        gui.ok(zoomHeight < height * 0.4 && grid.getSpacing() < spacing, 'Wheel zoom refines the grid');
+        const projected = projectScenePoint(gui, picked);
+        gui.closeTo(projected.x, pointer.clientX, 'Zoom holds the picked detail under the pointer', 2);
+        gui.closeTo(projected.y, pointer.clientY, 'Zoom preserves vertical alignment', 2);
+        gui.ok(Math.abs(picked.clone().project(camera.getCamera()).z) < 1, 'Zoomed detail stays between clipping planes');
+        commands.setCameraMode(mode === 'perspective' ? 'orthographic' : 'perspective');
+        scene.renderFrame();
+        gui.closeTo(camera.getViewHeight(), zoomHeight, 'Changing projection preserves framing', zoomHeight * 1e-6);
+        gui.ok(visibility.getVisibleBounds(id).containsPoint(target), 'Model remains in world coordinates');
+        canvas.dispatchEvent(new WheelEvent('wheel', { ...pointer, bubbles: true, cancelable: true, deltaY: 120 }));
+        scene.renderFrame();
+        gui.ok(camera.getViewHeight() > zoomHeight, 'Wheel zoom reverses after a projection switch');
+        gui.click('#view-reset');
+        gui.ok(camera.getViewHeight() > 10, 'Reset clears magnification');
+      }
+      commands.fitToVisible(id);
+      scene.renderFrame();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await gui.app.bridge.test.capturePage('small-part-grid.png');
+    } finally {
+      commands.setGridVisible(showGrid);
+      commands.setCameraMode(originalMode);
+      gui.click('#view-reset');
+    }
+  }],
+
   ['Viewport pointer actions pick geometry, orbit, pan, and zoom', async (gui) => {
     const { id } = await gui.add('box');
     await gui.validMesh(id);

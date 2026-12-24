@@ -376,6 +376,13 @@
  */
 
 /**
+ * Solid sphere centered at (radius, 0, 0) along the local X axis.
+ * @typedef {object} SphereDesignParams
+ * @property {number} radius Sphere radius in model length units. Defaults to 1.
+ * @jsonConstraint radius {"exclusiveMinimum":0}
+ */
+
+/**
  * Dimensions of a closed solid cylinder along X with a circular cross-section.
  * @typedef {object} CylinderDesignParams
  * @property {number} length Longitudinal length along local X in model units.
@@ -570,7 +577,7 @@
  * @property {number} theta Section rotation in degrees.
  * @property {number} scale Multiplier for the section profile before placement.
  * @property {number} shiftLE Chordwise leading-edge shift parameter.
- * @jsonConstraint scale {"minimum":0.01}
+ * @jsonConstraint scale {"exclusiveMinimum":0}
  */
 
 /**
@@ -617,7 +624,7 @@
  * @property {number} afLimit Inboard airfoil transition radius as a fraction of the propeller radius.
  * @property {number} chordDivs Number of chordwise or profile sampling divisions used by the mesh.
  * @jsonConstraint chordDivs {"type":"integer","minimum":4}
- * @jsonConstraint diameter {"minimum":0.1}
+ * @jsonConstraint diameter {"exclusiveMinimum":0}
  * @jsonConstraint construct {"minimum":0,"maximum":1}
  * @jsonConstraint afLimit {"minimum":0,"maximum":1}
  */
@@ -754,6 +761,12 @@
  */
 
 /**
+ * Sphere with a single editable radius.
+ * @typedef {object} SphereGeometryData
+ * @property {SphereDesignParams} [design] Equal radii on all three axes.
+ */
+
+/**
  * Closed solid-cylinder definition.
  * @typedef {object} CylinderGeometryData
  * @property {CylinderDesignParams} [design] Closed solid cylinder along X with a circular cross-section.
@@ -851,6 +864,7 @@
  * @property {FuselageGeometryData} [fuselage] Parameters for a fuselage node.
  * @property {RocketBodyGeometryData} [rocketBody] Parameters for a rocket-body node.
  * @property {BoxGeometryData} [box] Parameters for a box node.
+ * @property {SphereGeometryData} [sphere] Parameters for a sphere node.
  * @property {CylinderGeometryData} [cylinder] Parameters for a cylinder node.
  * @property {ConeGeometryData} [cone] Parameters for a cone node.
  * @property {DiskGeometryData} [disk] Parameters for a disk node.
@@ -885,6 +899,7 @@
  * @property {( stations: Float32Array, stationCount: number, chordDivs: number, closedEnd: boolean ) => { positions: Float32Array; indices: Uint32Array }} generate_rocket_body
  * @property {( types: Uint32Array, shape: Float32Array, stations: Float32Array, stationCount: number, chordDivs: number, closedEnd: boolean, filePoints: Float32Array, filePointCounts: Uint32Array, profiles: Float32Array, profilePointCounts: Uint32Array ) => { positions: Float32Array; indices: Uint32Array }} generate_rocket_body_sections
  * @property {( length: number, breadth: number, height: number ) => { positions: Float32Array; indices: Uint32Array }} generate_box_mesh
+ * @property {(radius: number) => { positions: Float32Array; indices: Uint32Array }} generate_sphere_mesh
  * @property {( length: number, diameter: number ) => { positions: Float32Array; indices: Uint32Array }} generate_cylinder_mesh
  * @property {(height: number, diameter: number) => { positions: Float32Array; indices: Uint32Array }} generate_cone_mesh
  * @property {(diameter: number) => { positions: Float32Array; indices: Uint32Array }} generate_disk_mesh

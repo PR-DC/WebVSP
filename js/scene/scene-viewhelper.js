@@ -14,13 +14,16 @@ import { ViewHelper } from 'three/examples/jsm/helpers/ViewHelper.js';
  * @typedef {object} ViewHelperOptions
  * @property {THREE.WebGLRenderer} renderer
  * @property {() => THREE.Camera} getCamera
+ * @property {THREE.Vector3} target Live orbit center, in world units.
  */
 
 /**
  * @param {ViewHelperOptions} options
  */
-export const createSceneViewHelper = ({ renderer, getCamera }) => {
-  let viewHelper = new ViewHelper(getCamera(), renderer.domElement);
+export const createSceneViewHelper = ({ renderer, getCamera, target }) => {
+  let camera = getCamera();
+  let viewHelper = new ViewHelper(camera, renderer.domElement);
+  viewHelper.center = target;
   viewHelper.setLabels('X', 'Y', 'Z');
   let lastNegativeOpacity = 0.6;
 
@@ -83,11 +86,13 @@ export const createSceneViewHelper = ({ renderer, getCamera }) => {
 
   const setCamera = () => {
     const nextCamera = getCamera();
-    if((viewHelper).camera === nextCamera) {
+    if(camera === nextCamera) {
       return;
     }
     (viewHelper).dispose?.();
-    viewHelper = new ViewHelper(nextCamera, renderer.domElement);
+    camera = nextCamera;
+    viewHelper = new ViewHelper(camera, renderer.domElement);
+    viewHelper.center = target;
     viewHelper.setLabels('X', 'Y', 'Z');
     setNegativeColors(lastNegativeOpacity);
   };

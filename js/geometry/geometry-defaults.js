@@ -10,6 +10,7 @@
 /** @typedef {import('../types.js').CrossSectionParams} CrossSectionParams */
 /** @typedef {import('../types.js').FuselageDesignParams} FuselageDesignParams */
 /** @typedef {import('../types.js').RocketBodyDesignParams} RocketBodyDesignParams */
+/** @typedef {import('../types.js').SphereDesignParams} SphereDesignParams */
 /** @typedef {import('../types.js').BoxDesignParams} BoxDesignParams */
 /** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
@@ -141,6 +142,9 @@ export const boxDesignDefaults = {
   breadth: 7,
   height: 3
 };
+
+/** @type {SphereDesignParams} */
+export const sphereDesignDefaults = { radius: 1 };
 
 /**
  * @type {CylinderDesignParams}
@@ -833,40 +837,23 @@ export const cloneRocketBodyDesignDefaults = () => ({
   customNosePoints: rocketBodyDesignDefaults.customNosePoints.map((point) => ({ ...point }))
 });
 
-/**
- * @returns {BoxDesignParams}
- */
-export const cloneBoxDesignDefaults = () => ({
-  ...boxDesignDefaults
-});
+/** @returns {BoxDesignParams} Independent editable dimensions. */
+export const cloneBoxDesignDefaults = () => ({ ...boxDesignDefaults });
 
-/**
- * @returns {CylinderDesignParams}
- */
-export const cloneCylinderDesignDefaults = () => ({
-  ...cylinderDesignDefaults
-});
+/** @returns {SphereDesignParams} Independent editable dimensions. */
+export const cloneSphereDesignDefaults = () => ({ ...sphereDesignDefaults });
 
-/**
- * @returns {ConeDesignParams}
- */
-export const cloneConeDesignDefaults = () => ({
-  ...coneDesignDefaults
-});
+/** @returns {CylinderDesignParams} Independent editable dimensions. */
+export const cloneCylinderDesignDefaults = () => ({ ...cylinderDesignDefaults });
 
-/**
- * @returns {DiskDesignParams}
- */
-export const cloneDiskDesignDefaults = () => ({
-  ...diskDesignDefaults
-});
+/** @returns {ConeDesignParams} Independent editable dimensions. */
+export const cloneConeDesignDefaults = () => ({ ...coneDesignDefaults });
 
-/**
- * @returns {EllipsoidDesignParams}
- */
-export const cloneEllipsoidDesignDefaults = () => ({
-  ...ellipsoidDesignDefaults
-});
+/** @returns {DiskDesignParams} Independent editable dimensions. */
+export const cloneDiskDesignDefaults = () => ({ ...diskDesignDefaults });
+
+/** @returns {EllipsoidDesignParams} Independent editable dimensions. */
+export const cloneEllipsoidDesignDefaults = () => ({ ...ellipsoidDesignDefaults });
 
 /**
  * @returns {PodDesignParams}

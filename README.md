@@ -74,6 +74,18 @@ Grab the latest installer/portable build from the repo’s **Releases** page:
 
 ---
 
+### Zoom and grid
+
+Use the mouse wheel over a detail to zoom toward it. Press **F** or click **Fit** in the viewport toolbar to frame all visible parts. To inspect one small component, select it in the Geom Browser and press **Shift+F** or hold **Shift** while clicking **Fit**.
+
+The grid stays on the XY plane. Its spacing adapts to the view in both camera modes. The viewport statistics show the width of one grid square in model units.
+
+### Basic shapes
+
+In the **Geom Browser**, choose **Primitive**, pick **Box**, **Sphere**, **Cylinder**, **Cone**, **Disk**, or **Ellipsoid**, then click **+ Add**. Use **Design → Shape** to change an existing primitive in place. The new shape keeps the component's placement, appearance, material settings, and custom name.
+
+Project files and automation use the individual shape names. For example, a sphere uses the `sphere` type and a single positive `sphere.design.radius` in model units.
+
 ### Text models and command-line previews
 
 WebVSP projects are editable JSON. Use the CLI to validate a project, render a PNG preview, export visible geometry, or evaluate user-defined fit and clearance requirements. The same commands work from a checkout and from the installed desktop executable. See the [authoring guide](docs/model-format.md), [buildability policies](docs/buildability-policy.md), and [model properties](docs/model-properties.md).

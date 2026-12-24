@@ -11,10 +11,11 @@
 /** @typedef {import('../geometry/geometry-types.js').GeometryType} GeometryType */
 /** @typedef {import('../types.js').RocketBodyDesignParams} RocketBodyDesignParams */
 /** @typedef {import('./blade-curve-panel.js').CurvePanel} CurvePanel */
-import { bindRangePair, clampNonNegative, clampPositive, clampRange, setRangePairValue } from '../helpers.js';
+import { bindRangePair, clampNonNegative, clampRange, setRangePairValue } from '../helpers.js';
 import { createCurvePanel } from './blade-curve-panel.js';
 import { registerInputReset } from './input-context-menu.js';
 import { t } from '../i18n.js';
+import { primitiveShapes } from '../geometry/geometry-primitives.js';
 
 /**
  * @param {AppState} state
@@ -92,9 +93,13 @@ export const createEditPanelDesign = (state, geometry) => {
    * @param {GeometryType | null} type
    */
   const setGroupVisibility = (type) => {
+    const primitive = primitiveShapes.includes(type);
+    if(primitive) {
+      document.getElementById('design-primitive-shape').value = type;
+    }
     const groups = Array.from(document.querySelectorAll('.design-group'));
     groups.forEach((group) => {
-      group.classList.toggle('active', group.dataset.design === type);
+      group.classList.toggle('active', group.dataset.design === type || (primitive && group.dataset.design === 'primitive'));
     });
   };
 
@@ -130,9 +135,8 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'design-length',
           getValue: (design) => design.length,
           setValue: (design, value) => {
-            design.length = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.length = value;
+          }
         }
       ],
       applyExtras: (design) => {
@@ -168,9 +172,8 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'rocket-design-length',
           getValue: (design) => design.length,
           setValue: (design, value) => {
-            design.length = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.length = value;
+          }
         },
         {
           rangeId: 'rocket-nose-length-range',
@@ -204,9 +207,9 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'rocket-nose-power',
           getValue: (design) => design.powerExponent,
           setValue: (design, value) => {
-            design.powerExponent = clampPositive(value, 0.05);
+            design.powerExponent = Math.max(value, 0.05);
           },
-          clamp: (value) => clampPositive(value, 0.05)
+          clamp: (value) => Math.max(value, 0.05)
         }
       ],
       afterChange: (geomId, design) => {
@@ -293,27 +296,38 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'design-box-length',
           getValue: (design) => design.length,
           setValue: (design, value) => {
-            design.length = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.length = value;
+          }
         },
         {
           rangeId: 'design-box-breadth-range',
           inputId: 'design-box-breadth',
           getValue: (design) => design.breadth,
           setValue: (design, value) => {
-            design.breadth = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.breadth = value;
+          }
         },
         {
           rangeId: 'design-box-height-range',
           inputId: 'design-box-height',
           getValue: (design) => design.height,
           setValue: (design, value) => {
-            design.height = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.height = value;
+          }
+        }
+      ]
+    },
+    sphere: {
+      type: 'sphere',
+      getParams: (geomId) => geometry.getSphereDesignParams(geomId),
+      fields: [
+        {
+          rangeId: 'design-sphere-radius-range',
+          inputId: 'design-sphere-radius',
+          getValue: (design) => design.radius,
+          setValue: (design, value) => {
+            design.radius = value;
+          }
         }
       ]
     },
@@ -326,18 +340,16 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'design-cylinder-length',
           getValue: (design) => design.length,
           setValue: (design, value) => {
-            design.length = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.length = value;
+          }
         },
         {
           rangeId: 'design-cylinder-diameter-range',
           inputId: 'design-cylinder-diameter',
           getValue: (design) => design.diameter,
           setValue: (design, value) => {
-            design.diameter = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.diameter = value;
+          }
         }
       ]
     },
@@ -350,18 +362,16 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'design-cone-height',
           getValue: (design) => design.height,
           setValue: (design, value) => {
-            design.height = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.height = value;
+          }
         },
         {
           rangeId: 'design-cone-diameter-range',
           inputId: 'design-cone-diameter',
           getValue: (design) => design.diameter,
           setValue: (design, value) => {
-            design.diameter = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.diameter = value;
+          }
         }
       ]
     },
@@ -374,9 +384,8 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'design-disk-diameter',
           getValue: (design) => design.diameter,
           setValue: (design, value) => {
-            design.diameter = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.diameter = value;
+          }
         }
       ]
     },
@@ -389,27 +398,24 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'design-ellipsoid-a',
           getValue: (design) => design.aRadius,
           setValue: (design, value) => {
-            design.aRadius = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.aRadius = value;
+          }
         },
         {
           rangeId: 'design-ellipsoid-b-range',
           inputId: 'design-ellipsoid-b',
           getValue: (design) => design.bRadius,
           setValue: (design, value) => {
-            design.bRadius = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.bRadius = value;
+          }
         },
         {
           rangeId: 'design-ellipsoid-c-range',
           inputId: 'design-ellipsoid-c',
           getValue: (design) => design.cRadius,
           setValue: (design, value) => {
-            design.cRadius = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.cRadius = value;
+          }
         }
       ]
     },
@@ -422,18 +428,17 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'design-pod-length',
           getValue: (design) => design.length,
           setValue: (design, value) => {
-            design.length = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.length = value;
+          }
         },
         {
           rangeId: 'design-pod-fine-ratio-range',
           inputId: 'design-pod-fine-ratio',
           getValue: (design) => design.fineRatio,
           setValue: (design, value) => {
-            design.fineRatio = clampPositive(value, 1);
+            design.fineRatio = Math.max(value, 1);
           },
-          clamp: (value) => clampPositive(value, 1)
+          clamp: (value) => Math.max(value, 1)
         }
       ]
     },
@@ -446,9 +451,9 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'design-bor-diameter',
           getValue: (design) => design.diameter,
           setValue: (design, value) => {
-            design.diameter = clampPositive(value);
+            design.diameter = clampNonNegative(value);
           },
-          clamp: clampPositive
+          clamp: clampNonNegative
         },
         {
           rangeId: 'design-bor-angle-range',
@@ -470,18 +475,16 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'duct-spine-width',
           getValue: (design) => design.spine.width,
           setValue: (design, value) => {
-            design.spine.width = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.spine.width = value;
+          }
         },
         {
           rangeId: 'duct-spine-height-range',
           inputId: 'duct-spine-height',
           getValue: (design) => design.spine.height,
           setValue: (design, value) => {
-            design.spine.height = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.spine.height = value;
+          }
         },
         {
           rangeId: 'duct-spine-shape-range',
@@ -497,9 +500,8 @@ export const createEditPanelDesign = (state, geometry) => {
           inputId: 'duct-airfoil-chord',
           getValue: (design) => design.airfoil.chord,
           setValue: (design, value) => {
-            design.airfoil.chord = clampPositive(value);
-          },
-          clamp: clampPositive
+            design.airfoil.chord = value;
+          }
         },
         {
           rangeId: 'duct-airfoil-thickness-range',

@@ -111,9 +111,8 @@ const segmentDistanceSquared = (firstStart, firstEnd, secondStart, secondEnd) =>
   let firstDenominator = determinant;
   let secondNumerator = 0;
   let secondDenominator = determinant;
-  const epsilon = 1.0e-20;
-
-  if(determinant < epsilon) {
+  // The determinant scales with length to the fourth power.
+  if(determinant <= Number.EPSILON * a * c) {
     firstNumerator = 0;
     firstDenominator = 1;
     secondNumerator = e;
@@ -152,8 +151,8 @@ const segmentDistanceSquared = (firstStart, firstEnd, secondStart, secondEnd) =>
       firstDenominator = a;
     }
   }
-  const firstParameter = Math.abs(firstNumerator) < epsilon ? 0 : firstNumerator / firstDenominator;
-  const secondParameter = Math.abs(secondNumerator) < epsilon ? 0 : secondNumerator / secondDenominator;
+  const firstParameter = firstDenominator === 0 ? 0 : firstNumerator / firstDenominator;
+  const secondParameter = secondDenominator === 0 ? 0 : secondNumerator / secondDenominator;
   return offset.addScaledVector(first, firstParameter).addScaledVector(second, -secondParameter).lengthSq();
 };
 
@@ -266,8 +265,8 @@ const analyzeMesh = (mesh, scale, metadata, instanceIndex) => {
   const box = new THREE.Box3();
   points.filter((point) => point.toArray().every(Number.isFinite)).forEach((point) => box.expandByPoint(point));
   const diagonal = box.isEmpty() ? 0 : box.getSize(new THREE.Vector3()).length();
-  const weldTolerance = Math.max(diagonal * 1.0e-9, 1.0e-12);
-  const contactTolerance = Math.max(diagonal * 1.0e-8, 1.0e-10);
+  const weldTolerance = diagonal * 1.0e-9 || 1;
+  const contactTolerance = diagonal * 1.0e-8;
   const pointKeys = points.map((point, index) => point.toArray().every(Number.isFinite)
     ? point.toArray().map((value) => Math.round(value / weldTolerance)).join(',')
     : `invalid-${index}`);
@@ -296,7 +295,7 @@ const analyzeMesh = (mesh, scale, metadata, instanceIndex) => {
     const keys = ids.map((id) => pointKeys[id]);
     const areaVector = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
     const degenerate = new Set(keys).size < 3
-      || areaVector.lengthSq() <= Math.max(diagonal ** 4 * 1.0e-24, 1.0e-40);
+      || areaVector.lengthSq() <= diagonal ** 4 * 1.0e-24;
     if(degenerate) {
       degenerateTriangles += 1;
       continue;

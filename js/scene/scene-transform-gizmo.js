@@ -136,7 +136,7 @@ export const createSceneTransformGizmo = ({ scene, renderer, getCamera, getTarge
     const { height } = getSize();
     const distance = camera.position.distanceTo(handles.position);
     const worldPerPixel = camera.isOrthographicCamera
-      ? (camera.top - camera.bottom) / Math.max(camera.zoom, 1) / height
+      ? (camera.top - camera.bottom) / camera.zoom / height
       : 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) / height;
     const minimum = worldPerPixel * 64;
     const maximum = worldPerPixel * 128;

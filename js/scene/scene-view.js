@@ -9,14 +9,10 @@
 import * as THREE from 'three';
 
 /**
- * @typedef {THREE.Vector3 | { set: (x: number, y: number, z: number) => void; copy?: (value: THREE.Vector3) => void }} ControlTarget
- */
-
-/**
  * @typedef {object} ViewControlsOptions
  * @property {HTMLElement | null} viewport
- * @property {{ target: ControlTarget; update: () => void }} controls
- * @property {{ resetView: (position: THREE.Vector3, viewport?: { width: number; height: number }) => void; updateCameraAfterMove: () => void; updateCameraClipping: (bounds: THREE.Box3 | null) => void; fitToVisible: () => void; }} camera
+ * @property {import('three/examples/jsm/controls/OrbitControls.js').OrbitControls} controls
+ * @property {ReturnType<typeof import('./scene-camera.js').createSceneCamera>} camera
  * @property {() => THREE.Camera} getActiveCamera
  * @property {() => { width: number; height: number }} getViewportSize
  * @property {() => THREE.Box3 | null} getVisibleBounds
@@ -43,10 +39,29 @@ export const createSceneViewControls = (options) => {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
+  // A leftover pan in aircraft units can move a newly fitted part off screen.
+  // Consume the damped motion before changing the view, preserving the current pose.
+  const stopMotion = () => {
+    if(!controls.enableDamping) {
+      return;
+    }
+    const camera = getActiveCamera();
+    const eye = camera.position.clone();
+    const center = controls.target.clone();
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+    controls.target.copy(center);
+    camera.position.copy(eye);
+    camera.lookAt(center);
+  };
+
   const resetView = () => {
+    stopMotion();
     (controls.target).copy(defaultCameraTarget);
     camera.resetView(defaultCameraPosition, getViewportSize());
     controls.update();
+    camera.updateCameraClippingForVisible();
   };
 
   const centerToVisible = () => {
@@ -54,6 +69,7 @@ export const createSceneViewControls = (options) => {
     if(!bounds) {
       return;
     }
+    stopMotion();
     const center = bounds.getCenter(new THREE.Vector3());
     const target = controls.target;
     const activeCamera = getActiveCamera();
@@ -65,8 +81,10 @@ export const createSceneViewControls = (options) => {
     camera.updateCameraClipping(bounds);
   };
 
-  const fitToVisible = () => {
-    camera.fitToVisible();
+  /** @param {string} [id] Restrict fitting to a visible component. */
+  const fitToVisible = (id) => {
+    stopMotion();
+    camera.fitToVisible(id);
   };
 
   /**
@@ -96,7 +114,7 @@ export const createSceneViewControls = (options) => {
   };
 
   /**
-   * @param {PointerEvent} event
+   * @param {PointerEvent | WheelEvent} event
    */
   const pickRotationCenter = (event) => {
     if(!viewport) {
@@ -125,6 +143,26 @@ export const createSceneViewControls = (options) => {
     target.copy(point);
     controls.update();
   };
+
+  // OrbitControls normally zooms towards the plane through its target. Set
+  // that plane at the picked surface so the camera can reach a small detail
+  // behind the old target, or approach a near one without passing through it.
+  controls.domElement.addEventListener('wheel', (event) => {
+    const activeCamera = getActiveCamera();
+    if(event.deltaY >= 0 || !controls.enabled || !controls.enableZoom || !activeCamera.isPerspectiveCamera) {
+      return;
+    }
+    activeCamera.updateMatrixWorld(true);
+    const point = pickRotationCenter(event);
+    if(!point) {
+      return;
+    }
+    const forward = activeCamera.getWorldDirection(new THREE.Vector3());
+    const depth = point.sub(activeCamera.position).dot(forward);
+    if(depth > 0) {
+      controls.target.copy(activeCamera.position).addScaledVector(forward, depth);
+    }
+  }, { capture: true, passive: true });
 
   return {
     resetView,
