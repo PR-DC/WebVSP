@@ -42,6 +42,9 @@ const orbitSrc = path.join(projectRoot, 'node_modules', 'three', 'examples', 'js
 const orbitDest = path.join(distDir, 'OrbitControls.js');
 const viewHelperSrc = path.join(projectRoot, 'node_modules', 'three', 'examples', 'jsm', 'helpers', 'ViewHelper.js');
 const viewHelperDest = path.join(distDir, 'ViewHelper.js');
+const mathDir = path.join(distDir, 'math');
+const convexHullSrc = path.join(projectRoot, 'node_modules', 'three', 'examples', 'jsm', 'math', 'ConvexHull.js');
+const convexHullDest = path.join(mathDir, 'ConvexHull.js');
 const linesDir = path.join(distDir, 'lines');
 const line2Src = path.join(projectRoot, 'node_modules', 'three', 'examples', 'jsm', 'lines', 'Line2.js');
 const lineSegments2Src = path.join(
@@ -165,6 +168,7 @@ await mkdir(destImgDir, { recursive: true });
 await mkdir(exportersDir, { recursive: true });
 await mkdir(loadersDir, { recursive: true });
 await mkdir(linesDir, { recursive: true });
+await mkdir(mathDir, { recursive: true });
 await copyFile(srcHtml, destHtml);
 await copyFile(srcCss, destCss);
 await Promise.all(iconFiles.map((file) => copyFile(path.join(iconDir, file), path.join(destIconDir, file))));
@@ -184,6 +188,7 @@ await copyFile(driverJsSrc, driverJsDest);
 await copyFile(threeModuleSrc, threeModuleDest);
 await copyFile(threeCoreSrc, threeCoreDest);
 await copyFile(orbitSrc, orbitDest);
+await copyFile(convexHullSrc, convexHullDest);
 const viewHelperSource = await readFile(viewHelperSrc, 'utf8');
 const tunedViewHelper = viewHelperSource
   .replace("const color4 = new Color( '#000000' );", "const color4 = new Color( '#2b3540' );")

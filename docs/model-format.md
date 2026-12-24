@@ -31,6 +31,7 @@ npm run cli -- list-components aircraft.wvsp
 npm run cli -- preview aircraft.wvsp --view iso --out aircraft.png
 npm run cli -- export aircraft.wvsp --format stl --out aircraft.stl
 npm run cli -- export aircraft.wvsp --format glb --out aircraft.glb
+npm run cli -- buildability aircraft.wvsp --policy requirements.json
 ```
 
 ```text
@@ -42,6 +43,8 @@ Usage:
   webvsp export <model.wvsp> --format stl|glb [--scale <output-units-per-unit>] [--out <mesh>]
   webvsp analyze <model.wvsp> [--scale <output-units-per-unit>]
                  [--components <id,id,...>] [--out <report.json>]
+  webvsp buildability <model.wvsp> --policy <requirements.json>
+                 [--scale <output-units-per-unit>] [--out <report.json>]
 ```
 
 The installed desktop executable runs the same commands, including their `--command` aliases. Run the installed `WebVSP.exe` directly using a command prompt or a process launcher that waits for the exit status.
@@ -50,7 +53,7 @@ Preview validates the file and renders a PNG using the editor renderer. Mesh exp
 
 Validation with `--json` prints `valid` and an `errors` array with each problem’s path and message. Use `--out report.json` to save the report. Status 0 means success, 1 means a file or rendering error, and 2 means invalid command-line arguments.
 
-`list-components` writes JSON to the console, or to a file with `--out`. `analyze` also writes JSON and uses the component densities saved in the project.
+`list-components` writes JSON to the console, or to a file with `--out`. `analyze` also writes JSON and uses the component densities saved in the project. `buildability` evaluates the user-defined inside, not-inside, cavity, and clearance relationships documented in [buildability policies](buildability-policy.md).
 
 ## Model automation API
 

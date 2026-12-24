@@ -169,6 +169,83 @@ export const fileTests = [
     gui.ok(report.total.mesh.watertight, 'Report detects closed mesh');
   }],
 
+  ['Buildability policy checks solid fit, clearance, and not-inside relationships', async (gui) => {
+    const { id: containerId } = await gui.add('box');
+    const { id: subjectId } = await gui.add('box');
+    const snapshot = gui.app.commands.getSnapshot();
+    snapshot.geometries[subjectId].box.design.length = 1;
+    snapshot.geometries[subjectId].box.design.breadth = 1;
+    snapshot.geometries[subjectId].box.design.height = 1;
+    snapshot.geometries[subjectId].xform.xLoc = 2;
+    gui.app.commands.applySnapshot(snapshot);
+    await gui.mesh(containerId);
+    await gui.mesh(subjectId);
+
+    const policy = (relation, clearance = 0) => ({
+      schema: 'webvsp-buildability-policy-1',
+      requirements: [{
+        id: 'box-fit', relation, subject: subjectId, container: containerId,
+        region: 'solid', clearance
+      }]
+    });
+    const passing = gui.app.commands.checkBuildability(policy('inside', 0.9));
+    gui.equal(passing.schema, 'webvsp-buildability-1', 'Buildability report schema');
+    gui.ok(passing.summary.passed, 'Contained box with adequate clearance passes');
+    gui.equal(passing.requirements[0].subjects[0].containers[0].insideRegion, true,
+      'Solid containment evidence');
+    gui.ok(!gui.app.commands.checkBuildability(policy('not-inside')).summary.passed,
+      'Contained box fails not-inside');
+
+    const tooTight = gui.app.commands.checkBuildability(policy('inside', 1.1));
+    gui.ok(!tooTight.summary.passed, 'Insufficient box clearance fails');
+    gui.ok(tooTight.requirements[0].subjects[0].containers[0].failures.includes('insufficient-clearance'),
+      'Clearance failure evidence');
+
+    const outside = gui.app.commands.getSnapshot();
+    outside.geometries[subjectId].xform.xLoc = 10;
+    gui.app.commands.applySnapshot(outside);
+    await gui.mesh(subjectId);
+    gui.ok(gui.app.commands.checkBuildability(policy('not-inside')).summary.passed,
+      'Separated box passes not-inside');
+  }],
+
+  ['Buildability cavity region keeps a component inside a tube envelope and off its wall', async (gui) => {
+    const { id: tubeId } = await gui.add('duct');
+    const { id: subjectId } = await gui.add('box');
+    const snapshot = gui.app.commands.getSnapshot();
+    snapshot.geometries[subjectId].box.design.length = 0.1;
+    snapshot.geometries[subjectId].box.design.breadth = 0.1;
+    snapshot.geometries[subjectId].box.design.height = 0.1;
+    snapshot.geometries[subjectId].xform.xLoc = -0.05;
+    gui.app.commands.applySnapshot(snapshot);
+    await gui.mesh(tubeId);
+    await gui.mesh(subjectId);
+
+    const report = gui.app.commands.checkBuildability({
+      schema: 'webvsp-buildability-policy-1',
+      requirements: [{
+        id: 'duct-cavity-fit',
+        relation: 'inside',
+        subject: subjectId,
+        container: tubeId,
+        region: 'cavity',
+        clearance: 0.1
+      }]
+    });
+    gui.ok(report.summary.passed, 'Component fits the duct cavity');
+    const evidence = report.requirements[0].subjects[0].containers[0];
+    gui.equal(evidence.insideRegion, true, 'Cavity containment evidence');
+    gui.ok(!evidence.surfaceContact, 'Cavity fit does not touch the duct wall');
+    gui.ok(evidence.clearance.passed, 'Cavity fit has the requested wall clearance');
+
+    const touching = gui.app.commands.getSnapshot();
+    touching.geometries[subjectId].xform.yLoc = 0.45;
+    gui.app.commands.applySnapshot(touching);
+    await gui.mesh(subjectId);
+    gui.ok(!gui.app.commands.checkBuildability(report.policy).summary.passed,
+      'Component intersecting the duct wall fails the cavity fit');
+  }],
+
   ...['stl', 'glb'].map((kind) => ['Export and import ' + kind.toUpperCase(), async (gui) => {
     const { id } = await gui.add('box');
     const box = await gui.mesh(id);

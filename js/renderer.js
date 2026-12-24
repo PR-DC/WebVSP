@@ -13,11 +13,12 @@ const app = new WEBVSP_APP();
 const ready = app.start();
 if(location.hash === '#preview') {
   /**
-   * Produces a PNG screenshot, STL/GLB mesh, or property report using the editor scene.
+   * Produces a PNG screenshot, STL/GLB mesh, physical-property report, or buildability report.
    * @param {import('./types.js').WvspFile} snapshot Validated project.
-   * @param {{format: 'png' | 'stl' | 'glb' | 'report', width: number, height: number, axis: string | null,
-   *   scale?: number, targetMass?: number | null, componentIds?: string[] | null}} options Output request.
-   * @returns {Promise<ArrayBuffer | object>} Output bytes or a physical-property report.
+   * @param {{format: 'png' | 'stl' | 'glb' | 'report' | 'buildability', width: number, height: number,
+   *   axis: string | null, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
+   *   policy?: object}} options Output request.
+   * @returns {Promise<ArrayBuffer | object>} Output bytes, physical properties, or buildability report.
    */
   window.webvspProjectOutput = async (snapshot, options) => {
     const { format, width, height, axis } = options;
@@ -50,6 +51,9 @@ if(location.hash === '#preview') {
     if(format === 'report') {
       return commands.analyzeMassProperties({ scale: options.scale, targetMass: options.targetMass,
         componentIds: options.componentIds });
+    }
+    if(format === 'buildability') {
+      return commands.checkBuildability(options.policy, { scale: options.scale });
     }
     if(format === 'stl') {
       const bytes = await commands.exportStl(options.scale);

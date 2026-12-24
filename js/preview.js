@@ -8,15 +8,16 @@ import { BrowserWindow } from 'electron';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-/** Uses the editor scene to produce a PNG, STL/GLB, or property report in an isolated renderer. */
+/** Uses the editor scene to produce a PNG, STL/GLB, property report, or buildability report. */
 export class WEBVSP_PREVIEW_HOST {
 
   /**
    * Loads a validated project and writes the binary output produced by the renderer.
    * @param {import('electron').App} app Electron application.
    * @param {import('./types.js').WvspFile} snapshot Project to render.
-   * @param {{format: 'png' | 'stl' | 'glb' | 'report', width?: number, height?: number, axis?: string | null,
-   *   scale?: number, targetMass?: number | null, componentIds?: string[] | null, out?: string}} options Output request.
+   * @param {{format: 'png' | 'stl' | 'glb' | 'report' | 'buildability', width?: number, height?: number,
+   *   axis?: string | null, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
+   *   policy?: object, out?: string}} options Output request.
    */
   static async render(app, snapshot, options) {
     const { format, width = 800, height = 600, axis = null, out } = options;
@@ -45,7 +46,7 @@ export class WEBVSP_PREVIEW_HOST {
           .then(() => win.webContents.executeJavaScript(
             `window.webvspProjectOutput(JSON.parse(${JSON.stringify(JSON.stringify(snapshot))}), ${JSON.stringify({
               format, width, height, axis, scale: options.scale, targetMass: options.targetMass,
-              componentIds: options.componentIds
+              componentIds: options.componentIds, policy: options.policy
             })})`
           )),
         new Promise((_, reject) => {
@@ -55,9 +56,9 @@ export class WEBVSP_PREVIEW_HOST {
           });
         })
       ]);
-      if(format === 'report') {
+      if(format === 'report' || format === 'buildability') {
         if(!output || typeof output !== 'object') {
-          throw new Error('WebVSP could not produce a physical-property report.');
+          throw new Error(`WebVSP could not produce a ${format} report.`);
         }
         if(out) {
           await writeFile(out, JSON.stringify(output, null, 2) + '\n');

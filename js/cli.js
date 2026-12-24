@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @file WebVSP terminal commands for project validation, previews, and mesh export.
+ * @file WebVSP terminal commands for validation, buildability, previews, analysis, and mesh export.
  * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
  * @license LGPL-3.0-or-later
  */
@@ -24,7 +24,9 @@ export class WEBVSP_CLI {
     '                 [--width <pixels>] [--height <pixels>]',
     '  webvsp export <model.wvsp> --format stl|glb [--scale <output-units-per-unit>] [--out <mesh>]',
     '  webvsp analyze <model.wvsp> [--scale <output-units-per-unit>]',
-    '                 [--components <id,id,...>] [--out <report.json>]'
+    '                 [--components <id,id,...>] [--out <report.json>]',
+    '  webvsp buildability <model.wvsp> --policy <requirements.json>',
+    '                 [--scale <output-units-per-unit>] [--out <report.json>]'
   ].join('\n');
 
   /** Camera axes in the model coordinate system, viewed from the named side. */
@@ -38,6 +40,7 @@ export class WEBVSP_CLI {
   static handles(argument) {
     return ['validate', '--validate', 'list-components', '--list-components', 'preview', '--preview', 'export', '--export',
       'export-stl', '--export-stl', 'export-glb', '--export-glb', 'analyze', '--analyze',
+      'buildability', '--buildability',
       'help', '--help', '-h'].includes(argument);
   }
 
@@ -93,7 +96,7 @@ export class WEBVSP_CLI {
   /**
    * Validates command-line arguments and dispatches an operation.
    * @param {string[]} args Terminal arguments.
-   * @param {((snapshot: object, options: object) => Promise<void>) | undefined} render Electron output handler.
+   * @param {((snapshot: object, options: object) => Promise<object | void>) | undefined} render Electron output handler.
    * @returns {Promise<number>} Exit status, where 0 is success, 1 is failure, and 2 is incorrect usage.
    */
   static async run(args, render) {
@@ -109,13 +112,15 @@ export class WEBVSP_CLI {
     let reportPath;
     let componentListPath;
     try {
-      if(!['validate', 'list-components', 'preview', 'export', 'export-stl', 'export-glb', 'analyze'].includes(operation)) {
+      if(!['validate', 'list-components', 'preview', 'export', 'export-stl', 'export-glb', 'analyze',
+        'buildability'].includes(operation)) {
         throw new Error(`Unknown command ${command}.`);
       }
       let format = operation === 'preview' ? 'png'
         : operation === 'export-stl' ? 'stl'
           : operation === 'export-glb' ? 'glb'
-          : operation === 'analyze' ? 'report' : null;
+          : operation === 'analyze' ? 'report'
+            : operation === 'buildability' ? 'buildability' : null;
       const parsed = parseArgs({
         args: flags,
         allowPositionals: true,
@@ -129,6 +134,8 @@ export class WEBVSP_CLI {
           : format === 'stl' || format === 'glb' ? { out: { type: 'string' }, scale: { type: 'string' } }
             : format === 'report'
               ? { out: { type: 'string' }, scale: { type: 'string' }, components: { type: 'string' } }
+              : format === 'buildability'
+                ? { out: { type: 'string' }, scale: { type: 'string' }, policy: { type: 'string' } }
               : { json: { type: 'boolean' }, out: { type: 'string' } }
       });
       if(parsed.positionals.length !== 1) {
@@ -144,7 +151,7 @@ export class WEBVSP_CLI {
       }
       if(format === 'png' || format === 'stl' || format === 'glb') {
         options = { format, out: this.outputPath(input, values.out, '.' + format) };
-      } else if(format === 'report') {
+      } else if(format === 'report' || format === 'buildability') {
         options = {
           format,
           ...(values.out !== undefined ? { out: this.outputPath(input, values.out, '.json') } : {})
@@ -166,7 +173,7 @@ export class WEBVSP_CLI {
         }
         Object.assign(options, { width, height, axis: this.views[values.view] });
       }
-      if(format === 'stl' || format === 'glb' || format === 'report') {
+      if(format === 'stl' || format === 'glb' || format === 'report' || format === 'buildability') {
         if(values.scale !== undefined) {
           const scale = Number(values.scale);
           if(!Number.isFinite(scale) || scale <= 0) {
@@ -184,6 +191,18 @@ export class WEBVSP_CLI {
           options.componentIds = componentIds;
         }
       }
+      if(format === 'buildability') {
+        if(!values.policy) {
+          throw new Error('Buildability requires a JSON policy file.');
+        }
+        options.policyPath = path.resolve(values.policy);
+        if(path.extname(options.policyPath).toLowerCase() !== '.json') {
+          throw new Error('Buildability policy must be a .json file.');
+        }
+        if(options.out?.toLowerCase() === options.policyPath.toLowerCase()) {
+          throw new Error('The buildability report must not replace its policy file.');
+        }
+      }
     } catch(error) {
       console.error(error.message);
       console.error(this.help);
@@ -196,6 +215,9 @@ export class WEBVSP_CLI {
       const source = await readFile(input, 'utf8');
       const { WEBVSP_PROJECT_VALIDATOR } = await import('./project-validation.js');
       ({ snapshot, errors } = new WEBVSP_PROJECT_VALIDATOR().parse(source));
+      if(options?.format === 'buildability') {
+        options.policy = JSON.parse(await readFile(options.policyPath, 'utf8'));
+      }
     } catch(error) {
       errors = [{ path: '$', message: error.message }];
     }
@@ -248,16 +270,22 @@ export class WEBVSP_CLI {
             if(options.componentIds?.length) {
               outputArgs.push('--components', options.componentIds.join(','));
             }
+            if(options.policyPath) {
+              outputArgs.push('--policy', options.policyPath);
+            }
             const child = spawn(electronPath, ['.', ...outputArgs], { cwd: appRoot, stdio: 'inherit', windowsHide: true });
             child.once('error', reject);
             child.once('exit', (code) => resolve(code ?? 1));
           });
         }
         const output = await render(snapshot, options);
-        if(options.format === 'report' && !options.out) {
+        if(['report', 'buildability'].includes(options.format) && !options.out) {
           console.log(JSON.stringify(output, null, 2));
         } else {
           console.log(options.out);
+        }
+        if(options.format === 'buildability' && output?.summary?.passed !== true) {
+          return 1;
         }
       }
       return 0;

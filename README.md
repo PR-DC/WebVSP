@@ -76,7 +76,7 @@ Grab the latest installer/portable build from the repo’s **Releases** page:
 
 ### Text models and command-line previews
 
-WebVSP projects are editable JSON. Use the CLI to validate a project, render a PNG preview, or export visible geometry to GLB. The same commands work from a checkout and from the installed desktop executable. See the [authoring guide](docs/model-format.md) and [model properties](docs/model-properties.md).
+WebVSP projects are editable JSON. Use the CLI to validate a project, render a PNG preview, export visible geometry, or evaluate user-defined fit and clearance requirements. The same commands work from a checkout and from the installed desktop executable. See the [authoring guide](docs/model-format.md), [buildability policies](docs/buildability-policy.md), and [model properties](docs/model-properties.md).
 
 ## 🛠️ Build from Source
 

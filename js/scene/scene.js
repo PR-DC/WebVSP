@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { createSceneStats } from './scene-stats.js';
 import { createSceneExporters } from './scene-exporters.js';
 import { analyzeSceneMassProperties } from './scene-mass-properties.js';
+import { checkSceneBuildability } from './scene-buildability.js';
 import { createSceneCore } from './scene-core.js';
 import { createSceneCamera } from './scene-camera.js';
 import { createSceneGrid } from './scene-grid.js';
@@ -315,6 +316,8 @@ export const createScene = (options) => {
   const { buildExportGroup, exportStlBinary, exportGlb } = exporters;
   const analyzeMassProperties = (analysisOptions) =>
     analyzeSceneMassProperties(renderByNode, analysisOptions);
+  const checkBuildability = (buildabilityOptions) =>
+    checkSceneBuildability(renderByNode, buildabilityOptions);
 
   const updateStatsMesh = () => {
     sceneStats.updateMeshStats();
@@ -409,6 +412,7 @@ export const createScene = (options) => {
     exportGlb,
     buildExportGroup,
     analyzeMassProperties,
+    checkBuildability,
     updateStatsMesh,
     updateStatsText,
     setSelection: (id) => {

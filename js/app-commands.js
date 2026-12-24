@@ -382,6 +382,33 @@ export class WEBVSP_APP_COMMANDS {
   }
 
   /**
+   * Evaluates user-defined inside, not-inside, cavity, and wall-clearance requirements.
+   * All distances use the scaled output units selected by `scale` or the project's export scale.
+   * @param {{schema?: 'webvsp-buildability-policy-1', requirements: Array<{
+   *   id: string, relation: 'inside' | 'not-inside', subject: string, container: string,
+   *   region?: 'solid' | 'envelope' | 'cavity', clearance?: number}>}} policy Relationship policy.
+   * @param {{scale?: number}} [options] Output coordinate scale override.
+   * @returns Buildability report with per-requirement and per-instance results.
+   */
+  checkBuildability(policy, options = {}) {
+    this.requireReady();
+    const snapshot = this.getSnapshot();
+    const components = [];
+    const visit = (node) => {
+      if(snapshot.geometries[node.id]) {
+        components.push({ id: node.id, label: node.label, type: node.type });
+      }
+      node.children.forEach(visit);
+    };
+    visit(snapshot.tree.root);
+    return this.app.scene.checkBuildability({
+      scale: options.scale ?? snapshot.exportScale ?? 1,
+      policy,
+      components
+    });
+  }
+
+  /**
    * Serializes and saves the current project snapshot.
    * @returns File-operation result or serialized data when no bridge is available.
    */
