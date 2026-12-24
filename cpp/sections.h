@@ -40,6 +40,25 @@ std::vector<Point> resample_section(std::vector<Point> points, std::size_t count
 SectionNodePolicy section_node_policy(std::string_view name);
 /// Resolves the node correspondence policy for a packed profile type.
 SectionNodePolicy section_node_policy(std::uint32_t type);
+/// Perimeter samples that require distinct shading on their incoming and outgoing faces.
+using SectionCorners = std::vector<std::uint32_t>;
+/// Finds sharp corners in a normalized profile before any sweep, twist, or scaling.
+SectionCorners section_corners(std::uint32_t type, std::span<const Point> profile, bool wrap = false);
+/// Appends a coincident row of vertices and returns its first index.
+std::uint32_t copy_vertices(Mesh& mesh, std::uint32_t start, std::uint32_t count);
+
+/**
+ * Hard edges along a loft. Source vertices stay in section order for the
+ * editor wires. Only the outgoing face of each corner uses a separate index.
+ */
+struct LoftCreases {
+  void add_row(std::uint32_t start, const SectionCorners& from, const SectionCorners& to = {}, float t = 0);
+  void split(Mesh& mesh, std::uint32_t columns, std::size_t copies = 1) const;
+
+ private:
+  std::vector<std::uint32_t> vertices;
+};
+
 /// Returns normalized perimeter positions of the section's mandatory nodes.
 std::vector<float> section_anchor_fractions(std::span<const Point> points, SectionNodePolicy policy);
 /** Returns the minimum closed-ring size needed to retain mandatory nodes. */

@@ -189,6 +189,32 @@ const run = async () => {
     const sphere = model.tree.root.children.find((node) => node.type === 'sphere');
     assert.equal(model.geometries[sphere.id].sphere.design.radius, 0.0003);
     tests.push({ name: 'Browser adds, fits and saves a small sphere with an adaptive grid', passed: true });
+
+    await click('.sidebar-button[data-panel="geom"]');
+    await click('.tree-item[data-id="' + sphere.id + '"]');
+    await click('.editor-tab[data-tab="design"]');
+    const plane = await win.webContents.executeJavaScript(`(() => {
+      const shape = document.getElementById('design-primitive-shape');
+      shape.value = 'plane';
+      shape.dispatchEvent(new Event('change', { bubbles: true }));
+      const width = document.getElementById('design-plane-width');
+      if(!width.getClientRects().length) throw new Error('Missing plane width');
+      width.focus();
+      width.value = '0.000001';
+      width.blur();
+      const mesh = window.app.scene.modules.visibility.getVisibleMeshes()
+        .find((item) => item.userData.nodeId === ${JSON.stringify(sphere.id)});
+      mesh.geometry.computeBoundingBox();
+      const { min, max } = mesh.geometry.boundingBox;
+      return [max.x - min.x, max.y - min.y, max.z - min.z];
+    })()`);
+    assert.ok(Math.abs(plane[0] - 1e-6) < 1e-12 && plane[1] === 0 && Math.abs(plane[2] - 0.0006) < 1e-10);
+    await click('.sidebar-button[data-panel="io"]');
+    const sheet = JSON.parse(await downloadFrom('#save-wvsp', 'plane.wvsp')).geometries[sphere.id];
+    assert.equal(sheet.type, 'plane');
+    assert.deepEqual(sheet.plane.design, { width: 0.000001, height: 0.0006 });
+    assert.ok(!sheet.image && !sheet.sphere);
+    tests.push({ name: 'Browser converts a sphere to an editable plane and saves its dimensions', passed: true });
   } catch(error) {
     tests.push({ name: 'Browser GUI', passed: false, error: String(error) });
     console.error(error);

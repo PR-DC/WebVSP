@@ -86,10 +86,13 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
     profile = align_chord(std::move(profile), reference);
     columns = std::max(columns, profile.size());
   }
+  std::vector<SectionCorners> corners;
+  LoftCreases creases;
   for(std::size_t i = 0; i < profiles.size(); ++i) {
     const auto type = i < types.size() ? types[i] : 0;
     profiles[i] = resample_section(std::move(profiles[i]), columns,
       section_node_policy(type));
+    corners.push_back(section_corners(type, profiles[i]));
   }
   std::vector<std::uint32_t> subdivisions;
   subdivisions.reserve(panel_count);
@@ -122,6 +125,7 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
     for(std::uint32_t row = i == 0 ? 0 : 1; row <= divisions; ++row) {
       const auto t = static_cast<float>(row) / divisions;
       const auto y = span * t;
+      creases.add_row(static_cast<std::uint32_t>(mesh.positions.size() / 3), corners[i], corners[i + 1], t);
       const auto chord = root_chord + (tip_chord - root_chord) * t;
       const auto pivot = values[6] * chord;
       for(std::size_t col = 0; col < columns; ++col) {
@@ -145,9 +149,16 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
     connect_rows(mesh, (row - 1) * count, row * count, count);
   }
   mesh.loft_vertex_count = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+  creases.split(mesh, count);
   if(solid) {
-    append_planar_cap(mesh, 0, count, true);
-    append_planar_cap(mesh, static_cast<std::uint32_t>((rows - 1) * columns), count, false);
+    // A positive XZ perimeter already faces the root (-Y). A negative
+    // traversal needs the opposite winding for the skin and both caps.
+    const bool reverse_root = reference < 0;
+    if(reverse_root) {
+      reverse_winding(mesh);
+    }
+    append_planar_cap(mesh, 0, count, reverse_root);
+    append_planar_cap(mesh, static_cast<std::uint32_t>((rows - 1) * columns), count, !reverse_root);
   }
   return mesh;
 }
@@ -175,6 +186,7 @@ Mesh generate_body_of_revolution(std::uint32_t type, std::span<const float> shap
   auto points = read_section_profile(type, chord_divs, shape, file_points);
   auto profile = align_anisotropic(std::move(points));
   const auto closed = profile.size() > 2 && same_point(profile.front(), profile.back());
+  const auto corners = section_corners(type, profile, closed);
   if(closed) {
     profile.pop_back();
   }
@@ -208,7 +220,10 @@ Mesh generate_body_of_revolution(std::uint32_t type, std::span<const float> shap
   }
   for(std::uint32_t i = 0; i < segments; ++i) {
     const auto next = static_cast<std::uint32_t>((i + 1) % profile.size());
-    connect_rows(mesh, i * columns, next * columns, columns);
+    // Each profile corner sweeps out an entire crease circle.
+    const auto start = std::binary_search(corners.begin(), corners.end(), i)
+      ? copy_vertices(mesh, i * columns, columns) : i * columns;
+    connect_rows(mesh, start, next * columns, columns);
   }
   return mesh;
 }

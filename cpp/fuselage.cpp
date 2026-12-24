@@ -96,6 +96,7 @@ struct Station {
   std::uint32_t type;
   ProfileParams shape;
   std::vector<Vec3> points, radial, tangent;
+  SectionCorners corners;
   std::vector<float> u;
   std::array<SectionSample, 4> cardinals{};
   float scale = 1;
@@ -248,6 +249,60 @@ void report_controls(std::vector<float>& defaults, Vec3 tangent, Vec3 accel, Vec
     -(accel.length() * sign) * inverse});
 }
 
+/**
+ * Closes the rocket with separate shading for each disc and the wall rim.
+ * The copied rings retain the exact station coordinates and triangle winding.
+ * @param mesh Rocket sides with the original station rings at the front of the buffer.
+ * @param base First vertex of the final outer station.
+ * @param ring Perimeter vertex count including the repeated seam.
+ * @param hollow Whether the station includes an inner wall.
+ * @param closed Whether to fill the aft opening.
+ * @param corners Sharp corners along the final station.
+ */
+void append_rocket_end(Mesh& mesh, std::uint32_t base, std::uint32_t ring,
+  bool hollow, bool closed, const SectionCorners& corners) {
+  if(!closed && !hollow) {
+    return;
+  }
+  const auto rim = hollow ? copy_vertices(mesh, base, 2 * ring) : 0;
+  // The bevel between the two closed discs follows the station perimeter.
+  // Use its own vertices at corners, independently of both wall surfaces.
+  SectionCorners bevel;
+  if(hollow && closed) {
+    for(const auto column : corners) {
+      bevel.push_back(copy_vertices(mesh, rim + column, 1));
+      copy_vertices(mesh, rim + ring + column, 1);
+    }
+  }
+  const auto disc = closed ? copy_vertices(mesh, base, hollow ? 2 * ring : ring) : 0;
+  const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+  if(closed) {
+    append(mesh.positions, {mesh.positions[base * 3], 0.0f, 0.0f});
+    if(hollow) {
+      append(mesh.positions, {mesh.positions[(base + ring) * 3], 0.0f, 0.0f});
+    }
+  }
+  std::size_t corner = 0;
+  for(std::uint32_t j = 0; j + 1 < ring; ++j) {
+    if(closed) {
+      append(mesh.indices, {disc + j, center, disc + j + 1});
+      if(hollow) {
+        append(mesh.indices, {disc + ring + j, disc + ring + j + 1, center + 1});
+      }
+    }
+    if(hollow) {
+      auto outer = rim + j;
+      auto inner = outer + ring;
+      if(!bevel.empty() && corner < corners.size() && j == corners[corner]) {
+        outer = bevel[corner++];
+        inner = outer + 1;
+      }
+      const auto next = rim + j + 1;
+      append(mesh.indices, {outer, next, inner, next, next + ring, inner});
+    }
+  }
+}
+
 }  // namespace
 
 /**
@@ -353,6 +408,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     // rectangle corner fractions into a circle would move the circle's
     // extrema off-axis and make a symmetric ring impossible.
     auto scaled = resample_section(std::move(profiles[i]), columns, section_node_policy(station.type));
+    station.corners = section_corners(station.type, scaled);
     // Resolve directions on a section of comparable size regardless of the
     // project's units. Tiny radii must not trigger the zero-vector fallback.
     const auto extent = std::max(station.width, station.height);
@@ -452,6 +508,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
 
   mesh.positions.reserve(rows * columns * 3);
   mesh.guides.resize(rows * 12);
+  LoftCreases creases;
   std::vector<float> row_wall_thickness;
   row_wall_thickness.reserve(rows);
   std::size_t row = 0;
@@ -462,6 +519,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     for(std::uint32_t j = i == 0 ? 0 : 1; j <= divs[i]; ++j, ++row) {
       const auto t = static_cast<float>(j) / divs[i];
       row_wall_thickness.push_back(before.wall_thickness * (1.0f - t) + after.wall_thickness * t);
+      creases.add_row(static_cast<std::uint32_t>(row * columns), before.corners, after.corners, t);
       for(std::size_t k = 0; k < columns; ++k) {
         const auto p = hermite(before.points[k], after.points[k], skin.d0[k], skin.d1[k], skin.a0[k], skin.a1[k], t, skin.quintic);
         append(mesh.positions, {p.x, p.y, p.z});
@@ -546,18 +604,21 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     }
   }
 
-  const auto last_outer = static_cast<std::uint32_t>((rows - 1) * columns);
-  const auto last_inner = inner_start + last_outer;
+  creases.split(mesh, count, hollow ? 2 : 1);
   if(solid) {
-    if(hollow) {
-      append_planar_annular_cap(mesh, 0, inner_start, count, true);
-    } else {
-      append_planar_cap(mesh, 0, count, true);
+    // A positive YZ perimeter faces +X. For that traversal the longitudinal
+    // strips face inward, so flip both walls before attaching the end caps.
+    const bool reverse_nose = reference > 0;
+    if(reverse_nose) {
+      reverse_winding(mesh);
     }
+    const auto last_outer = static_cast<std::uint32_t>((rows - 1) * columns);
     if(hollow) {
-      append_planar_annular_cap(mesh, last_outer, last_inner, count, false);
+      append_planar_annular_cap(mesh, 0, inner_start, count, reverse_nose);
+      append_planar_annular_cap(mesh, last_outer, inner_start + last_outer, count, !reverse_nose);
     } else {
-      append_planar_cap(mesh, last_outer, count, false);
+      append_planar_cap(mesh, 0, count, reverse_nose);
+      append_planar_cap(mesh, last_outer, count, !reverse_nose);
     }
   }
   return mesh;
@@ -601,7 +662,7 @@ Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station
     }
     if(hollow) {
       const auto inner = std::max(0.0f, std::min(radius, stations[i * 3 + 2]));
-      const auto inner_x = i + 1 == station_count ? cap_front_x : x;
+      const auto inner_x = closed_end && i + 1 == station_count ? cap_front_x : x;
       for(std::uint32_t j = 0; j <= chord_divs; ++j) {
         const auto theta = 2.0f * pi * static_cast<float>(j) / static_cast<float>(chord_divs);
         mesh.positions.insert(mesh.positions.end(), {inner_x, inner * std::cos(theta), inner * std::sin(theta)});
@@ -624,44 +685,7 @@ Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station
       }
     }
   }
-  const auto base = (station_count - 1) * ring_count;
-  if(hollow && !closed_end) {
-    // An open tube still needs its exposed wall rim at the aft plane. Leave the
-    // center open, but connect the outer and inner perimeter rings.
-    for(std::uint32_t j = 0; j < chord_divs; ++j) {
-      const auto outerA = base + j;
-      const auto outerB = outerA + 1;
-      const auto innerA = base + ring + j;
-      const auto innerB = innerA + 1;
-      mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
-    }
-  } else if(closed_end) {
-    if(hollow) {
-      const auto back_center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-      mesh.positions.insert(mesh.positions.end(), {last_x, 0.0f, 0.0f});
-      const auto front_center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-      mesh.positions.insert(mesh.positions.end(), {cap_front_x, 0.0f, 0.0f});
-      for(std::uint32_t j = 0; j < chord_divs; ++j) {
-        const auto outerA = base + j;
-        const auto outerB = outerA + 1;
-        const auto innerA = base + ring + j;
-        const auto innerB = innerA + 1;
-        // The aft face is a complete disc, not only the annulus of the wall.
-        mesh.indices.insert(mesh.indices.end(), {outerA, back_center, outerB});
-        // Close the cavity at the forward side of the cap.
-        mesh.indices.insert(mesh.indices.end(), {innerA, innerB, front_center});
-        // Connect the outer aft edge to the inner forward edge to give the cap
-        // the axial thickness of the final station wall.
-        mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
-      }
-    } else {
-      const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-      mesh.positions.insert(mesh.positions.end(), {stations[(station_count - 1) * 3], 0.0f, 0.0f});
-      for(std::uint32_t j = 0; j < chord_divs; ++j) {
-        mesh.indices.insert(mesh.indices.end(), {base + j, center, base + j + 1});
-      }
-    }
-  }
+  append_rocket_end(mesh, (station_count - 1) * ring_count, ring, hollow, closed_end, {});
   return mesh;
 }
 
@@ -796,12 +820,20 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
   const auto capThickness = std::min(lastThickness, std::max(0.0f, lastX - firstX));
   const auto capFrontX = lastX - capThickness;
   const auto ringCount = hollow ? ring * 2 : ring;
+  LoftCreases creases;
+  SectionCorners corners;
   Mesh mesh;
   mesh.positions.reserve(static_cast<std::size_t>(station_count) * ringCount * 3 + 6);
   for(std::uint32_t i = 0; i < station_count; ++i) {
     const auto x = stations[i * station_stride];
     const auto width = std::max(0.0f, stations[i * station_stride + 1]);
     const auto height = std::max(0.0f, stations[i * station_stride + 2]);
+    corners = section_corners(i < types.size() ? types[i] : 1u, outerProfiles[i]);
+    const auto start = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+    creases.add_row(start, corners);
+    if(hollow) {
+      creases.add_row(start + ring, corners);
+    }
     for(const auto& point : outerProfiles[i]) {
       mesh.positions.insert(mesh.positions.end(), {x, (point[0] - 0.5f) * width, point[1] * height});
     }
@@ -831,40 +863,8 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
       }
     }
   }
-  const auto base = (station_count - 1) * ringCount;
-  if(hollow && !closed_end) {
-    // Keep an open center while closing the exposed wall thickness at the aft
-    // plane with an annular rim.
-    for(std::uint32_t j = 0; j < chord_divs; ++j) {
-      const auto outerA = base + j;
-      const auto outerB = outerA + 1;
-      const auto innerA = base + ring + j;
-      const auto innerB = innerA + 1;
-      mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
-    }
-  } else if(closed_end) {
-    if(hollow) {
-      const auto backCenter = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-      mesh.positions.insert(mesh.positions.end(), {lastX, 0.0f, 0.0f});
-      const auto frontCenter = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-      mesh.positions.insert(mesh.positions.end(), {capFrontX, 0.0f, 0.0f});
-      for(std::uint32_t j = 0; j < chord_divs; ++j) {
-        const auto outerA = base + j;
-        const auto outerB = outerA + 1;
-        const auto innerA = base + ring + j;
-        const auto innerB = innerA + 1;
-        mesh.indices.insert(mesh.indices.end(), {outerA, backCenter, outerB});
-        mesh.indices.insert(mesh.indices.end(), {innerA, innerB, frontCenter});
-        mesh.indices.insert(mesh.indices.end(), {outerA, outerB, innerA, outerB, innerB, innerA});
-      }
-    } else {
-      const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-      mesh.positions.insert(mesh.positions.end(), {lastX, 0.0f, 0.0f});
-      for(std::uint32_t j = 0; j < chord_divs; ++j) {
-        mesh.indices.insert(mesh.indices.end(), {base + j, center, base + j + 1});
-      }
-    }
-  }
+  creases.split(mesh, ring);
+  append_rocket_end(mesh, (station_count - 1) * ringCount, ring, hollow, closed_end, corners);
   return mesh;
 }
 

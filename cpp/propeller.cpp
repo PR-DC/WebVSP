@@ -432,9 +432,12 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
     }
     std::vector<Vec3> base;
     base.reserve(rows * columns);
+    LoftCreases creases;
     for(std::size_t i = 0; i + 1 < blade.size(); ++i) {
       const auto& a = blade[i];
       const auto& b = blade[i + 1];
+      const auto from = section_corners(a.type, a.perimeter);
+      const auto to = section_corners(b.type, b.perimeter);
       for(std::size_t step = i == 0 ? 0 : 1; step <= a.divisions; ++step) {
         const auto t = static_cast<float>(step) / a.divisions;
         const auto r = std::clamp(mix(a.radius, b.radius, t), first, last);
@@ -461,7 +464,15 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
         position.translate(rake, 0, rev * skew);
         position.rotate(2, z_rotate);
         position.translate(0, 0, rev * chord * (0.5f - prop.construction));
-        for(const auto& [x, z] : blade_row(a, b, t, thickness, circular)) {
+        const auto perimeter = blade_row(a, b, t, thickness, circular);
+        const auto start = static_cast<std::uint32_t>(base.size());
+        if(std::abs(mix(a.shift, b.shift, t)) > 1.0e-5f) {
+          // A leading-edge shift resamples the row, changing its corner indices.
+          creases.add_row(start, section_corners(t == 1 ? b.type : a.type, perimeter));
+        } else {
+          creases.add_row(start, from, to, t);
+        }
+        for(const auto& [x, z] : perimeter) {
           auto v = position.point({z * chord, 0, (prop.reverse ? 1.0f - x : x) * chord - 0.5f * chord});
           if(prop.cylindrical) {
             const auto radial = std::sqrt(v.y * v.y + v.z * v.z);
@@ -497,6 +508,8 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
         }
       }
     }
+    result.loft_vertex_count = static_cast<std::uint32_t>(result.positions.size() / 3);
+    creases.split(result, static_cast<std::uint32_t>(columns), prop.blades);
   }
   if(prop.mode >= 1.0f) {
     const auto disk = generate_disk_mesh(prop.radius * 2.0f);

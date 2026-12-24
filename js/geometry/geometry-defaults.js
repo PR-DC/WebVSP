@@ -15,6 +15,7 @@
 /** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
+/** @typedef {import('../types.js').PlaneDesignParams} PlaneDesignParams */
 /** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
 /** @typedef {import('../types.js').PodDesignParams} PodDesignParams */
 /** @typedef {import('../types.js').BorDesignParams} BorDesignParams */
@@ -168,6 +169,9 @@ export const coneDesignDefaults = {
 export const diskDesignDefaults = {
   diameter: 10
 };
+
+/** @type {PlaneDesignParams} */
+export const planeDesignDefaults = { width: 5, height: 3 };
 
 /**
  * @type {EllipsoidDesignParams}
@@ -851,6 +855,9 @@ export const cloneConeDesignDefaults = () => ({ ...coneDesignDefaults });
 
 /** @returns {DiskDesignParams} Independent editable dimensions. */
 export const cloneDiskDesignDefaults = () => ({ ...diskDesignDefaults });
+
+/** @returns {PlaneDesignParams} Independent editable dimensions. */
+export const clonePlaneDesignDefaults = () => ({ ...planeDesignDefaults });
 
 /** @returns {EllipsoidDesignParams} Independent editable dimensions. */
 export const cloneEllipsoidDesignDefaults = () => ({ ...ellipsoidDesignDefaults });

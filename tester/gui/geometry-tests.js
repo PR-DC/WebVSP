@@ -12,6 +12,7 @@ const primitiveInputs = {
   cylinder: [['design-cylinder-length', 8, 9], ['design-cylinder-diameter', 2, 4]],
   cone: [['design-cone-height', 6, 7], ['design-cone-diameter', 3, 4]],
   disk: [['design-disk-diameter', 4, 5]],
+  plane: [['design-plane-width', 6, 7], ['design-plane-height', 4, 5]],
   ellipsoid: [['design-ellipsoid-a', 2, 3], ['design-ellipsoid-b', 2, 3], ['design-ellipsoid-c', 2, 3]],
   pod: [['design-pod-length', 12, 13], ['design-pod-fine-ratio', 6, 7]],
   duct: [
@@ -27,6 +28,7 @@ const primitiveDesignReaders = {
   cylinder: (geometry, id) => geometry.getCylinderDesignParams(id),
   cone: (geometry, id) => geometry.getConeDesignParams(id),
   disk: (geometry, id) => geometry.getDiskDesignParams(id),
+  plane: (geometry, id) => geometry.getPlaneDesignParams(id),
   ellipsoid: (geometry, id) => geometry.getEllipsoidDesignParams(id),
   pod: (geometry, id) => geometry.getPodDesignParams(id),
   duct: (geometry, id) => geometry.getDuctDesignParams(id)
@@ -50,6 +52,10 @@ const primitiveValueReaders = {
   disk: {
     'design-disk-diameter': (design) => design.diameter
   },
+  plane: {
+    'design-plane-width': (design) => design.width,
+    'design-plane-height': (design) => design.height
+  },
   ellipsoid: {
     'design-ellipsoid-a': (design) => design.aRadius,
     'design-ellipsoid-b': (design) => design.bRadius,
@@ -71,6 +77,40 @@ const primitiveValueReaders = {
 };
 
 const positions = (geometry) => [...geometry.getAttribute('position').array];
+
+/**
+ * Check both sides of each cylinder rim. The caps must shade as planes and
+ * the wall normals must remain radial all the way to the ends.
+ * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
+ * @param {THREE.BufferGeometry} mesh Local cylinder mesh.
+ */
+const assertCylinderNormals = (gui, mesh) => {
+  const position = mesh.getAttribute('position');
+  const normal = mesh.getAttribute('normal');
+  const indices = mesh.getIndex().array;
+  const caps = new Set();
+  for(let i = 0; i < indices.length; i += 3) {
+    const x = position.getX(indices[i]);
+    const cap = x === position.getX(indices[i + 1]) && x === position.getX(indices[i + 2]);
+    if(cap) {
+      caps.add(x);
+    }
+    for(let j = i; j < i + 3; j += 1) {
+      const vertex = indices[j];
+      if(cap) {
+        gui.closeTo(normal.getX(vertex), x === 0 ? -1 : 1, 'Outward flat cylinder cap', 1e-6);
+      } else {
+        const y = position.getY(vertex);
+        const z = position.getZ(vertex);
+        const radius = Math.hypot(y, z);
+        gui.closeTo(normal.getX(vertex), 0, 'No rounding at cylinder rim', 1e-6);
+        gui.closeTo(normal.getY(vertex), y / radius, 'Radial cylinder wall normal Y', 1e-6);
+        gui.closeTo(normal.getZ(vertex), z / radius, 'Radial cylinder wall normal Z', 1e-6);
+      }
+    }
+  }
+  gui.equal(caps.size, 2, 'Cylinder has two flat caps');
+};
 
 /**
  * Measures a rendered mesh and rejects the common false-positive case where a
@@ -147,6 +187,7 @@ const assertDefaultShapeContract = (gui, id, type, measured) => {
       closeExtent(0, design.length, 'Cylinder axial extent');
       closeExtent(1, design.diameter, 'Cylinder lateral diameter');
       closeExtent(2, design.diameter, 'Cylinder vertical diameter');
+      assertCylinderNormals(gui, measured.mesh);
       break;
     }
     case 'cone': {
@@ -161,6 +202,16 @@ const assertDefaultShapeContract = (gui, id, type, measured) => {
       closeExtent(0, 0, 'Disk remains planar in its axial direction');
       closeExtent(1, design.diameter, 'Disk lateral diameter');
       closeExtent(2, design.diameter, 'Disk vertical diameter');
+      break;
+    }
+    case 'plane': {
+      const { width, height } = gui.app.geometry.getPlaneDesignParams(id);
+      closeExtent(0, width, 'Plane width');
+      closeExtent(1, 0, 'Plane has no thickness');
+      closeExtent(2, height, 'Plane height');
+      gui.closeTo(measured.points.min[0], -width / 2, 'Plane is centered on X');
+      gui.closeTo(measured.points.min[2], -height / 2, 'Plane is centered on Z');
+      gui.equal(measured.mesh.getIndex().count, 6, 'Plane has two triangles');
       break;
     }
     case 'ellipsoid': {
@@ -319,13 +370,13 @@ export const geometryTests = [
     gui.equal(types.join(','), 'wing,fuselage,rocket-body,primitive,pod,duct,prop,bor,human,image', 'Addable components');
     gui.choose('#add-geometry-type', 'primitive');
     const shapes = [...gui.control('#add-primitive-shape').options].map(({ value }) => value);
-    gui.equal(shapes.join(','), 'box,sphere,cylinder,cone,disk,ellipsoid', 'Primitive shapes');
+    gui.equal(shapes.join(','), 'box,sphere,cylinder,cone,disk,plane,ellipsoid', 'Primitive shapes');
     gui.choose('#add-geometry-type', 'wing');
     gui.ok(!gui.find('#add-primitive-shape'), 'The second selector only appears for Primitive');
   }],
   ['Primitive grouping keeps each shape independently available through the API', async (gui) => {
     const { commands } = gui.app;
-    const shapes = ['box', 'sphere', 'cylinder', 'cone', 'disk', 'ellipsoid'];
+    const shapes = ['box', 'sphere', 'cylinder', 'cone', 'disk', 'plane', 'ellipsoid'];
     const nodes = shapes.map((shape) => commands.addGeometry(shape));
     const snapshot = commands.getSnapshot();
     commands.applySnapshot(snapshot);
@@ -361,7 +412,7 @@ export const geometryTests = [
     gui.click('#menu-rename');
     gui.enter('#rename-input', 'Locating pin');
     gui.tab('design');
-    for(const shape of ['box', 'ellipsoid', 'cylinder', 'disk', 'sphere']) {
+    for(const shape of ['box', 'plane', 'ellipsoid', 'cylinder', 'disk', 'sphere']) {
       gui.choose('#design-primitive-shape', shape);
       const data = snapshot().geometries[id];
       gui.equal(data.type, shape, 'Shape stored by its concrete name');
@@ -372,7 +423,13 @@ export const geometryTests = [
       }
       gui.equal(JSON.stringify(data.appearance), JSON.stringify(original.appearance), 'Appearance retained');
       const mesh = await measureShapeMesh(gui, id, shape);
-      gui.closeTo(mesh.extents[1], 0.002, 'Diameter retained', 1e-9);
+      if(shape === 'plane') {
+        gui.equal(data.plane.design.width, 0.004, 'Plane inherits the box length');
+        gui.equal(data.plane.design.height, 0.002, 'Plane inherits the box height');
+        gui.equal(data.massProps.volume, 0, 'Plane has no volume');
+      }
+      gui.closeTo(mesh.extents[2], 0.002, 'Vertical extent retained', 1e-9);
+      gui.closeTo(mesh.extents[1], shape === 'plane' ? 0 : 0.002, 'Lateral extent', 1e-9);
     }
     gui.app.commands.applySnapshot(snapshot());
     gui.equal(gui.children().find((node) => node.id === id)?.label, 'Locating pin', 'Custom label retained');
@@ -384,7 +441,7 @@ export const geometryTests = [
     gui.equal(gui.control('#design-primitive-shape').value, 'cylinder', 'Editor follows shape commands');
     gui.equal(gui.app.geometry.getCylinderDesignParams(id).diameter, 0.002, 'Command preserves the diameter');
   }],
-  ...['wing', 'fuselage', 'rocket-body', 'box', 'sphere', 'cylinder', 'cone', 'disk', 'ellipsoid', 'pod', 'duct', 'prop', 'bor', 'human', 'image']
+  ...['wing', 'fuselage', 'rocket-body', 'box', 'sphere', 'cylinder', 'cone', 'disk', 'plane', 'ellipsoid', 'pod', 'duct', 'prop', 'bor', 'human', 'image']
     .map((type) => ['Add and render ' + type, async (gui) => {
       const node = await gui.add(type);
       gui.equal(node.type, type, 'Component type');
@@ -453,6 +510,7 @@ export const geometryTests = [
     ['cylinder', [0.002, 0.001], [0.002, 0.001, 0.001]],
     ['cone', [0.002, 0.001], [0.002, 0.001, 0.001]],
     ['disk', [0.00025], [0, 0.00025, 0.00025]],
+    ['plane', [0.000002, 0.000001], [0.000002, 0, 0.000001]],
     ['ellipsoid', [0.002, 0.001, 0.003], [0.004, 0.002, 0.006]],
     ['pod', [0.003, 6], [0.003, 0.001, 0.001]]
   ].map(([type, values, expected]) => ['Small dimensions survive editing and reload for ' + type, async (gui) => {
@@ -474,7 +532,12 @@ export const geometryTests = [
       values.forEach((value, index) => gui.equal(primitiveValueReaders[type][fields[index][0]](design), value,
         stage + ' ' + fields[index][0]));
       expected.forEach((size, axis) => gui.closeTo(measured.extents[axis], size, stage + ' axis ' + axis, 1e-9));
-      if(type !== 'disk') {
+      if(type === 'cylinder') {
+        assertCylinderNormals(gui, measured.mesh);
+      }
+      if(type === 'plane') {
+        gui.closeTo(gui.app.geometry.getMassProps(id).area, values[0] * values[1], 'Single sheet area', 1e-18);
+      } else if(type !== 'disk') {
         const { total } = gui.app.commands.analyzeMassProperties({ scale: 1e-5, targetMass: 1 });
         gui.ok(total.mesh.watertight && total.volume > 0, type + ' remains a closed solid in small output units');
         if(type !== 'pod') {
@@ -484,6 +547,19 @@ export const geometryTests = [
       }
     }
   }]),
+  ['Plane uses shell mass and ordinary materials without an image', async (gui) => {
+    const { id } = await gui.add('plane');
+    gui.tab('mass');
+    gui.click('#mass-shell');
+    gui.enter('#mass-area', 2);
+    const { total } = gui.app.commands.analyzeMassProperties({ scale: 1 });
+    gui.equal(total.mesh.watertight, false, 'A plane is an open surface');
+    gui.equal(total.volume, 0, 'A plane encloses no volume');
+    gui.equal(total.surfaceArea, 15, 'Plane area counted once');
+    gui.equal(total.mass, 30, 'Shell mass uses surface density');
+    const saved = gui.app.commands.getSnapshot().geometries[id];
+    gui.ok(saved.appearance.material && !saved.image, 'Independent plane material without an image block');
+  }],
   ['Small wing dimensions retain a pointed tip and uniform scale', async (gui) => {
     const { id } = await gui.add('wing');
     gui.tab('plan');
@@ -601,6 +677,134 @@ export const geometryTests = [
       commands.resetView();
     }
   }],
+  ['Sharp edges stay aligned along a rectangular fuselage', async (gui) => {
+    const { id } = await gui.add('fuselage');
+    gui.tab('xsec');
+    const { sections } = gui.app.geometry.getFuselageXSecState(id);
+    for(let i = 1; i <= sections.length; i += 1) {
+      gui.enter('#xsec-index', i);
+      gui.choose('#xsec-type', 'rectangle');
+      gui.enter('#xsec-width', 2);
+      gui.enter('#xsec-height', 2);
+    }
+    // The default nose and tail have 45-degree slopes. Make the test walls straight.
+    gui.tab('skinning');
+    for(const station of [1, sections.length]) {
+      gui.enter('#skin-index', station);
+      gui.enter('#skin-top-angle-l', 0);
+      gui.enter('#skin-right-angle-l', 0);
+    }
+    gui.tab('gen');
+    // Seven divisions need an extra midpoint to retain both corners of the top edge.
+    for(const [divisions, columns] of [[32, 33], [7, 9]]) {
+      gui.enter('#gen-tess-chord', divisions);
+      const mesh = await gui.validMesh(id);
+      const p = mesh.getAttribute('position');
+      const n = mesh.getAttribute('normal');
+      const rows = new Map();
+      for(let i = 0; i < p.count; i += 1) {
+        // Hermite evaluation can differ by a float rounding step across a row.
+        const x = p.getX(i).toFixed(5);
+        if(!rows.has(x)) rows.set(x, new Set());
+        const y = p.getY(i);
+        const z = p.getZ(i);
+        gui.closeTo(Math.max(Math.abs(n.getY(i)), Math.abs(n.getZ(i))), 1, 'Flat wall normal follows the Y or Z axis');
+        if(Math.abs(Math.abs(y) - 1) < 1e-5 && Math.abs(Math.abs(z) - 1) < 1e-5) {
+          rows.get(x).add([Math.sign(y), Math.sign(z), Math.abs(n.getY(i)) > 0.5].join(','));
+        }
+      }
+      gui.equal(rows.size, p.count / (columns + 4), 'Examined every loft row and its four split corners');
+      for(const corners of rows.values()) {
+        gui.equal(corners.size, 8, 'Two independent wall normals at each of four corners');
+      }
+    }
+    gui.tab('design');
+    gui.choose('#fuselage-surface-type', 'solid');
+    await gui.validMesh(id);
+    const { total } = gui.app.commands.analyzeMassProperties({});
+    const length = gui.app.geometry.getFuselageDesignParams(id).length;
+    gui.ok(total.mesh.watertight, 'Solid rectangular loft stays closed at split corners');
+    gui.closeTo(total.volume, length * 2 * 2, 'End caps and walls enclose the full rectangular volume', 1e-4);
+  }],
+
+  ...['wing', 'bor', 'prop'].map((type) => ['Sharp edges on rectangular ' + type + ' sections', async (gui) => {
+    const { id } = await gui.add(type);
+    gui.tab(type === 'wing' ? 'airfoil' : 'xsec');
+    const setProfiles = (family) => {
+      if(type === 'wing') {
+        for(const station of gui.options('#airfoil-section')) {
+          gui.choose('#airfoil-section', station);
+          gui.choose('#airfoil-type', family);
+        }
+      } else if(type === 'prop') {
+        const { sections } = gui.app.geometry.getPropSectionState(id);
+        for(let i = 1; i <= sections.length; i += 1) {
+          gui.enter('#propsec-index', i);
+          gui.choose('#propsec-airfoil-type', family);
+        }
+      } else {
+        gui.choose('#xsec-type', family);
+      }
+    };
+    setProfiles('rectangle');
+    const mesh = await gui.validMesh(id);
+    const p = mesh.getAttribute('position');
+    const n = mesh.getAttribute('normal');
+    const normals = new Map();
+    let sharp = 0;
+    for(let i = 0; i < p.count; i += 1) {
+      const key = [p.getX(i), p.getY(i), p.getZ(i)].join(',');
+      const current = new THREE.Vector3().fromBufferAttribute(n, i);
+      const other = normals.get(key);
+      if(other && Math.abs(other.dot(current)) < 0.5 && other.lengthSq() > 0 && current.lengthSq() > 0) {
+        sharp += 1;
+      }
+      normals.set(key, current);
+    }
+    gui.ok(sharp >= 4 * 16, 'Separate normals along all four rectangular edges');
+    if(type === 'bor') {
+      setProfiles('rounded_rectangle');
+      const rounded = await gui.validMesh(id);
+      gui.equal(rounded.getAttribute('position').count % 33, 0, 'Complete circular rows');
+      const rings = rounded.getIndex().count / (32 * 6);
+      gui.equal(rounded.getAttribute('position').count, rings * 33, 'Rounded corners retain shared normals');
+      setProfiles('biconvex');
+      const biconvex = await gui.validMesh(id);
+      const segments = biconvex.getIndex().count / (32 * 6);
+      gui.equal(biconvex.getAttribute('position').count, (segments + 2) * 33,
+        'Biconvex leading and trailing edges each have two distinct rings');
+    }
+  }]),
+
+  ['Sharp edges separate the rocket walls, annular rim and both flat discs', async (gui) => {
+    const { id } = await gui.add('rocket-body');
+    gui.tab('design');
+    for(const mode of ['open', 'closed']) {
+      gui.choose('#rocket-end-cap', mode);
+      const mesh = await gui.validMesh(id);
+      const positions = mesh.getAttribute('position');
+      const normals = mesh.getAttribute('normal');
+      const indices = mesh.getIndex().array;
+      const planes = new Set();
+      for(let i = 0; i < indices.length; i += 3) {
+        const x = positions.getX(indices[i]);
+        if(x === positions.getX(indices[i + 1]) && x === positions.getX(indices[i + 2])) {
+          planes.add(x);
+          for(let j = i; j < i + 3; j += 1) {
+            gui.closeTo(Math.abs(normals.getX(indices[j])), 1, 'Aft face is flat to its rim', 1e-6);
+          }
+        }
+      }
+      gui.equal(planes.size, mode === 'open' ? 1 : 2, 'Aft planes in ' + mode + ' mode');
+    }
+    // The original radius-based API also exposes an open tube with a planar rim.
+    const stations = new Float32Array([0, 1, 0.75, 2, 1, 0.75]);
+    const tube = gui.app.state.wasmApi.generate_rocket_body(stations, 2, 16, false);
+    for(const index of tube.indices.slice(-16 * 6)) {
+      gui.equal(tube.positions[index * 3], 2, 'Both edges of the open rim end at the aft station');
+    }
+  }],
+
   ['Rocket nose profiles and custom points rebuild the body', async (gui) => {
     const { id } = await gui.add('rocket-body');
     const entry = gui.app.geometry.getGeometryEntry(id);
@@ -632,7 +836,10 @@ export const geometryTests = [
       .reduce((total, tessellation) => total + Math.max(1, Math.round(tessellation)), 0);
     const hollow = rocketProfile.stations.some((station) => station.thickness > 0);
     const ringCount = generatedChordDivs + 1;
-    const capVertices = rocketProfile.endCap === 'closed' ? (hollow ? 2 : 1) : 0;
+    // Each wall has an independent rim for the connecting strip and, when closed, a separate flat disc.
+    const rimVertices = hollow ? 2 * ringCount : 0;
+    const discVertices = rocketProfile.endCap === 'closed' ? (hollow ? 2 : 1) * (ringCount + 1) : 0;
+    const capVertices = rimVertices + discVertices;
     const expectedVertices = stationCount * ringCount * (hollow ? 2 : 1) + capVertices;
     const spanIndices = (stationCount - 1) * generatedChordDivs * (hollow ? 12 : 6);
     const capIndices = rocketProfile.endCap === 'closed' ? generatedChordDivs * (hollow ? 12 : 3) : 0;

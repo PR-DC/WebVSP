@@ -19,6 +19,7 @@ import * as THREE from 'three';
 /**
  * @typedef {object} GeometryMeshOptions
  * @property {MaterialMode} [materialMode]
+ * @property {Float32Array} [normals] Local unit normals, one XYZ vector per vertex. Defaults to area-weighted face averaging.
  */
 
 /**
@@ -240,7 +241,11 @@ export const createSceneGeometry = (options) => {
       geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     }
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    geometry.computeVertexNormals();
+    if(options?.normals) {
+      geometry.setAttribute('normal', new THREE.BufferAttribute(options.normals, 3));
+    } else {
+      geometry.computeVertexNormals();
+    }
 
     const existing = renderByNode.get(id);
     const materialMode = options?.materialMode ?? 'lit';

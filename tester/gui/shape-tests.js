@@ -24,7 +24,28 @@ const compare = async (gui, id, name) => {
   const expected = (await baseline).cases[name];
   gui.ok(expected, 'Missing frozen shape ' + name);
   const mesh = await gui.validMesh(id);
-  const points = measureCoordinates(mesh.getAttribute('position').array, 3);
+  const position = mesh.getAttribute('position');
+  let coordinates = position.array;
+  let indices = mesh.getIndex().array;
+  if(name.startsWith('duct/')) {
+    // The frozen duct wraps each row through a single trailing-edge vertex.
+    // Verify both sides of the split, then compare the original geometry and winding.
+    const columns = gui.app.geometry.getDuctDesignParams(id).chordDivs * 2;
+    const stride = columns + 1;
+    const normal = mesh.getAttribute('normal');
+    for(let i = 0; i < position.count; i += stride) {
+      const end = i + columns;
+      for(const axis of ['getX', 'getY', 'getZ']) {
+        gui.equal(position[axis](i), position[axis](end), 'Duct trailing edge stays closed');
+      }
+      const dot = normal.getX(i) * normal.getX(end) + normal.getY(i) * normal.getY(end)
+        + normal.getZ(i) * normal.getZ(end);
+      gui.ok(dot < 0, 'Duct trailing edge has independent inner and outer normals');
+    }
+    coordinates = coordinates.filter((_, i) => Math.floor(i / 3) % stride !== columns);
+    indices = indices.map((i) => Math.floor(i / stride) * columns + (i % stride) % columns);
+  }
+  const points = measureCoordinates(coordinates, 3);
   gui.equal(points.count, expected.positions.count, name + ' vertex count');
   for(const metric of ['min', 'max', 'mean', 'rms', 'samples']) {
     gui.equal(points[metric].length, expected.positions[metric].length, name + ' ' + metric + ' length');
@@ -33,7 +54,6 @@ const compare = async (gui, id, name) => {
       gui.closeTo(value, reference, name + ' ' + metric + '[' + index + ']', 2e-5 + 1e-5 * Math.abs(reference));
     });
   }
-  const indices = mesh.getIndex().array;
   const topology = closedTipIndices[name] ?? expected.indices;
   gui.equal(indices.length, topology.length, name + ' index count');
   const digest = await crypto.subtle.digest('SHA-256', topologyBytes(indices));

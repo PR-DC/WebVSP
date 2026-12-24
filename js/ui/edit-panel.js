@@ -560,6 +560,9 @@ export const initGeometryManager = (
     disk: (id) => {
       geometry.getDiskDesignParams(id);
     },
+    plane: (id) => {
+      geometry.getPlaneDesignParams(id);
+    },
     ellipsoid: (id) => {
       geometry.getEllipsoidDesignParams(id);
     },

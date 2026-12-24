@@ -14,6 +14,7 @@
 /** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
+/** @typedef {import('../types.js').PlaneDesignParams} PlaneDesignParams */
 /** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
 /** @typedef {import('../types.js').PodDesignParams} PodDesignParams */
 /** @typedef {import('../types.js').BorDesignParams} BorDesignParams */
@@ -518,6 +519,12 @@ export const createGeometryState = (state, scene) => {
     const entry = getEntryForType(id, 'disk');
     return entry?.disk?.design ?? null;
   };
+
+  /**
+   * @param {string} id Plane node identifier.
+   * @returns {PlaneDesignParams | null} Editable local XZ dimensions.
+   */
+  const getPlaneDesignParams = (id) => getEntryForType(id, 'plane')?.plane?.design ?? null;
 
   /**
    * @param {string} id
@@ -1671,6 +1678,7 @@ export const createGeometryState = (state, scene) => {
     getCylinderDesignParams,
     getConeDesignParams,
     getDiskDesignParams,
+    getPlaneDesignParams,
     getEllipsoidDesignParams,
     getPodDesignParams,
     getBorDesignParams,
@@ -1700,6 +1708,7 @@ export const createGeometryState = (state, scene) => {
     normalizeCylinderDesignParams: (incoming) => createPrimitiveDesign('cylinder', incoming),
     normalizeConeDesignParams: (incoming) => createPrimitiveDesign('cone', incoming),
     normalizeDiskDesignParams: (incoming) => createPrimitiveDesign('disk', incoming),
+    normalizePlaneDesignParams: (incoming) => createPrimitiveDesign('plane', incoming),
     normalizeEllipsoidDesignParams: (incoming) => createPrimitiveDesign('ellipsoid', incoming),
     normalizePodDesignParams,
     normalizeBorDesignParams,

@@ -389,6 +389,28 @@ export const createEditPanelDesign = (state, geometry) => {
         }
       ]
     },
+    plane: {
+      type: 'plane',
+      getParams: (geomId) => geometry.getPlaneDesignParams(geomId),
+      fields: [
+        {
+          rangeId: 'design-plane-width-range',
+          inputId: 'design-plane-width',
+          getValue: (design) => design.width,
+          setValue: (design, value) => {
+            design.width = value;
+          }
+        },
+        {
+          rangeId: 'design-plane-height-range',
+          inputId: 'design-plane-height',
+          getValue: (design) => design.height,
+          setValue: (design, value) => {
+            design.height = value;
+          }
+        }
+      ]
+    },
     ellipsoid: {
       type: 'ellipsoid',
       getParams: (geomId) => geometry.getEllipsoidDesignParams(geomId),

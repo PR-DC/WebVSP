@@ -408,6 +408,15 @@
  */
 
 /**
+ * Rectangular surface centered at the local origin in the XZ plane, with zero thickness.
+ * @typedef {object} PlaneDesignParams
+ * @property {number} width Positive extent along local X in model units.
+ * @property {number} height Positive extent along local Z in model units.
+ * @jsonConstraint width {"exclusiveMinimum":0}
+ * @jsonConstraint height {"exclusiveMinimum":0}
+ */
+
+/**
  * Three semi-axis lengths of an ellipsoid.
  * @typedef {object} EllipsoidDesignParams
  * @property {number} aRadius Semi-axis length along local X.
@@ -785,6 +794,12 @@
  */
 
 /**
+ * Rectangular plane with material and shell mass settings.
+ * @typedef {object} PlaneGeometryData
+ * @property {PlaneDesignParams} [design] Width and height in the local XZ plane.
+ */
+
+/**
  * Ellipsoid definition.
  * @typedef {object} EllipsoidGeometryData
  * @property {EllipsoidDesignParams} [design] Three semi-axis lengths of an ellipsoid.
@@ -868,6 +883,7 @@
  * @property {CylinderGeometryData} [cylinder] Parameters for a cylinder node.
  * @property {ConeGeometryData} [cone] Parameters for a cone node.
  * @property {DiskGeometryData} [disk] Parameters for a disk node.
+ * @property {PlaneGeometryData} [plane] Parameters for a plane node.
  * @property {EllipsoidGeometryData} [ellipsoid] Parameters for a ellipsoid node.
  * @property {PodGeometryData} [pod] Parameters for a pod node.
  * @property {BorGeometryData} [bor] Parameters for a bor node.
@@ -907,7 +923,7 @@
  * @property {(length: number, fineRatio: number) => { positions: Float32Array; indices: Uint32Array }} generate_pod_mesh
  * @property {( crossSectionType: number, xsecShapeParams: Float32Array, xsecFilePoints: Float32Array, xsecFilePointCount: number, chordDivs: number, width: number, height: number, diameter: number, angle: number ) => { positions: Float32Array; indices: Uint32Array }} generate_bor_mesh
  * @property {( spineShape: number, spineWidth: number, spineHeight: number, chord: number, thickness: number, camber: number, camberLoc: number, invert: boolean, chordDivs: number ) => { positions: Float32Array; indices: Uint32Array }} generate_duct_mesh
- * @property {( sectionTypes: Uint32Array, sectionParams: Float32Array, sectionAirfoilParams: Float32Array, sectionFilePoints: Float32Array, sectionFilePointCounts: Uint32Array, sectionCount: number, chordDivs: number, curveTypes: Uint32Array, curvePointCounts: Uint32Array, curvePoints: Float32Array, propParams: Float32Array ) => { positions: Float32Array; indices: Uint32Array }} generate_prop_mesh
+ * @property {( sectionTypes: Uint32Array, sectionParams: Float32Array, sectionAirfoilParams: Float32Array, sectionFilePoints: Float32Array, sectionFilePointCounts: Uint32Array, sectionCount: number, chordDivs: number, curveTypes: Uint32Array, curvePointCounts: Uint32Array, curvePoints: Float32Array, propParams: Float32Array ) => { positions: Float32Array; indices: Uint32Array; loftVertexCount: number }} generate_prop_mesh
  * @property {(curveType: number, points: Float32Array, r: number) => number} evaluate_curve_value
  * @property {(curveType: number, points: Float32Array, r: number) => number} evaluate_curve_deriv
  * @property {( anthropometric: Float32Array, pose: Float32Array ) => { positions: Float32Array; indices: Uint32Array; volume: number; skeletonPositions: Float32Array; skeletonIndices: Uint32Array; }} generate_human_mesh

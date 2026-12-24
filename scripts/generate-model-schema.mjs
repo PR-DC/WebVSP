@@ -28,6 +28,7 @@ class WEBVSP_MODEL_SCHEMA {
     CylinderDesignParams: defaults.cylinderDesignDefaults,
     ConeDesignParams: defaults.coneDesignDefaults,
     DiskDesignParams: defaults.diskDesignDefaults,
+    PlaneDesignParams: defaults.planeDesignDefaults,
     EllipsoidDesignParams: defaults.ellipsoidDesignDefaults,
     PodDesignParams: defaults.podDesignDefaults,
     BorDesignParams: defaults.borDesignDefaults,

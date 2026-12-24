@@ -94,8 +94,9 @@ Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height
   const auto spine = sample_spine(std::clamp(spine_shape, -1.0f, 1.0f), spine_width,
     spine_height, std::max(chord_divs * 2, std::uint32_t{24}));
   auto profile = sample_naca_four(chord_divs, std::fmax(thickness, 0), camber, camber_loc, true);
-  // Check closure in normalized profile coordinates so it is independent of chord.
-  remove_closing_point(profile);
+  // The sharp trailing edge has two distinct surface normals. Keep the
+  // closing sample at exactly the same point, with its own vertex index.
+  profile.back() = profile.front();
   for(auto& [x, z] : profile) {
     x = (x - 0.5f) * chord;
     z *= chord;
@@ -107,7 +108,7 @@ Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height
   const auto columns = static_cast<std::uint32_t>(profile.size());
   Mesh mesh;
   mesh.positions.reserve(rows * columns * 3);
-  mesh.indices.reserve(rows * columns * 6);
+  mesh.indices.reserve(rows * (columns - 1) * 6);
   Point center{};
   for(const auto& [y, z] : spine) {
     center[0] += y;
@@ -158,8 +159,8 @@ Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height
     }
 
     const auto next_row = (i + 1) % rows;
-    for(std::uint32_t j = 0; j < columns; ++j) {
-      const auto next_col = (j + 1) % columns;
+    for(std::uint32_t j = 0; j + 1 < columns; ++j) {
+      const auto next_col = j + 1;
       const auto a = i * columns + j;
       const auto b = next_row * columns + j;
       const auto c = next_row * columns + next_col;

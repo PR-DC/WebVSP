@@ -235,6 +235,8 @@ export const builderTests = [
         'Wing shaded-wire overlay includes cap triangle fan spokes');
     });
     const normals = closedWing.getAttribute('normal');
+    gui.closeTo(normals.getY(capCenters[0]), -1, 'Solid wing root faces inward along the span axis');
+    gui.closeTo(normals.getY(capCenters[1]), 1, 'Solid wing tip faces outward along the span axis');
     const normalizedDot = (first, second) => {
       const ax = normals.getX(first);
       const ay = normals.getY(first);

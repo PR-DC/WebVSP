@@ -12,6 +12,7 @@
 /** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
+/** @typedef {import('../types.js').PlaneDesignParams} PlaneDesignParams */
 /** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
 /** @typedef {import('../types.js').PodDesignParams} PodDesignParams */
 /** @typedef {import('../types.js').BorDesignParams} BorDesignParams */
@@ -604,18 +605,26 @@ export const buildRocketBodyInnerSectionRows = (wasmApi, design, profile) => {
 };
 
 /**
- * @param {ImageGeometryData} params
+ * Plane primitives and reference images share the same centered XZ rectangle.
+ * @param {PlaneDesignParams} params Width and height in model units.
+ * @returns {{positions: Float32Array, indices: Uint32Array}} Two triangles facing local -Y.
  */
-export const buildImagePlaneMesh = (params) => {
+export const buildPlaneMesh = (params) => {
   const halfW = params.width * 0.5;
   const halfH = params.height * 0.5;
 
   const positions = new Float32Array([-halfW, 0, -halfH, halfW, 0, -halfH, halfW, 0, halfH, -halfW, 0, halfH]);
   const indices = new Uint32Array([0, 1, 2, 0, 2, 3]);
-  const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
-
-  return { positions, indices, uvs };
+  return { positions, indices };
 };
+
+/**
+ * @param {ImageGeometryData} params
+ */
+export const buildImagePlaneMesh = (params) => ({
+  ...buildPlaneMesh(params),
+  uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1])
+});
 
 /**
  * @param {WasmApi} wasmApi
@@ -631,11 +640,47 @@ export const buildBoxMesh = (wasmApi, params) =>
 export const buildSphereMesh = (wasmApi, params) => wasmApi.generate_sphere_mesh(params.radius);
 
 /**
+ * Give each rim two normals at the same point. The WASM solid shares indices
+ * across the rim, but a render vertex can carry only one normal. Split the
+ * planar triangles here so the wall stays smooth right up to both flat caps.
  * @param {WasmApi} wasmApi
  * @param {CylinderDesignParams} params
+ * @returns {{positions: Float32Array, indices: Uint32Array, normals: Float32Array}} Indexed render mesh.
  */
-export const buildCylinderMesh = (wasmApi, params) =>
-  wasmApi.generate_cylinder_mesh(params.length, params.diameter);
+export const buildCylinderMesh = (wasmApi, params) => {
+  const { positions, indices } = wasmApi.generate_cylinder_mesh(params.length, params.diameter);
+  const points = Array.from(positions);
+  const normals = [];
+  const capVertices = new Map();
+  for(let i = 0; i < positions.length; i += 3) {
+    const y = positions[i + 1];
+    const z = positions[i + 2];
+    const radius = Math.hypot(y, z);
+    if(radius === 0) {
+      // A cap center already belongs exclusively to its end face.
+      capVertices.set(i / 3, i / 3);
+      normals.push(positions[i] === 0 ? -1 : 1, 0, 0);
+    } else {
+      normals.push(0, y / radius, z / radius);
+    }
+  }
+  for(let i = 0; i < indices.length; i += 3) {
+    const x = positions[indices[i] * 3];
+    if(x !== positions[indices[i + 1] * 3] || x !== positions[indices[i + 2] * 3]) {
+      continue;
+    }
+    for(let j = i; j < i + 3; j += 1) {
+      const vertex = indices[j];
+      if(!capVertices.has(vertex)) {
+        capVertices.set(vertex, points.length / 3);
+        points.push(x, positions[vertex * 3 + 1], positions[vertex * 3 + 2]);
+        normals.push(x === 0 ? -1 : 1, 0, 0);
+      }
+      indices[j] = capVertices.get(vertex);
+    }
+  }
+  return { positions: new Float32Array(points), indices, normals: new Float32Array(normals) };
+};
 
 /**
  * @param {WasmApi} wasmApi
@@ -830,7 +875,7 @@ export const buildPropMesh = (
 ) => {
   const sectionCount = sections.sections.length;
   if(sectionCount < 2) {
-    return { positions: new Float32Array(), indices: new Uint32Array() };
+    return { positions: new Float32Array(), indices: new Uint32Array(), loftPositions: new Float32Array() };
   }
 
   const sectionTypes = new Uint32Array(sectionCount);
@@ -975,6 +1020,8 @@ export const buildPropMesh = (
 
   return {
     positions: mesh.positions,
-    indices: mesh.indices
+    indices: mesh.indices,
+    // Section wires follow the original rows, before the shading copies and optional disk.
+    loftPositions: mesh.positions.subarray(0, mesh.loftVertexCount * 3)
   };
 };

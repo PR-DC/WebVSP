@@ -9,6 +9,7 @@ import {
   cloneCylinderDesignDefaults,
   cloneConeDesignDefaults,
   cloneDiskDesignDefaults,
+  clonePlaneDesignDefaults,
   cloneEllipsoidDesignDefaults
 } from './geometry-defaults.js';
 import { positiveOr } from '../helpers.js';
@@ -22,6 +23,7 @@ const factories = {
   cylinder: cloneCylinderDesignDefaults,
   cone: cloneConeDesignDefaults,
   disk: cloneDiskDesignDefaults,
+  plane: clonePlaneDesignDefaults,
   ellipsoid: cloneEllipsoidDesignDefaults
 };
 
@@ -51,6 +53,7 @@ export const createPrimitiveDesign = (shape, incoming) => {
  * Preserve local X length and Y/Z spans where the destination permits.
  * Round shapes use the Y span for their diameter. A disk has no axial
  * length, so use its diameter when giving it depth.
+ * An XZ plane uses its height for the missing Y span when given depth.
  * @param {WvspGeometryData} entry Current component, updated in place.
  * @param {PrimitiveShape} shape Requested shape.
  * @returns {boolean} Whether the component changed.
@@ -64,8 +67,9 @@ export const changePrimitiveShape = (entry, shape) => {
   if(!design) {
     return false;
   }
-  const diameter = design.diameter ?? design.breadth ?? 2 * (design.radius ?? design.bRadius);
-  const length = design.length ?? design.height ?? (design.aRadius ? 2 * design.aRadius : diameter);
+  const diameter = from === 'plane' ? design.height
+    : design.diameter ?? design.breadth ?? 2 * (design.radius ?? design.bRadius);
+  const length = design.length ?? design.width ?? design.height ?? (design.aRadius ? 2 * design.aRadius : diameter);
   const height = from === 'box' ? design.height : design.cRadius ? 2 * design.cRadius : diameter;
   const next = {
     box: { length, breadth: diameter, height },
@@ -73,6 +77,7 @@ export const changePrimitiveShape = (entry, shape) => {
     cylinder: { length, diameter },
     cone: { height: length, diameter },
     disk: { diameter },
+    plane: { width: length, height },
     ellipsoid: { aRadius: length / 2, bRadius: diameter / 2, cRadius: height / 2 }
   };
   delete entry[from];

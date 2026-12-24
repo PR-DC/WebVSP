@@ -143,6 +143,7 @@
         "cylinder",
         "cone",
         "disk",
+        "plane",
         "ellipsoid",
         "pod",
         "bor",
@@ -269,6 +270,14 @@
           "allOf": [
             {
               "$ref": "#/definitions/DiskGeometryData"
+            }
+          ]
+        },
+        "plane": {
+          "description": "Parameters for a plane node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlaneGeometryData"
             }
           ]
         },
@@ -2376,6 +2385,44 @@
       },
       "required": [
         "diameter"
+      ],
+      "additionalProperties": false
+    },
+    "PlaneGeometryData": {
+      "description": "Rectangular plane with material and shell mass settings.",
+      "type": "object",
+      "properties": {
+        "design": {
+          "description": "Width and height in the local XZ plane.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlaneDesignParams"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "PlaneDesignParams": {
+      "description": "Rectangular surface centered at the local origin in the XZ plane, with zero thickness.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "Positive extent along local X in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 5
+        },
+        "height": {
+          "description": "Positive extent along local Z in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 3
+        }
+      },
+      "required": [
+        "width",
+        "height"
       ],
       "additionalProperties": false
     },

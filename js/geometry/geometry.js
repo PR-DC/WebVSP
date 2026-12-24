@@ -147,6 +147,11 @@ export const createGeometry = (state, scene) => {
       }
     },
     {
+      type: 'plane',
+      hasData: (entry) => !!entry.plane?.design,
+      update: (id, entry) => meshApi.updatePlaneMesh(id, entry.plane.design)
+    },
+    {
       type: 'ellipsoid',
       hasData: (entry) => !!entry.ellipsoid?.design,
       update: (id, entry) => {
@@ -432,6 +437,7 @@ export const createGeometry = (state, scene) => {
     getCylinderDesignParams: stateApi.getCylinderDesignParams,
     getConeDesignParams: stateApi.getConeDesignParams,
     getDiskDesignParams: stateApi.getDiskDesignParams,
+    getPlaneDesignParams: stateApi.getPlaneDesignParams,
     getEllipsoidDesignParams: stateApi.getEllipsoidDesignParams,
     getPodDesignParams: stateApi.getPodDesignParams,
     getBorDesignParams: stateApi.getBorDesignParams,

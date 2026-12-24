@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace webvsp {
@@ -51,6 +52,16 @@ using Point = std::array<float, 2>;
 template<class T>
 void append(std::vector<T>& buffer, std::initializer_list<T> values) {
   buffer.insert(buffer.end(), values);
+}
+
+/**
+ * Reverses all existing faces while preserving the vertex and triangle order.
+ * @param mesh Indexed triangle mesh whose faces should point the other way.
+ */
+inline void reverse_winding(Mesh& mesh) {
+  for(std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+    std::swap(mesh.indices[i + 1], mesh.indices[i + 2]);
+  }
 }
 
 /**

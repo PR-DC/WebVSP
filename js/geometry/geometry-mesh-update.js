@@ -13,6 +13,7 @@
 /** @typedef {import('../types.js').CylinderDesignParams} CylinderDesignParams */
 /** @typedef {import('../types.js').ConeDesignParams} ConeDesignParams */
 /** @typedef {import('../types.js').DiskDesignParams} DiskDesignParams */
+/** @typedef {import('../types.js').PlaneDesignParams} PlaneDesignParams */
 /** @typedef {import('../types.js').EllipsoidDesignParams} EllipsoidDesignParams */
 /** @typedef {import('../types.js').PodDesignParams} PodDesignParams */
 /** @typedef {import('../types.js').BorDesignParams} BorDesignParams */
@@ -44,6 +45,7 @@ import {
   buildCylinderMesh,
   buildConeMesh,
   buildDiskMesh,
+  buildPlaneMesh,
   buildEllipsoidMesh,
   buildPodMesh,
   buildBorMesh,
@@ -227,37 +229,6 @@ export const createGeometryMesh = (state, scene, stateApi) => {
 
   /**
    * @param {Float32Array} positions
-   * @param {number[]} spanDivsPerSection
-   * @param {number} bladeCount
-   * @param {boolean} includeDisk
-   * @returns {Float32Array[]}
-   */
-  const buildPropSectionRows = (
-    positions,
-    spanDivsPerSection,
-    bladeCount,
-    includeDisk
-  ) => {
-    if(bladeCount <= 1) {
-      return buildSectionRows(positions, spanDivsPerSection);
-    }
-    // build_disk_mesh uses 32 radial segments, which yields 34 vertices.
-    const diskVertexCount = includeDisk ? 34 : 0;
-    const diskFloatCount = diskVertexCount * 3;
-    const bladeFloatCount = positions.length - diskFloatCount;
-    if(bladeFloatCount <= 0 || bladeFloatCount % bladeCount !== 0) {
-      return buildSectionRows(positions, spanDivsPerSection);
-    }
-    const perBladeFloatCount = bladeFloatCount / bladeCount;
-    if(perBladeFloatCount % 3 !== 0) {
-      return buildSectionRows(positions, spanDivsPerSection);
-    }
-    const bladePositions = positions.slice(0, perBladeFloatCount);
-    return buildSectionRows(bladePositions, spanDivsPerSection);
-  };
-
-  /**
-   * @param {Float32Array} positions
    * @param {Uint32Array} indices
    * @returns {Float32Array[]}
    */
@@ -366,7 +337,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
    * @template T
    * @param {string} id
    * @param {T} params
-   * @param {(wasmApi: WasmApiRef, params: T) => { positions: Float32Array; indices: Uint32Array }} build
+   * @param {(wasmApi: WasmApiRef, params: T) => { positions: Float32Array; indices: Uint32Array; normals?: Float32Array }} build
    */
   const updateWasmMesh = (
     id,
@@ -378,7 +349,9 @@ export const createGeometryMesh = (state, scene, stateApi) => {
       return;
     }
     const meshData = build(wasmApi, params);
-    scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
+    scene.updateGeometryMesh(id, meshData.positions, meshData.indices, undefined, undefined, undefined, {
+      normals: meshData.normals
+    });
     applyGeometryAppearance(id);
     finalizeMeshUpdate(id, meshData.positions, meshData.indices);
   };
@@ -473,6 +446,18 @@ export const createGeometryMesh = (state, scene, stateApi) => {
       buildRocketBodyInnerSectionRows(state.wasmApi, design, profile)
     );
     finalizeMeshUpdate(id, meshData.positions, meshData.indices);
+  };
+
+  /**
+   * Update a shaded rectangular surface with ordinary geometry materials.
+   * @param {string} id Plane node identifier.
+   * @param {PlaneDesignParams} params Editable rectangle dimensions.
+   */
+  const updatePlaneMesh = (id, params) => {
+    const { positions, indices } = buildPlaneMesh(params);
+    scene.updateGeometryMesh(id, positions, indices);
+    applyGeometryAppearance(id);
+    finalizeMeshUpdate(id, positions, indices);
   };
 
   /**
@@ -661,9 +646,8 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     applyGeometryAppearance(id);
     const spanDivsPerSection = sections.sections.slice(0, -1).map((section) => section.sectUTess);
     const includeBlades = design.propMode !== 'disk';
-    const includeDisk = design.propMode === 'both';
     const rows = includeBlades
-      ? buildPropSectionRows(meshData.positions, spanDivsPerSection, bladeCount, includeDisk)
+      ? buildSectionRows(meshData.loftPositions.subarray(0, meshData.loftPositions.length / bladeCount), spanDivsPerSection)
       : [];
     scene.updateSectionWires(id, rows);
     finalizeMeshUpdate(id, meshData.positions, meshData.indices);
@@ -679,6 +663,7 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     updateCylinderMesh,
     updateConeMesh,
     updateDiskMesh,
+    updatePlaneMesh,
     updateEllipsoidMesh,
     updatePodMesh,
     updateBorMesh,

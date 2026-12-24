@@ -45,7 +45,7 @@ A node in the project hierarchy. Component IDs link these nodes to the geometrie
 
 Geometry kinds recognized by WebVSP. The vehicle kind is reserved for the project root.
 
-`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'sphere' \| 'cylinder' \| 'cone' \| 'disk' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
+`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'sphere' \| 'cylinder' \| 'cone' \| 'disk' \| 'plane' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
 
 ## DisplayModeSetting
 
@@ -77,6 +77,7 @@ Parameters for the geometry node with the matching tree ID. Include only the com
 | `cylinder` | `CylinderGeometryData` | No | None listed | Parameters for a cylinder node. |
 | `cone` | `ConeGeometryData` | No | None listed | Parameters for a cone node. |
 | `disk` | `DiskGeometryData` | No | None listed | Parameters for a disk node. |
+| `plane` | `PlaneGeometryData` | No | None listed | Parameters for a plane node. |
 | `ellipsoid` | `EllipsoidGeometryData` | No | None listed | Parameters for a ellipsoid node. |
 | `pod` | `PodGeometryData` | No | None listed | Parameters for a pod node. |
 | `bor` | `BorGeometryData` | No | None listed | Parameters for a bor node. |
@@ -609,6 +610,23 @@ Diameter of a circular disk.
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `diameter` | `number` | Yes | `10` | Full diameter in model length units. Greater than 0. |
+
+## PlaneGeometryData
+
+Rectangular plane with material and shell mass settings.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `design` | `PlaneDesignParams` | No | None listed | Width and height in the local XZ plane. |
+
+## PlaneDesignParams
+
+Rectangular surface centered at the local origin in the XZ plane, with zero thickness.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `width` | `number` | Yes | `5` | Positive extent along local X in model units. Greater than 0. |
+| `height` | `number` | Yes | `3` | Positive extent along local Z in model units. Greater than 0. |
 
 ## EllipsoidGeometryData
 

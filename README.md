@@ -82,7 +82,9 @@ The grid stays on the XY plane. Its spacing adapts to the view in both camera mo
 
 ### Basic shapes
 
-In the **Geom Browser**, choose **Primitive**, pick **Box**, **Sphere**, **Cylinder**, **Cone**, **Disk**, or **Ellipsoid**, then click **+ Add**. Use **Design → Shape** to change an existing primitive in place. The new shape keeps the component's placement, appearance, material settings, and custom name.
+In the **Geom Browser**, choose **Primitive**, pick **Box**, **Sphere**, **Cylinder**, **Cone**, **Disk**, **Plane**, or **Ellipsoid**, then click **+ Add**. Use **Design → Shape** to change an existing primitive in place. The new shape keeps the component's placement, appearance, material settings, and custom name.
+
+**Plane** creates a two-sided rectangular surface centered at the local origin, with width along X and height along Z. It has zero thickness. Use **Mass → Include Thin Shell** to give it mass per unit area. Use **Image** for a textured reference.
 
 Project files and automation use the individual shape names. For example, a sphere uses the `sphere` type and a single positive `sphere.design.radius` in model units.
 

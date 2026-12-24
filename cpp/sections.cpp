@@ -262,6 +262,20 @@ std::optional<std::vector<Point>> resample_structural_section(const std::vector<
   if(unique.size() < 3) {
     return std::nullopt;
   }
+  // A coarse rectangle can have a single edge across its full width.
+  // Insert its midpoint before choosing the quarter endpoints so a corner
+  // never gets moved onto the symmetry axis.
+  const bool mirror_quarter = policy == SectionNodePolicy::symmetric_structural && (count - 1) % 4 == 0;
+  if(mirror_quarter) {
+    for(std::size_t i = 1; i < unique.size(); ++i) {
+      const auto a = unique[i - 1];
+      const auto b = unique[i];
+      if(a[1] == b[1] && (a[0] - 0.5f) * (b[0] - 0.5f) < 0) {
+        unique.insert(unique.begin() + i, Point{0.5f, a[1]});
+        ++i;
+      }
+    }
+  }
   const auto anchors = anchor_indices(unique, policy);
   if(anchors.size() < 2 || count - 1 < anchors.size()) {
     return std::nullopt;
@@ -277,7 +291,7 @@ std::optional<std::vector<Point>> resample_structural_section(const std::vector<
   // Symmetric polygonal profiles need a common quarter topology. Keeping the
   // same canonical quarter on all four sides places rectangle axis nodes at
   // the same indices as circular profiles during a loft.
-  if(policy == SectionNodePolicy::symmetric_structural && (count - 1) % 4 == 0) {
+  if(mirror_quarter) {
     const auto pick = [&](auto compare) {
       return static_cast<std::size_t>(std::distance(unique.begin(),
         std::min_element(unique.begin(), unique.end(), compare)));
@@ -319,10 +333,14 @@ std::optional<std::vector<Point>> resample_structural_section(const std::vector<
       std::vector<std::size_t> quarterSubdivisions(quarterSpans.size(), 1);
       auto remaining = quarter - quarterSpans.size();
       while(remaining > 0) {
-        const auto best = static_cast<std::size_t>(std::distance(quarterSubdivisions.begin(),
-          std::min_element(quarterSubdivisions.begin(), quarterSubdivisions.end(), [&](std::size_t a, std::size_t b) {
-            return quarterSpans[a] / quarterSubdivisions[a] > quarterSpans[b] / quarterSubdivisions[b];
-          })));
+        // Index both arrays by span and break ties consistently at every
+        // station to keep corners aligned along the loft.
+        std::size_t best = 0;
+        for(std::size_t i = 1; i < quarterSpans.size(); ++i) {
+          if(quarterSpans[i] / quarterSubdivisions[i] > quarterSpans[best] / quarterSubdivisions[best] + section_epsilon) {
+            best = i;
+          }
+        }
         ++quarterSubdivisions[best];
         --remaining;
       }
@@ -935,6 +953,130 @@ SectionNodePolicy section_node_policy(std::string_view name) {
  */
 SectionNodePolicy section_node_policy(std::uint32_t type) {
   return section_node_policy(section_name(type));
+}
+
+/**
+ * Finds sharp perimeter turns before the section is scaled or swept. Smooth
+ * profile families keep continuous shading even at coarse tessellation.
+ * @param type Packed section family.
+ * @param profile Normalized perimeter including the repeated seam when closed.
+ * @param wrap Whether the last strip connects directly to the first vertex, as in a revolution.
+ * @return Corner indices in ascending order.
+ */
+SectionCorners section_corners(std::uint32_t type, std::span<const Point> profile, bool wrap) {
+  const auto name = section_name(type);
+  const auto policy = section_node_policy(name);
+  SectionCorners corners;
+  const bool airfoil = policy == SectionNodePolicy::landmarks;
+  if(!airfoil && policy != SectionNodePolicy::structural && policy != SectionNodePolicy::symmetric_structural) {
+    return corners;
+  }
+  const bool polygon = name == "wedge" || name == "ac25_773";
+  for(std::uint32_t i = wrap ? 0 : 1; i + 1 < profile.size(); ++i) {
+    const auto& a = profile[i == 0 ? profile.size() - 2 : i - 1];
+    const auto& b = profile[i];
+    const auto& c = profile[i + 1];
+    if(airfoil) {
+      // The two parabolic sides of a biconvex section meet at a cusp.
+      if(name == "biconvex" && (i == 0 || (b[0] < a[0] && b[0] < c[0]))) {
+        corners.push_back(i);
+        continue;
+      }
+      // Only the trailing seam and either end of a blunt closure can be
+      // sharp on the remaining analytic airfoils. Ignore closure roundoff.
+      if(i > 1 && i + 2 != profile.size()) {
+        continue;
+      }
+      if(same_point(a, b) || same_point(b, c)) {
+        continue;
+      }
+    }
+    const auto dot = (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]);
+    const auto scale = distance(a, b) * distance(b, c);
+    // Preserve even shallow corners of polygonal profiles. Rectangular
+    // fillets stay smooth. For unclassified turns use a 60-degree threshold.
+    bool sharp = dot <= 0.5f * scale;
+    if(polygon) {
+      sharp = dot < 0 || turn_measure(a, b, c) > 1.0e-3f;
+    } else if(policy == SectionNodePolicy::symmetric_structural) {
+      sharp = std::abs(dot) <= 1.0e-4f * scale;
+    }
+    if(scale > 0 && sharp) {
+      corners.push_back(i);
+    }
+  }
+  return corners;
+}
+
+/**
+ * Copies positions exactly so a shading discontinuity never opens a gap.
+ * @param mesh Mesh receiving the additional vertices.
+ * @param start First source vertex.
+ * @param count Number of vertices to duplicate.
+ * @return First index of the new vertices.
+ */
+std::uint32_t copy_vertices(Mesh& mesh, std::uint32_t start, std::uint32_t count) {
+  const auto first = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+  for(std::size_t i = start * 3; i < (start + count) * 3; i += 3) {
+    append(mesh.positions, {mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]});
+  }
+  return first;
+}
+
+/**
+ * A corner persists through a blend while its source section contributes.
+ * Smooth endpoints therefore rejoin without a crease in the next span.
+ * @param start First vertex of this row.
+ * @param from Start section corners.
+ * @param to End section corners, omitted for an already sampled row.
+ * @param t Interpolation fraction in [0, 1], defaulting to the start row.
+ */
+void LoftCreases::add_row(std::uint32_t start, const SectionCorners& from, const SectionCorners& to, float t) {
+  if(t < 1) {
+    for(const auto index : from) {
+      vertices.push_back(start + index);
+    }
+  }
+  if(t > 0) {
+    for(const auto index : to) {
+      vertices.push_back(start + index);
+    }
+  }
+}
+
+/**
+ * Splits the outgoing side of each crease after building the regular loft
+ * strips and before appending caps. Adjacent rows have the same repeated
+ * seam, so each triangle spans exactly two consecutive perimeter columns.
+ * @param mesh Indexed side surfaces with the original row layout.
+ * @param columns Number of vertices per row including the repeated seam.
+ * @param copies Identical row layouts in the mesh, e.g. blade count or two wall surfaces.
+ */
+void LoftCreases::split(Mesh& mesh, std::uint32_t columns, std::size_t copies) const {
+  if(vertices.empty()) {
+    return;
+  }
+  std::vector<std::uint32_t> outgoing(mesh.positions.size() / 3);
+  const auto stride = static_cast<std::uint32_t>(outgoing.size() / copies);
+  for(std::size_t copy = 0; copy < copies; ++copy) {
+    const auto offset = static_cast<std::uint32_t>(copy) * stride;
+    for(const auto local : vertices) {
+      const auto vertex = offset + local;
+      if(!outgoing[vertex]) {
+        outgoing[vertex] = copy_vertices(mesh, vertex, 1);
+      }
+    }
+  }
+  for(std::size_t i = 0; i < mesh.indices.size(); i += 3) {
+    const auto column = std::min({mesh.indices[i] % columns, mesh.indices[i + 1] % columns,
+      mesh.indices[i + 2] % columns});
+    for(std::size_t j = i; j < i + 3; ++j) {
+      auto& vertex = mesh.indices[j];
+      if(outgoing[vertex] && vertex % columns == column) {
+        vertex = outgoing[vertex];
+      }
+    }
+  }
 }
 
 /**
