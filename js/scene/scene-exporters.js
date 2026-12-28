@@ -39,11 +39,42 @@ export const createSceneExporters = ({ geomGroup, renderByNode }) => {
     });
   };
 
+  /**
+   * Reverses triangle winding for a mirrored (negative-scale) clone.
+   * three.js `applyMatrix4` corrects normals via the normal matrix but keeps
+   * index order, so a reflected half renders back-facing (white). Flipping
+   * every index triple restores front-facing winding.
+   * @param {THREE.BufferGeometry} geometry
+   */
+  const flipIndexWinding = (geometry) => {
+    const index = geometry.getIndex();
+    if(index) {
+      const array = index.array;
+      for(let i = 0; i + 2 < array.length; i += 3) {
+        const temp = array[i + 1];
+        array[i + 1] = array[i + 2];
+        array[i + 2] = temp;
+      }
+      index.needsUpdate = true;
+    }
+  };
+
   const buildExportGroup = (exportScale = 1) => {
     const scale = resolveScale(exportScale);
     const scaleMatrix = new THREE.Matrix4().makeScale(scale, scale, scale);
     const group = new THREE.Group();
     geomGroup.updateMatrixWorld(true);
+    /**
+     * Solid meshes only. In three.js r182 `Line2`/`LineSegments2` extend
+     * `THREE.Mesh`, so section-wire/outline helpers pass a plain
+     * `instanceof THREE.Mesh` check and would export as stray quads.
+     * @param {THREE.Object3D} obj
+     */
+    const isExportableMesh = (obj) =>
+      obj instanceof THREE.Mesh &&
+      !obj.isLineSegments2 &&
+      !obj.isLine2 &&
+      !(obj.geometry?.isLineSegmentsGeometry || obj.geometry?.isLineGeometry);
     renderByNode.forEach((render, nodeId) => {
       /**
        * @param {THREE.Mesh} mesh
@@ -56,6 +87,9 @@ export const createSceneExporters = ({ geomGroup, renderByNode }) => {
         mesh.updateMatrixWorld(true);
         const transform = scaleMatrix.clone().multiply(mesh.matrixWorld);
         const geometry = mesh.geometry.clone();
+        if(transform.determinant() < 0) {
+          flipIndexWinding(geometry);
+        }
         geometry.applyMatrix4(transform);
         const clone = new THREE.Mesh(geometry, mesh.material);
         clone.name = mesh.name;
@@ -65,7 +99,7 @@ export const createSceneExporters = ({ geomGroup, renderByNode }) => {
       addMesh(render.mesh, 0);
       let instanceIndex = 1;
       render.symmetry.forEach((obj) => {
-        if(obj instanceof THREE.Mesh) {
+        if(isExportableMesh(obj)) {
           addMesh(obj, instanceIndex);
           instanceIndex += 1;
         }
