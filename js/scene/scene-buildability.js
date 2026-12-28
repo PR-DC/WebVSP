@@ -612,7 +612,8 @@ export const checkSceneBuildability = (renderByNode, options) => {
     }
     const render = renderByNode.get(metadata.id);
     const meshes = render?.mesh.visible
-      ? [render.mesh, ...render.symmetry.filter((object) => object instanceof THREE.Mesh && object.visible)]
+      ? [render.mesh, ...Array.from(render.parts?.values() ?? []).map((part) => part.mesh).filter((mesh) => mesh.visible),
+        ...render.symmetry.filter((object) => object instanceof THREE.Mesh && object.visible)]
       : [];
     const instances = meshes.map((mesh, index) => analyzeMesh(mesh, scale, metadata, index));
     instancesByComponent.set(metadata.id, instances);

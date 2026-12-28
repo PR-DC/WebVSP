@@ -28,6 +28,7 @@ import { createEditPanelGen } from './edit-panel-gen.js';
 import { createEditPanelDesign } from './edit-panel-design.js';
 import { createEditPanelImage } from './edit-panel-image.js';
 import { createEditPanelPlan } from './edit-panel-plan.js';
+import { WEBVSP_CONTROL_SURFACE_PANEL } from './edit-panel-control-surfaces.js';
 import { createEditPanelXform } from './edit-panel-xform.js';
 import { createEditPanelAirfoils } from './edit-panel-airfoils.js';
 import { createEditPanelSections } from './edit-panel-sections.js';
@@ -174,6 +175,7 @@ const setActiveEditorGeomType = (type) => {
  * @param {ImageUi} imageUi
  * @param {AnthroUi} anthroUi
  * @param {PoseUi} poseUi
+ * @param {{attachControlSurfaceHandlers: () => void}} controlUi
  */
 export const attachEditPanelHandlers = (
   layoutUi,
@@ -192,7 +194,8 @@ export const attachEditPanelHandlers = (
   skinningUi,
   imageUi,
   anthroUi,
-  poseUi
+  poseUi,
+  controlUi
 ) => {
   genUi.attachGenHandlers(layoutUi);
   planUi.attachPlanHandlers();
@@ -211,6 +214,7 @@ export const attachEditPanelHandlers = (
   imageUi.attachImageHandlers();
   anthroUi.attachAnthroHandlers();
   poseUi.attachPoseHandlers();
+  controlUi.attachControlSurfaceHandlers();
 
   const editorClose = document.getElementById('editor-close');
   editorClose?.addEventListener('click', () => {
@@ -329,6 +333,7 @@ export const createEditPanel = (state, geometry, scene) => {
   const layoutUi = createLayoutUI(state, scene);
   const genUi = createEditPanelGen(state, geometry, scene);
   const planUi = createEditPanelPlan(state, geometry);
+  const controlUi = new WEBVSP_CONTROL_SURFACE_PANEL(state, geometry);
   const xformUi = createEditPanelXform(state, geometry);
   const designUi = createEditPanelDesign(state, geometry);
   const propDesignUi = createEditPanelProp(state, geometry);
@@ -363,7 +368,8 @@ export const createEditPanel = (state, geometry, scene) => {
     skinningUi,
     imageUi,
     anthroUi,
-    poseUi
+    poseUi,
+    controlUi
   };
 };
 
@@ -387,6 +393,7 @@ export const createEditPanel = (state, geometry, scene) => {
  * @param {ImageUiManager} imageUi
  * @param {AnthroUi} anthroUi
  * @param {PoseUi} poseUi
+ * @param {{applyControlSurfaceInputs: (state: import('../types.js').WingControlSurfaceState) => void}} controlUi
  * @param {SceneManager} scene
  * @param {{ onStateChange?: () => void; }} [options]
  */
@@ -410,6 +417,7 @@ export const initGeometryManager = (
   imageUi,
   anthroUi,
   poseUi,
+  controlUi,
   scene,
   options
 ) => {
@@ -536,6 +544,7 @@ export const initGeometryManager = (
     wing: (id) => {
       geometry.getWingSectionState(id);
       geometry.getWingAirfoilsState(id);
+      geometry.getWingControlSurfaceState(id);
     },
     fuselage: (id) => {
       geometry.getFuselageDesignParams(id);
@@ -608,6 +617,10 @@ export const initGeometryManager = (
       const airfoilState = geometry.getWingAirfoilsState(id);
       if(airfoilState) {
         airfoilUi.applyAirfoilsInputs(airfoilState);
+      }
+      const controlState = geometry.getWingControlSurfaceState(id);
+      if(controlState) {
+        controlUi.applyControlSurfaceInputs(controlState);
       }
       planUi.updatePlanOutputsForActiveWing();
     },

@@ -199,6 +199,163 @@ export const builderTests = [
     gui.closeTo(mesh.boundingBox.max.y, 9, 'Wing semispan');
   }],
 
+  ['Wing control-surface automation synchronizes the panel, meshes and history', async (gui) => {
+    const { id } = await gui.add('wing');
+    gui.tab('control');
+    const controls = gui.app.geometry.controlSurfaces;
+    const first = controls.edit(id, 'add', { name: 'Flap', spanStart: 0.1, spanEnd: 0.4 });
+    const copy = controls.edit(id, 'duplicate', { name: 'Aileron', spanStart: 0.55, spanEnd: 0.9 });
+    gui.equal(gui.find('#control-surface-name').value, 'Aileron', 'Copy becomes active');
+    controls.edit(id, 'select', {}, first.id);
+    controls.edit(id, 'update', { deflection: 120, gapEnabled: true, gap: 0.03, id: 'ignored' });
+    gui.equal(gui.find('#control-deflection').value, '90', 'Automation uses the panel limits');
+    gui.equal(controls.get(id).surfaces[0].id, first.id, 'Update keeps the original ID');
+    const parts = () => gui.app.scene.modules.visibility.getVisibleMeshes()
+      .filter((mesh) => mesh.userData.nodeId === id && mesh.userData.partId && !mesh.userData.symmetry);
+    gui.equal(parts().length, 2, 'Both independent parts render');
+    controls.edit(id, 'delete', {}, copy.id);
+    gui.equal(parts().length, 1, 'Only the targeted part was removed');
+    gui.app.ui.history.undo();
+    gui.equal(parts().length, 2, 'Undo restores both parts');
+    gui.app.ui.history.redo();
+    gui.equal(parts().length, 1, 'Redo removes the duplicate again');
+  }],
+
+  ['Wing control surfaces cut, gap, deflect, persist, and export as separate parts', async (gui) => {
+    const { id } = await gui.add('wing');
+    gui.tab('sect');
+    gui.click('#sect-split');
+    gui.click('#sect-split');
+    gui.tab('plan');
+    gui.click('#plan-solid');
+    const original = await gui.validMesh(id, 'wing before control-surface cut');
+    const originalBoundaryEdges = gui.boundaryEdges(original).length;
+    const originalTriangles = original.getIndex().count / 3;
+    gui.tab('control');
+    const read = () => gui.app.geometry.getWingControlSurfaceState(id);
+    gui.equal(read().surfaces.length, 0, 'New wing starts without control surfaces');
+    gui.click('#control-surface-add');
+    gui.equal(read().surfaces.length, 1, 'Add creates one control-surface sub-element');
+    gui.choose('#control-surface-select', '0');
+    const active = () => read().surfaces[read().activeIndex];
+    const firstId = active().id;
+    gui.ok(firstId.startsWith('ctrl-'), 'Control surface has a stable sub-element ID');
+    gui.enter('#control-surface-name', 'Outboard flap');
+    gui.equal(active().name, 'Outboard flap', 'Control-surface export name');
+    for(const kind of gui.options('#control-surface-kind')) {
+      gui.choose('#control-surface-kind', kind);
+      gui.equal(active().kind, kind, 'Control-surface kind');
+    }
+    gui.choose('#control-surface-kind', 'flap');
+    for(const [field, key, typed, slid] of [
+      ['span-start', 'spanStart', 0.42, 0.48],
+      ['span-end', 'spanEnd', 0.92, 0.88],
+      ['root-chord', 'rootChordFraction', 0.3, 0.34],
+      ['tip-chord', 'tipChordFraction', 0.24, 0.28]
+    ]) {
+      await gui.editPair('#control-' + field, typed, slid, () => active()[key]);
+    }
+    gui.click('#control-gap-enabled');
+    gui.equal(active().gapEnabled, true, 'Physical control-surface gap enabled');
+    await gui.editPair('#control-gap', 0.04, 0.06, () => active().gap);
+
+    const visible = () => gui.app.scene_modules.visibility.getVisibleMeshes();
+    await gui.wait(() => visible().some((mesh) => mesh.userData.partId === firstId && !mesh.userData.symmetry),
+      'separate control-surface render mesh');
+    let main = visible().find((mesh) => mesh.userData.nodeId === id
+      && !mesh.userData.partId && !mesh.userData.symmetry);
+    let part = visible().find((mesh) => mesh.userData.partId === firstId && !mesh.userData.symmetry);
+    gui.ok(main && part && main !== part, 'Fixed wing and control surface are independent meshes');
+    gui.equal(part.name, 'Outboard flap', 'Control-surface mesh carries the export part name');
+    gui.ok(main.geometry.getIndex().count / 3 !== originalTriangles, 'Cut changes fixed-wing topology');
+    gui.ok(part.geometry.getIndex().count > 0, 'Control-surface part contains triangles');
+    const mainBoundary = gui.boundaryEdges(main.geometry);
+    const partBoundary = gui.boundaryEdges(part.geometry);
+    const mainBoundaryEdges = mainBoundary.length;
+    const partBoundaryEdges = partBoundary.length;
+    if(mainBoundaryEdges || partBoundaryEdges) {
+      console.info('CONTROL_SURFACE_BOUNDARIES', JSON.stringify({
+        main: mainBoundary.slice(0, 30),
+        part: partBoundary.slice(0, 30)
+      }));
+    }
+    gui.equal(mainBoundaryEdges, 0,
+      `Cut cavity keeps a solid multi-section wing watertight (${mainBoundaryEdges} unmatched edges; base ${originalBoundaryEdges})`);
+    gui.equal(partBoundaryEdges, 0,
+      `Separate control-surface part is watertight (${partBoundaryEdges} unmatched edges)`);
+    const mainPosition = main.geometry.getAttribute('position');
+    const partPosition = part.geometry.getAttribute('position');
+    const mainPoints = new Set(Array.from({ length: mainPosition.count }, (_, index) =>
+      [mainPosition.getX(index), mainPosition.getY(index), mainPosition.getZ(index)]
+        .map((value) => value.toFixed(5)).join(':')));
+    const sharedGapPoint = Array.from({ length: partPosition.count }, (_, index) =>
+      [partPosition.getX(index), partPosition.getY(index), partPosition.getZ(index)]
+        .map((value) => value.toFixed(5)).join(':'))
+      .some((point) => mainPoints.has(point));
+    gui.ok(!sharedGapPoint, 'Enabled gap separates every control-surface boundary from the fixed wing');
+
+    const undeflected = part.geometry.getAttribute('position').array.slice();
+    await gui.editPair('#control-deflection', 16, -12, () => active().deflection);
+    part = visible().find((mesh) => mesh.userData.partId === firstId && !mesh.userData.symmetry);
+    gui.ok(part.geometry.getAttribute('position').array
+      .some((value, index) => Math.abs(value - undeflected[index]) > 1.0e-4),
+      'Deflection rotates the separate part about its hinge');
+    gui.click('#control-surface-enabled');
+    gui.equal(active().enabled, false, 'Control surface can be disabled');
+    gui.ok(!visible().some((mesh) => mesh.userData.partId === firstId), 'Disabled surface no longer cuts or renders');
+    gui.click('#control-surface-enabled');
+    gui.equal(active().enabled, true, 'Control surface can be re-enabled');
+
+    gui.click('#control-gap-enabled');
+    gui.equal(active().gapEnabled, false, 'Gap can be disabled for a shared cut boundary');
+    await gui.editPair('#control-span-end', 0.98, 1, () => active().spanEnd);
+    await gui.editPair('#control-span-start', 0.02, 0, () => active().spanStart);
+    await gui.validMesh(id, 'full-semispan control surface');
+    main = visible().find((mesh) => mesh.userData.nodeId === id
+      && !mesh.userData.partId && !mesh.userData.symmetry);
+    part = visible().find((mesh) => mesh.userData.partId === firstId && !mesh.userData.symmetry);
+    gui.equal(gui.boundaryEdges(main.geometry).length, 0,
+      'A root-to-tip cut retains the solid fixed-wing end caps');
+    gui.equal(gui.boundaryEdges(part.geometry).length, 0,
+      'A root-to-tip control surface remains a closed separate part');
+    await gui.editPair('#control-span-start', 0.42, 0.48, () => active().spanStart);
+    await gui.editPair('#control-span-end', 0.92, 0.88, () => active().spanEnd);
+    gui.click('#control-gap-enabled');
+    gui.equal(active().gapEnabled, true, 'Gap can be restored after an edge-bound surface');
+
+    gui.click('#control-surface-duplicate');
+    gui.equal(read().surfaces.length, 2, 'Duplicate creates another sub-element');
+    gui.ok(active().id !== firstId, 'Duplicate receives a distinct stable ID');
+    gui.ok(gui.find('#control-surface-status').textContent.includes('overlap'),
+      'Overlapping enabled surfaces are diagnosed');
+    gui.click('#control-surface-delete');
+    gui.equal(read().surfaces.length, 1, 'Delete removes only the selected sub-element');
+    gui.equal(active().id, firstId, 'Original surface remains after duplicate deletion');
+
+    const exportGroup = gui.app.scene.buildExportGroup(1);
+    const namedParts = exportGroup.children.filter((mesh) => mesh.userData.partId === firstId);
+    gui.equal(namedParts.length, 2, 'Base and mirrored control surfaces are separate export meshes');
+    namedParts.forEach((mesh) => gui.equal(mesh.name, 'Outboard flap', 'Export mesh retains part name'));
+    const stl = gui.app.scene.exportStlBinary(1);
+    const glb = await gui.app.scene.exportGlb(1);
+    gui.ok(stl?.byteLength > 84 && glb?.byteLength > 20, 'STL and GLB exporters include partitioned geometry');
+    exportGroup.traverse((object) => object.geometry?.dispose?.());
+
+    const tree = gui.app.ui.tree;
+    const collect = gui.app.ui.geometryManager.collectGeometryNodes;
+    const saved = gui.app.geometry.buildWvspData(tree.getGeometryState(), collect);
+    gui.equal(saved.geometries[id].wing.controlSurfaces.surfaces[0].name, 'Outboard flap',
+      'WVSP snapshot stores control surfaces');
+    const historical = JSON.parse(JSON.stringify(saved));
+    delete historical.geometries[id].wing.controlSurfaces;
+    gui.app.geometry.applyWvspData(historical, tree, collect);
+    gui.equal(gui.app.geometry.getWingControlSurfaceState(id).surfaces.length, 0,
+      'Historical wing without control-surface data remains loadable');
+    gui.app.geometry.applyWvspData(saved, tree, collect);
+    gui.equal(gui.app.geometry.getWingControlSurfaceState(id).surfaces[0].id, firstId,
+      'Control-surface identity survives WVSP round trip');
+  }],
+
   ['Shaded-wire preserves cap triangle fans', async (gui) => {
     const { id } = await gui.add('disk');
     const disk = await gui.validMesh(id, 'disk');

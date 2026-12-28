@@ -130,28 +130,34 @@ export const createSceneGeometry = (options) => {
 
     render.mesh.updateMatrixWorld(true);
     render.pivot.updateMatrixWorld(true);
-    const baseMeshMatrix = render.mesh.matrixWorld.clone();
-    const baseWireMatrix = render.wire?.matrixWorld.clone();
+    const sources = [
+      { mesh: render.mesh, wire: render.wire },
+      ...Array.from(render.parts?.values() ?? []).map((part) => ({ mesh: part.mesh, wire: part.wire }))
+    ];
 
     for(const sym of symMatrices) {
-      const meshClone = new THREE.Mesh(render.mesh.geometry, render.mesh.material);
-      meshClone.matrixAutoUpdate = false;
-      meshClone.userData.symmetry = true;
-      meshClone.userData.nodeId = id;
-      meshClone.matrix.copy(sym.clone().multiply(baseMeshMatrix));
-      meshClone.visible = render.mesh.visible;
-      geomGroup.add(meshClone);
-      render.symmetry.push(meshClone);
+      sources.forEach((source) => {
+        source.mesh.updateMatrixWorld(true);
+        const meshClone = new THREE.Mesh(source.mesh.geometry, source.mesh.material);
+        meshClone.name = source.mesh.name;
+        meshClone.matrixAutoUpdate = false;
+        meshClone.userData = { ...source.mesh.userData, symmetry: true, nodeId: id };
+        meshClone.matrix.copy(sym.clone().multiply(source.mesh.matrixWorld));
+        meshClone.visible = source.mesh.visible;
+        geomGroup.add(meshClone);
+        render.symmetry.push(meshClone);
 
-      if(render.wire && baseWireMatrix) {
-        const wireClone = new THREE.LineSegments(render.wire.geometry, render.wire.material);
-        wireClone.matrixAutoUpdate = false;
-        wireClone.visible = render.wire.visible;
-        wireClone.userData.nodeId = id;
-        wireClone.matrix.copy(sym.clone().multiply(baseWireMatrix));
-        geomGroup.add(wireClone);
-        render.symmetry.push(wireClone);
-      }
+        if(source.wire) {
+          source.wire.updateMatrixWorld(true);
+          const wireClone = new THREE.LineSegments(source.wire.geometry, source.wire.material);
+          wireClone.matrixAutoUpdate = false;
+          wireClone.visible = source.wire.visible;
+          wireClone.userData = { ...source.wire.userData, symmetry: true, nodeId: id };
+          wireClone.matrix.copy(sym.clone().multiply(source.wire.matrixWorld));
+          geomGroup.add(wireClone);
+          render.symmetry.push(wireClone);
+        }
+      });
 
       const sections = activeSection.cloneSectionWires(render, sym);
       if(sections) {
@@ -194,6 +200,10 @@ export const createSceneGeometry = (options) => {
       if(render.wire) {
         render.wire.position.copy(pivotOffset);
       }
+      render.parts?.forEach((part) => {
+        part.mesh.position.copy(pivotOffset);
+        part.wire?.position.copy(pivotOffset);
+      });
       if(render.sectionWires) {
         render.sectionWires.forEach((lineObj) => {
           lineObj.position.copy(pivotOffset);
@@ -285,6 +295,7 @@ export const createSceneGeometry = (options) => {
      */
     const render = {
       mesh,
+      parts: new Map(),
       group,
       pivot,
       baseMaterial,
@@ -307,6 +318,53 @@ export const createSceneGeometry = (options) => {
   };
 
   /**
+   * Replaces separately named component sub-meshes while retaining the parent
+   * transform, appearance, visibility, selection and symmetry behavior.
+   * @param {string} id Parent geometry identifier.
+   * @param {Array<{id: string; label: string; positions: Float32Array; indices: Uint32Array}>} parts
+   */
+  const updateGeometryParts = (id, parts) => {
+    withRender(id, (render) => {
+      render.parts ??= new Map();
+      render.parts.forEach((part) => {
+        render.pivot.remove(part.mesh);
+        part.mesh.geometry.dispose();
+        if(part.wire) {
+          render.pivot.remove(part.wire);
+          part.wire.geometry.dispose();
+          part.wire.material.dispose();
+        }
+      });
+      render.parts.clear();
+      parts.forEach((source) => {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(source.positions, 3));
+        geometry.setIndex(new THREE.BufferAttribute(source.indices, 1));
+        geometry.computeVertexNormals();
+        const mesh = new THREE.Mesh(geometry, render.mesh.material);
+        mesh.name = source.label;
+        mesh.userData = { nodeId: id, partId: source.id, label: source.label };
+        mesh.position.copy(render.mesh.position);
+        mesh.visible = render.mesh.visible;
+        render.pivot.add(mesh);
+
+        const wireGeometry = new THREE.WireframeGeometry(geometry);
+        const wireMaterial = new THREE.LineBasicMaterial({
+          color: new THREE.Color(render.wireColor ?? fallbackAppearance.wireColor),
+          linewidth: 1
+        });
+        const wire = new THREE.LineSegments(wireGeometry, wireMaterial);
+        wire.userData = { nodeId: id, partId: source.id };
+        wire.position.copy(render.mesh.position);
+        render.pivot.add(wire);
+        render.parts.set(source.id, { id: source.id, label: source.label, mesh, wire });
+      });
+      applyDisplayMode(render, render.displayMode ?? getDefaultDisplayMode());
+      updateCameraClippingForVisible();
+    });
+  };
+
+  /**
    * @param {string} id
    * @param {boolean} visible
    */
@@ -317,6 +375,13 @@ export const createSceneGeometry = (options) => {
         const effective = render.displayMode ?? getDefaultDisplayMode();
         render.wire.visible = visible && effective === 'shaded-wire';
       }
+      render.parts?.forEach((part) => {
+        part.mesh.visible = visible;
+        if(part.wire) {
+          const effective = render.displayMode ?? getDefaultDisplayMode();
+          part.wire.visible = visible && effective === 'shaded-wire';
+        }
+      });
       activeSection.setActiveSection(render, render.activeSectionIndex ?? null, visible && !!render.activeSectionEnabled);
       if(render.sectionBox) {
         render.sectionBox.visible = visible && (render.activeSectionBoxEnabled ?? false);
@@ -410,6 +475,11 @@ export const createSceneGeometry = (options) => {
         render.wire.geometry.dispose();
         (render.wire.material).dispose();
       }
+      render.parts?.forEach((part) => {
+        part.mesh.geometry.dispose();
+        part.wire?.geometry.dispose();
+        part.wire?.material.dispose();
+      });
       if(render.texture) {
         render.texture.dispose();
       }
@@ -467,6 +537,7 @@ export const createSceneGeometry = (options) => {
   return {
     applyXformToRender,
     updateGeometryMesh,
+    updateGeometryParts,
     updateSectionWires,
     updateSkinningGuides,
     setGeometryVisible,

@@ -27,6 +27,7 @@
 /** @typedef {import('../types.js').PropMoreParams} PropMoreParams */
 /** @typedef {import('../types.js').PropSectionState} PropSectionState */
 /** @typedef {import('../types.js').WingSectionState} WingSectionState */
+/** @typedef {import('../types.js').WingControlSurfaceState} WingControlSurfaceState */
 /** @typedef {import('../types.js').ImageGeometryData} ImageGeometryData */
 /** @typedef {import('../types.js').ExternalGeometryData} ExternalGeometryData */
 /** @typedef {import('../types.js').WingParams} WingParams */
@@ -57,6 +58,7 @@ import {
 } from './geometry-mesh-builder.js';
 import { ensureHumanDataLoaded, isHumanDataReady } from '../human-data-loader.js';
 import { formatMassValue, getSymmetryCopies, getVolumeDecimals, roundToDecimals } from '../helpers.js';
+import { WEBVSP_CONTROL_SURFACE_MESH } from './geometry-control-surfaces.js';
 
 /**
  * @typedef {ReturnType<CreateScene>} Scene
@@ -66,6 +68,7 @@ import { formatMassValue, getSymmetryCopies, getVolumeDecimals, roundToDecimals 
  * @typedef {object} StateApi
  * @property {(id: string) => WingSectionState | null} getWingSectionState
  * @property {(id: string) => { sections: AirfoilParams[] } | null} getWingAirfoilsState
+ * @property {(id: string) => WingControlSurfaceState | null} getWingControlSurfaceState
  * @property {(id: string) => XSecState | null} getFuselageXSecState
  * @property {(id: string) => RocketProfileState | null} getRocketBodyProfile
  * @property {(id: string) => HumanAnthropometricParams | null} getHumanAnthropometricParams
@@ -394,14 +397,42 @@ export const createGeometryMesh = (state, scene, stateApi) => {
     }
     meshData = buildWingMeshFromSections(wasmApi, params, sectionState, airfoils);
 
-    scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
+    const controlState = stateApi.getWingControlSurfaceState(id);
+    const hasEnabledSurfaces = controlState?.surfaces.some((surface) => surface.enabled) ?? false;
+    let renderedPositions = meshData.positions;
+    let renderedIndices = meshData.indices;
+    let massPositions = meshData.positions;
+    let massIndices = meshData.indices;
+    let renderedParts = [];
+    if(hasEnabledSurfaces && controlState) {
+      const partitioned = WEBVSP_CONTROL_SURFACE_MESH.partition({
+        loftPositions: meshData.loftPositions ?? meshData.positions,
+        sectionState,
+        controlState,
+        solid: params.solid === true
+      });
+      renderedPositions = partitioned.main.positions;
+      renderedIndices = partitioned.main.indices;
+      renderedParts = partitioned.parts.map((part) => ({
+        id: part.id,
+        label: part.label,
+        positions: part.mesh.positions,
+        indices: part.mesh.indices
+      }));
+      const combined = WEBVSP_CONTROL_SURFACE_MESH.combineMeshes([partitioned.main, ...partitioned.parts.map((part) => part.mesh)]);
+      massPositions = combined.positions;
+      massIndices = combined.indices;
+    }
+
+    scene.updateGeometryMesh(id, renderedPositions, renderedIndices);
+    scene.updateGeometryParts(id, renderedParts);
     applyGeometryAppearance(id);
     const spanDivsPerSection = sectionState.sections.length
       ? sectionState.sections.map((section) => section.sectUTess)
       : [params.spanDivs];
     const rows = buildSectionRows(meshData.loftPositions ?? meshData.positions, spanDivsPerSection);
     scene.updateSectionWires(id, rows);
-    finalizeMeshUpdate(id, meshData.positions, meshData.indices);
+    finalizeMeshUpdate(id, massPositions, massIndices);
   };
 
   /**

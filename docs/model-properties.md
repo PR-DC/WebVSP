@@ -181,6 +181,7 @@ Wing plan, panel shapes, and root-to-tip airfoils.
 | `plan` | `WingParams` | No | None listed | Plan-level tessellation and seed values. |
 | `sections` | `WingSectionState` | No | None listed | Section records in mesh order. |
 | `airfoils` | `AirfoilsState` | No | None listed | Wing airfoils indexed by the adjoining wing stations. |
+| `controlSurfaces` | `WingControlSurfaceState` | No | None listed | Separately meshed trailing-edge sub-elements and their editor state. |
 
 ## WingParams
 
@@ -315,6 +316,33 @@ Two-dimensional point in a saved profile. The interpretation depends on the prof
 | --- | --- | --- | --- | --- |
 | `x` | `number` | Yes | None listed | First profile coordinate (chordwise for an airfoil). |
 | `z` | `number` | Yes | None listed | Second profile coordinate (vertical for an airfoil). |
+
+## WingControlSurfaceState
+
+Ordered control-surface sub-elements plus the editor selection.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `surfaces` | `WingControlSurface[]` | Yes | None listed | Control surfaces in editor and export order. |
+| `activeIndex` | `number` | Yes | None listed | Zero-based selected surface, or -1 while the list is empty. Minimum -1. |
+
+## WingControlSurface
+
+A separately rendered and exported movable region cut from a wing trailing edge. Span positions are fractions of the complete modeled semispan, before symmetry. Chord fractions are the control-surface chord divided by the local wing chord.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | `string` | Yes | None listed | Stable sub-element identifier used by the editor and mesh exports. |
+| `name` | `string` | Yes | None listed | Part name shown in the editor and written to named mesh exports. |
+| `kind` | `'aileron' \| 'flap' \| 'elevator' \| 'rudder' \| 'spoiler' \| 'custom'` | Yes | None listed | Semantic surface kind; geometry is controlled by the remaining fields. |
+| `enabled` | `boolean` | Yes | None listed | Whether this surface cuts the wing and is emitted as a separate part. |
+| `spanStart` | `number` | Yes | None listed | Inboard edge as a semispan fraction. Minimum 0. Maximum 1. |
+| `spanEnd` | `number` | Yes | None listed | Outboard edge as a semispan fraction. Minimum 0. Maximum 1. |
+| `rootChordFraction` | `number` | Yes | None listed | Surface chord divided by local wing chord at the inboard edge. Greater than 0. Maximum 1. |
+| `tipChordFraction` | `number` | Yes | None listed | Surface chord divided by local wing chord at the outboard edge. Greater than 0. Maximum 1. |
+| `gapEnabled` | `boolean` | Yes | None listed | Whether to create physical clearance around the hinge and spanwise edges. |
+| `gap` | `number` | Yes | None listed | Full clearance between the surface and fixed wing, in model length units. Minimum 0. |
+| `deflection` | `number` | Yes | None listed | Rotation about the three-dimensional hinge line in degrees. Positive deflection moves a horizontal wing trailing edge downward. Minimum -90. Maximum 90. |
 
 ## FuselageGeometryData
 

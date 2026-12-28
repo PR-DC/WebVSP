@@ -434,6 +434,35 @@ export class WEBVSP_GUI {
     }, 'rendered mesh for ' + id, 10000);
   }
 
+  /**
+   * Finds open edges after welding coincident vertices across sharp faces.
+   * @param {import('three').BufferGeometry} geometry Indexed rendered geometry.
+   * @param {number} [precision] Position rounding step in model units.
+   * @returns {string[]} Noncollapsed edges used by only one triangle.
+   */
+  boundaryEdges(geometry, precision = 1.0e-5) {
+    const positions = geometry.getAttribute('position');
+    const index = geometry.getIndex();
+    const pointKey = (vertex) => [positions.getX(vertex), positions.getY(vertex), positions.getZ(vertex)]
+      .map((value) => Math.round(value / precision)).join(':');
+    const edges = new Map();
+    const addEdge = (first, second) => {
+      const ends = [pointKey(first), pointKey(second)].sort();
+      const key = ends.join('|');
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    };
+    for(let offset = 0; offset < index.count; offset += 3) {
+      const vertices = [index.getX(offset), index.getX(offset + 1), index.getX(offset + 2)];
+      addEdge(vertices[0], vertices[1]);
+      addEdge(vertices[1], vertices[2]);
+      addEdge(vertices[2], vertices[0]);
+    }
+    return Array.from(edges.entries()).filter(([key, count]) => {
+      const [first, second] = key.split('|');
+      return count === 1 && first !== second;
+    }).map(([key]) => key);
+  }
+
   /** Confirms a rendered indexed mesh contains finite coordinates and in-bounds triangles. */
   async validMesh(id, label = id) {
     const mesh = await this.mesh(id);

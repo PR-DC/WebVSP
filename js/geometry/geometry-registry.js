@@ -59,7 +59,7 @@ const geometryDefinitionInputs = [
   },
   {
     type: 'wing',
-    tabs: ['gen', 'xform', 'mass', 'sect', 'plan', 'airfoil']
+    tabs: ['gen', 'xform', 'mass', 'sect', 'plan', 'airfoil', 'control']
   },
   {
     type: 'fuselage',

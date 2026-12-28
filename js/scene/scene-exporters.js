@@ -97,6 +97,7 @@ export const createSceneExporters = ({ geomGroup, renderByNode }) => {
         group.add(clone);
       };
       addMesh(render.mesh, 0);
+      render.parts?.forEach((part) => addMesh(part.mesh, 0));
       let instanceIndex = 1;
       render.symmetry.forEach((obj) => {
         if(isExportableMesh(obj)) {

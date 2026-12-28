@@ -66,7 +66,8 @@ export const initUi = (state, geometry, scene, options) => {
     skinningUi,
     imageUi,
     anthroUi,
-    poseUi
+    poseUi,
+    controlUi
   } = editPanel;
 
   restoreTabState(state);
@@ -94,6 +95,7 @@ export const initUi = (state, geometry, scene, options) => {
     imageUi,
     anthroUi,
     poseUi,
+    controlUi,
     scene,
     {
       onStateChange: () => history?.commitNow()
@@ -165,7 +167,8 @@ export const initUi = (state, geometry, scene, options) => {
     skinningUi,
     imageUi,
     anthroUi,
-    poseUi
+    poseUi,
+    controlUi
   );
   attachFileHandlers(geometry, scene, treeApi, geomManager.collectGeometryNodes, history, options?.bridge?.file);
 

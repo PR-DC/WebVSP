@@ -13,6 +13,7 @@
 /** @typedef {import('./geometry-types.js').GeometryType} GeometryType */
 /** @typedef {import('../state.js').AppState} AppState */
 /** @typedef {typeof import('../scene/scene.js').createScene} CreateScene */
+import { WEBVSP_CONTROL_SURFACES } from './geometry-control-surface-editor.js';
 import { createGeometryState } from './geometry-state.js';
 import { createGeometryMesh } from './geometry-mesh-update.js';
 import { createGeometrySerialization } from './geometry-serialization.js';
@@ -49,9 +50,11 @@ export const createGeometry = (state, scene) => {
   };
 
   const stateApi = createGeometryState(state, scene);
+  const controlSurfaces = new WEBVSP_CONTROL_SURFACES(state, (id) => updateGeometryMesh(id));
   const meshApi = createGeometryMesh(state, scene, {
     getWingSectionState: stateApi.getWingSectionState,
     getWingAirfoilsState: stateApi.getWingAirfoilsState,
+    getWingControlSurfaceState: controlSurfaces.get.bind(controlSurfaces),
     getFuselageXSecState: stateApi.getFuselageXSecState,
     getRocketBodyProfile: stateApi.getRocketBodyProfile,
     getRocketBodyXSecState: stateApi.getRocketBodyXSecState,
@@ -418,6 +421,7 @@ export const createGeometry = (state, scene) => {
   };
 
   return {
+    controlSurfaces,
     modules: {
       state: stateApi,
       mesh: meshApi,
@@ -429,6 +433,7 @@ export const createGeometry = (state, scene) => {
     ensureXform: stateApi.ensureXform,
     getWingSectionState: stateApi.getWingSectionState,
     getWingAirfoilsState: stateApi.getWingAirfoilsState,
+    getWingControlSurfaceState: controlSurfaces.get.bind(controlSurfaces),
     getActiveWingAirfoil: stateApi.getActiveWingAirfoil,
     getFuselageDesignParams: stateApi.getFuselageDesignParams,
     getRocketBodyDesignParams: stateApi.getRocketBodyDesignParams,

@@ -32,6 +32,11 @@ export const createSceneVisibility = (options) => {
       if(render.mesh.visible) {
         meshes.push(render.mesh);
       }
+      render.parts?.forEach((part) => {
+        if(part.mesh.visible) {
+          meshes.push(part.mesh);
+        }
+      });
       render.symmetry.forEach((obj) => {
         if(obj instanceof THREE.Mesh && obj.visible) {
           meshes.push(obj);

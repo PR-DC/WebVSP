@@ -94,6 +94,7 @@ export const createSceneStats = (options) => {
     };
     getRenderByNode().forEach((render) => {
       addMesh(render.mesh);
+      render.parts?.forEach((part) => addMesh(part.mesh));
       render.symmetry.forEach((obj) => {
         if(obj instanceof THREE.Mesh) {
           addMesh(obj);

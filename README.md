@@ -88,6 +88,23 @@ In the **Geom Browser**, choose **Primitive**, pick **Box**, **Sphere**, **Cylin
 
 Project files and automation use the individual shape names. For example, a sphere uses the `sphere` type and a single positive `sphere.design.radius` in model units.
 
+### Wing control surfaces
+
+Select a wing and open **Control Surfaces**. Span limits run from 0 at the root to 1 at the tip. Set the inboard and outboard fractions of local chord measured from the trailing edge. Gap uses model length units and deflection uses degrees. Resolve overlap warnings before export. GLB retains separate named meshes. Binary STL stores triangles without part names.
+
+Renderer automation and the editor share `app.geometry.controlSurfaces`. With an existing wing ID in `wingId`, use the following operations.
+
+```js
+const controls = app.geometry.controlSurfaces;
+const flap = controls.edit(wingId, 'add', { name: 'Flap', kind: 'flap', spanStart: 0.1, spanEnd: 0.4 });
+controls.edit(wingId, 'update', { gapEnabled: true, gap: 0.02, deflection: 15 }, flap.id);
+const copy = controls.edit(wingId, 'duplicate', { name: 'Outer flap', spanStart: 0.5, spanEnd: 0.9 });
+controls.edit(wingId, 'select', {}, flap.id);
+controls.edit(wingId, 'delete', {}, copy.id);
+```
+
+Use `controls.get(wingId)` to inspect the live state and `controls.overlaps(controls.get(wingId))` to list conflicting ID pairs. Edits default to the selected surface.
+
 ### Text models and command-line previews
 
 WebVSP projects are editable JSON. Use the CLI to validate a project, render a PNG preview, export visible geometry, or evaluate user-defined fit and clearance requirements. The same commands work from a checkout and from the installed desktop executable. See the [authoring guide](docs/model-format.md), [buildability policies](docs/buildability-policy.md), and [model properties](docs/model-properties.md).

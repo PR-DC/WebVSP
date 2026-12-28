@@ -104,6 +104,11 @@ export const createSceneMaterials = (options) => {
       const wireMaterial = render.wire.material;
       wireMaterial.color.set(appearance.wireColor);
     }
+    render.parts?.forEach((part) => {
+      if(part.wire) {
+        part.wire.material.color.set(appearance.wireColor);
+      }
+    });
     if(render.wireMaterial) {
       render.wireMaterial.color.set(appearance.wireColor);
       render.wireMaterial.opacity = appearance.material.alpha;
@@ -136,6 +141,10 @@ export const createSceneMaterials = (options) => {
       if(render.wire) {
         render.wire.visible = false;
       }
+      render.parts?.forEach((part) => {
+        part.mesh.material = render.wireMaterial;
+        if(part.wire) part.wire.visible = false;
+      });
     } else if(mode === 'shaded-wire') {
       if(render.baseMaterial) {
         render.mesh.material = render.baseMaterial;
@@ -148,6 +157,10 @@ export const createSceneMaterials = (options) => {
       if(render.wire) {
         render.wire.visible = render.mesh.visible;
       }
+      render.parts?.forEach((part) => {
+        if(render.baseMaterial) part.mesh.material = render.baseMaterial;
+        if(part.wire) part.wire.visible = part.mesh.visible;
+      });
     } else {
       if(render.baseMaterial) {
         render.mesh.material = render.baseMaterial;
@@ -160,6 +173,10 @@ export const createSceneMaterials = (options) => {
       if(render.wire) {
         render.wire.visible = false;
       }
+      render.parts?.forEach((part) => {
+        if(render.baseMaterial) part.mesh.material = render.baseMaterial;
+        if(part.wire) part.wire.visible = false;
+      });
     }
     if(render.symmetry.length > 0) {
       const wireVisible = render.wire?.visible ?? false;

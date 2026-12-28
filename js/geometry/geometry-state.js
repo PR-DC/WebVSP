@@ -202,6 +202,7 @@ export const createGeometryState = (state, scene) => {
         entry.wing = {
           plan,
           sections,
+          controlSurfaces: { surfaces: [], activeIndex: -1 },
           airfoils: {
             sections: Array.from({ length: desiredCount }, () => cloneAirfoilParams(seed)),
             activeIndex: 0
@@ -225,6 +226,9 @@ export const createGeometryState = (state, scene) => {
             sections: Array.from({ length: desiredCount }, () => cloneAirfoilParams(seed)),
             activeIndex: 0
           };
+        }
+        if(!entry.wing.controlSurfaces) {
+          entry.wing.controlSurfaces = { surfaces: [], activeIndex: -1 };
         }
       }
     },

@@ -336,6 +336,10 @@ export const createScene = (options) => {
     geometry.updateGeometryMesh(...args);
     crossSection.refresh();
   };
+  const updateGeometryParts = (...args) => {
+    geometry.updateGeometryParts(...args);
+    crossSection.refresh();
+  };
   const applyXformToRender = (...args) => {
     geometry.applyXformToRender(...args);
     crossSection.refresh();
@@ -402,6 +406,7 @@ export const createScene = (options) => {
     renderFrame: frame.renderFrame,
     pickNodeId,
     updateGeometryMesh,
+    updateGeometryParts,
     updateSectionWires: geometry.updateSectionWires,
     applyXformToRender,
     setGeometryVisible,

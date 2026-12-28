@@ -50,6 +50,7 @@ import {
   setNextPropSectionId
 } from './geometry-defaults.js';
 import { getMaxPropSectionId, getMaxSectionId, getMaxXSecId } from './geometry-sections.js';
+import { WEBVSP_CONTROL_SURFACES } from './geometry-control-surface-editor.js';
 import { createPrimitiveDesign, primitiveShapes } from './geometry-primitives.js';
 import { normalizeAppearance } from './geometry-appearance.js';
 
@@ -163,17 +164,20 @@ export const createGeometrySerialization = (state, scene, deps) => {
         };
         const sections = entry.wing?.sections ?? createSectionState(plan);
         const airfoils = entry.wing?.airfoils ?? deps.normalizeWingAirfoilsState(plan, sections, null);
+        const controlSurfaces = entry.wing?.controlSurfaces ?? WEBVSP_CONTROL_SURFACES.normalize(null);
         entry.wing = {
           plan,
           sections,
-          airfoils
+          airfoils,
+          controlSurfaces
         };
         geometries[node.id] = {
           ...base,
           wing: {
             plan: cloneJson(plan),
             sections: cloneJson(sections),
-            airfoils: cloneJson(airfoils)
+            airfoils: cloneJson(airfoils),
+            controlSurfaces: cloneJson(controlSurfaces)
           }
         };
       },
@@ -187,12 +191,14 @@ export const createGeometrySerialization = (state, scene, deps) => {
         };
         const sections = geometryData?.wing?.sections ?? createSectionState(plan);
         const airfoils = deps.normalizeWingAirfoilsState(plan, sections, geometryData?.wing?.airfoils ?? null);
+        const controlSurfaces = WEBVSP_CONTROL_SURFACES.normalize(geometryData?.wing?.controlSurfaces);
         state.geometryById.set(node.id, {
           type: 'wing',
           wing: {
             plan,
             sections,
-            airfoils
+            airfoils,
+            controlSurfaces
           },
           massProps,
           xform,

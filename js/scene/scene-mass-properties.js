@@ -310,7 +310,11 @@ export const analyzeSceneMassProperties = (renderByNode, options) => {
     if(!render?.mesh.visible) {
       continue;
     }
-    const meshes = [render.mesh, ...render.symmetry.filter((object) => object instanceof THREE.Mesh && object.visible)];
+    const meshes = [
+      render.mesh,
+      ...Array.from(render.parts?.values() ?? []).map((part) => part.mesh).filter((mesh) => mesh.visible),
+      ...render.symmetry.filter((object) => object instanceof THREE.Mesh && object.visible)
+    ];
     const instances = meshes.map((mesh) => integrateMesh(mesh, scale));
     if(instances.length) {
       prepared.push({ metadata, instances });

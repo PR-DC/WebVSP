@@ -112,6 +112,7 @@
  * @property {THREE.Group} group
  * @property {THREE.Group} pivot
  * @property {THREE.Mesh} mesh
+ * @property {Map<string, GeometryRenderPart>} [parts] Separately named meshes owned by this component, such as wing control surfaces.
  * @property {THREE.MeshPhongMaterial | THREE.MeshBasicMaterial} [baseMaterial]
  * @property {THREE.MeshBasicMaterial} [wireMaterial]
  * @property {THREE.LineSegments} [wire]
@@ -134,6 +135,15 @@
  * @property {'lit' | 'unlit'} [materialMode]
  * @property {THREE.Texture | null} [texture]
  * @property {string | null} [textureSrc]
+ */
+
+/**
+ * One separately named mesh below a component's transform and appearance.
+ * @typedef {object} GeometryRenderPart
+ * @property {string} id Stable sub-element identifier.
+ * @property {string} label Exported part name.
+ * @property {THREE.Mesh} mesh Shaded or wireframe part mesh.
+ * @property {THREE.LineSegments} [wire] Optional shaded-wire overlay.
  */
 
 /**
@@ -320,6 +330,39 @@
  * @jsonConstraint sections {"minItems":2}
  * @property {number} activeIndex Zero-based section currently selected in the editor.
  * @jsonConstraint activeIndex {"type":"integer","minimum":0}
+ */
+
+/**
+ * A separately rendered and exported movable region cut from a wing trailing edge.
+ * Span positions are fractions of the complete modeled semispan, before symmetry.
+ * Chord fractions are the control-surface chord divided by the local wing chord.
+ * @typedef {object} WingControlSurface
+ * @property {string} id Stable sub-element identifier used by the editor and mesh exports.
+ * @jsonConstraint id {"minLength":1}
+ * @property {string} name Part name shown in the editor and written to named mesh exports.
+ * @property {'aileron' | 'flap' | 'elevator' | 'rudder' | 'spoiler' | 'custom'} kind Semantic surface kind; geometry is controlled by the remaining fields.
+ * @property {boolean} enabled Whether this surface cuts the wing and is emitted as a separate part.
+ * @property {number} spanStart Inboard edge as a semispan fraction.
+ * @property {number} spanEnd Outboard edge as a semispan fraction.
+ * @property {number} rootChordFraction Surface chord divided by local wing chord at the inboard edge.
+ * @property {number} tipChordFraction Surface chord divided by local wing chord at the outboard edge.
+ * @property {boolean} gapEnabled Whether to create physical clearance around the hinge and spanwise edges.
+ * @property {number} gap Full clearance between the surface and fixed wing, in model length units.
+ * @property {number} deflection Rotation about the three-dimensional hinge line in degrees. Positive deflection moves a horizontal wing trailing edge downward.
+ * @jsonConstraint spanStart {"minimum":0,"maximum":1}
+ * @jsonConstraint spanEnd {"minimum":0,"maximum":1}
+ * @jsonConstraint rootChordFraction {"exclusiveMinimum":0,"maximum":1}
+ * @jsonConstraint tipChordFraction {"exclusiveMinimum":0,"maximum":1}
+ * @jsonConstraint gap {"minimum":0}
+ * @jsonConstraint deflection {"minimum":-90,"maximum":90}
+ */
+
+/**
+ * Ordered control-surface sub-elements plus the editor selection.
+ * @typedef {object} WingControlSurfaceState
+ * @property {WingControlSurface[]} surfaces Control surfaces in editor and export order.
+ * @property {number} activeIndex Zero-based selected surface, or -1 while the list is empty.
+ * @jsonConstraint activeIndex {"type":"integer","minimum":-1}
  */
 
 /**
@@ -754,6 +797,7 @@
  * @property {WingParams} [plan] Plan-level tessellation and seed values.
  * @property {WingSectionState} [sections] Section records in mesh order.
  * @property {AirfoilsState} [airfoils] Wing airfoils indexed by the adjoining wing stations.
+ * @property {WingControlSurfaceState} [controlSurfaces] Separately meshed trailing-edge sub-elements and their editor state.
  */
 
 /**

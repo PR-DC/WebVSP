@@ -57,7 +57,7 @@ export const createSceneSelection = (options) => {
     /**
      * @type {THREE.Mesh[]}
      */
-    const meshes = [render.mesh];
+    const meshes = [render.mesh, ...Array.from(render.parts?.values() ?? []).map((part) => part.mesh)];
     for(const obj of render.symmetry) {
       if(obj instanceof THREE.Mesh) {
         meshes.push(obj);

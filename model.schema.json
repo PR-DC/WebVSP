@@ -722,6 +722,14 @@
               "$ref": "#/definitions/AirfoilsState"
             }
           ]
+        },
+        "controlSurfaces": {
+          "description": "Separately meshed trailing-edge sub-elements and their editor state.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/WingControlSurfaceState"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -1315,6 +1323,112 @@
       "required": [
         "x",
         "z"
+      ],
+      "additionalProperties": false
+    },
+    "WingControlSurfaceState": {
+      "description": "Ordered control-surface sub-elements plus the editor selection.",
+      "type": "object",
+      "properties": {
+        "surfaces": {
+          "description": "Control surfaces in editor and export order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WingControlSurface"
+          }
+        },
+        "activeIndex": {
+          "description": "Zero-based selected surface, or -1 while the list is empty.",
+          "type": "integer",
+          "minimum": -1
+        }
+      },
+      "required": [
+        "surfaces",
+        "activeIndex"
+      ],
+      "additionalProperties": false
+    },
+    "WingControlSurface": {
+      "description": "A separately rendered and exported movable region cut from a wing trailing edge. Span positions are fractions of the complete modeled semispan, before symmetry. Chord fractions are the control-surface chord divided by the local wing chord.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Stable sub-element identifier used by the editor and mesh exports.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Part name shown in the editor and written to named mesh exports.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Semantic surface kind; geometry is controlled by the remaining fields.",
+          "enum": [
+            "aileron",
+            "flap",
+            "elevator",
+            "rudder",
+            "spoiler",
+            "custom"
+          ]
+        },
+        "enabled": {
+          "description": "Whether this surface cuts the wing and is emitted as a separate part.",
+          "type": "boolean"
+        },
+        "spanStart": {
+          "description": "Inboard edge as a semispan fraction.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "spanEnd": {
+          "description": "Outboard edge as a semispan fraction.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rootChordFraction": {
+          "description": "Surface chord divided by local wing chord at the inboard edge.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "tipChordFraction": {
+          "description": "Surface chord divided by local wing chord at the outboard edge.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "gapEnabled": {
+          "description": "Whether to create physical clearance around the hinge and spanwise edges.",
+          "type": "boolean"
+        },
+        "gap": {
+          "description": "Full clearance between the surface and fixed wing, in model length units.",
+          "type": "number",
+          "minimum": 0
+        },
+        "deflection": {
+          "description": "Rotation about the three-dimensional hinge line in degrees. Positive deflection moves a horizontal wing trailing edge downward.",
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "enabled",
+        "spanStart",
+        "spanEnd",
+        "rootChordFraction",
+        "tipChordFraction",
+        "gapEnabled",
+        "gap",
+        "deflection"
       ],
       "additionalProperties": false
     },

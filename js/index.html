@@ -417,6 +417,7 @@
           <button class="editor-tab" data-tab="sect" data-i18n="editor.tab.sect">Sect</button>
           <button class="editor-tab" data-tab="plan" data-i18n="editor.tab.plan">Plan</button>
           <button class="editor-tab" data-tab="airfoil" data-i18n="editor.tab.airfoil">Airfoil</button>
+          <button class="editor-tab" data-tab="control" data-i18n="editor.tab.controlSurfaces">Control Surfaces</button>
           <button class="editor-tab" data-tab="image" data-i18n="editor.tab.image">Image</button>
         </div>
         <div class="editor-body">
@@ -1615,6 +1616,89 @@
               <label data-i18n="field.area">Area</label>
               <div class="field-output" id="plan-area">-</div>
             </div>
+          </div>
+          <div class="tab-panel" data-panel="control">
+            <div class="panel-title" data-i18n="panel.controlSurfaces">Control Surfaces</div>
+            <div class="field">
+              <label for="control-surface-select" data-i18n="field.controlSurface">Surface</label>
+              <select id="control-surface-select"></select>
+            </div>
+            <div class="section-actions">
+              <button class="geom-button" id="control-surface-add" type="button" data-i18n="action.add">Add</button>
+              <button class="geom-button" id="control-surface-duplicate" type="button" data-i18n="action.duplicate">Duplicate</button>
+              <button class="geom-button" id="control-surface-delete" type="button" data-i18n="action.delete">Delete</button>
+            </div>
+            <div id="control-surface-editor">
+              <div class="field">
+                <label for="control-surface-name" data-i18n="field.name">Name</label>
+                <input id="control-surface-name" type="text" />
+              </div>
+              <div class="field">
+                <label for="control-surface-kind" data-i18n="field.type">Type</label>
+                <select id="control-surface-kind">
+                  <option value="aileron" data-i18n="control.kind.aileron">Aileron</option>
+                  <option value="flap" data-i18n="control.kind.flap">Flap</option>
+                  <option value="elevator" data-i18n="control.kind.elevator">Elevator</option>
+                  <option value="rudder" data-i18n="control.kind.rudder">Rudder</option>
+                  <option value="spoiler" data-i18n="control.kind.spoiler">Spoiler</option>
+                  <option value="custom" data-i18n="control.kind.custom">Custom</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="control-surface-enabled" data-i18n="field.enabled">Enabled</label>
+                <input id="control-surface-enabled" type="checkbox" />
+              </div>
+              <div class="panel-title" data-i18n="panel.spanBounds">Span Bounds</div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.spanStart">Span Start</span></div>
+                <div class="slider-controls">
+                  <input id="control-span-start-range" type="range" min="0" max="1" step="0.01" />
+                  <input id="control-span-start" type="number" min="0" max="1" step="0.01" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.spanEnd">Span End</span></div>
+                <div class="slider-controls">
+                  <input id="control-span-end-range" type="range" min="0" max="1" step="0.01" />
+                  <input id="control-span-end" type="number" min="0" max="1" step="0.01" />
+                </div>
+              </div>
+              <div class="panel-title" data-i18n="panel.chordBounds">Surface Chord</div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.rootChordFraction">Root Fraction</span></div>
+                <div class="slider-controls">
+                  <input id="control-root-chord-range" type="range" min="0.01" max="1" step="0.01" />
+                  <input id="control-root-chord" type="number" min="0.001" max="1" step="0.01" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.tipChordFraction">Tip Fraction</span></div>
+                <div class="slider-controls">
+                  <input id="control-tip-chord-range" type="range" min="0.01" max="1" step="0.01" />
+                  <input id="control-tip-chord" type="number" min="0.001" max="1" step="0.01" />
+                </div>
+              </div>
+              <div class="panel-title" data-i18n="panel.hingeAndGap">Hinge &amp; Gap</div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.deflection">Deflection</span></div>
+                <div class="slider-controls">
+                  <input id="control-deflection-range" type="range" min="-90" max="90" step="1" />
+                  <input id="control-deflection" type="number" min="-90" max="90" step="1" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="control-gap-enabled" data-i18n="field.enableGap">Enable Gap</label>
+                <input id="control-gap-enabled" type="checkbox" />
+              </div>
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.gap">Gap</span></div>
+                <div class="slider-controls">
+                  <input id="control-gap-range" type="range" min="0" max="1" step="0.01" />
+                  <input id="control-gap" type="number" min="0" step="any" />
+                </div>
+              </div>
+            </div>
+            <div class="field-output" id="control-surface-status" role="status"></div>
           </div>
           <div class="tab-panel" data-panel="sect">
             <div class="panel-title" data-i18n="panel.sections">Sections</div>
