@@ -19,7 +19,7 @@ export class WEBVSP_PREVIEW_HOST {
    * @param {import('./types.js').WvspFile} snapshot Project to render.
    * @param {{format: 'png' | 'stl' | 'glb' | 'report' | 'buildability', width?: number, height?: number,
    *   axis?: string | null, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
-   *   policy?: object, out?: string}} options Output request.
+   *   policy?: object, csv?: boolean, decimalComma?: boolean, includeHidden?: boolean, out?: string}} options Output request.
    * @returns {Promise<unknown>}
    */
   static async render(app, snapshot, options) {
@@ -49,6 +49,7 @@ export class WEBVSP_PREVIEW_HOST {
           .then(() => win.webContents.executeJavaScript(
             `window.webvspProjectOutput(JSON.parse(${JSON.stringify(JSON.stringify(snapshot))}), ${JSON.stringify({
               format, width, height, axis, scale: options.scale, targetMass: options.targetMass,
+              csv: options.csv, decimalComma: options.decimalComma, includeHidden: options.includeHidden,
               componentIds: options.componentIds, policy: options.policy
             })})`
           )),
@@ -60,11 +61,11 @@ export class WEBVSP_PREVIEW_HOST {
         })
       ]);
       if(format === 'report' || format === 'buildability') {
-        if(!output || typeof output !== 'object') {
+        if(!output || typeof output !== (options.csv ? 'string' : 'object')) {
           throw new Error(`WebVSP could not produce a ${format} report.`);
         }
         if(out) {
-          await writeFile(out, JSON.stringify(output, null, 2) + '\n');
+          await writeFile(out, options.csv ? output : JSON.stringify(output, null, 2) + '\n');
         }
         return output;
       }

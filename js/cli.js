@@ -29,7 +29,7 @@ export class WEBVSP_CLI {
     '                 [--width <pixels>] [--height <pixels>]',
     '  webvsp export <model.wvsp> --format stl|glb [--scale <output-units-per-unit>] [--out <mesh>]',
     '  webvsp analyze <model.wvsp> [--scale <output-units-per-unit>]',
-    '                 [--components <id,id,...>] [--out <report.json>]',
+    '                 [--all] [--components <id,id,...>] [--format json|csv] [--decimal-comma] [--out <report>]',
     '  webvsp buildability <model.wvsp> --policy <requirements.json>',
     '                 [--scale <output-units-per-unit>] [--out <report.json>]'
   ].join('\n');
@@ -72,7 +72,11 @@ export class WEBVSP_CLI {
           effectiveVisible,
           childIds: node.children.map(({ id }) => id),
           ...(massProps ? {
-            massMode: massProps.shell ? 'shell' : 'solid',
+            massMode: massProps.construction ?? (massProps.shell ? 'shell' : 'auto'),
+            massSource: massProps.massSource ?? (massProps.shell ? 'area' : 'density'),
+            shellThickness: massProps.shellThickness ?? 0,
+            usePreset: massProps.usePreset ?? false,
+            assignedMass: massProps.assignedMass ?? 0,
             density: massProps.density,
             surfaceDensity: massProps.massArea,
             pointMass: massProps.pointMass
@@ -140,7 +144,8 @@ export class WEBVSP_CLI {
               width: { type: 'string', default: '1200' }, height: { type: 'string', default: '800' } }
           : format === 'stl' || format === 'glb' ? { out: { type: 'string' }, scale: { type: 'string' } }
             : format === 'report'
-              ? { out: { type: 'string' }, scale: { type: 'string' }, components: { type: 'string' } }
+              ? { out: { type: 'string' }, scale: { type: 'string' }, components: { type: 'string' },
+                format: { type: 'string' }, all: { type: 'boolean' }, 'decimal-comma': { type: 'boolean' } }
               : format === 'buildability'
                 ? { out: { type: 'string' }, scale: { type: 'string' }, policy: { type: 'string' } }
               : { json: { type: 'boolean' }, out: { type: 'string' } }
@@ -161,7 +166,7 @@ export class WEBVSP_CLI {
       } else if(format === 'report' || format === 'buildability') {
         options = {
           format,
-          ...(values.out !== undefined ? { out: this.outputPath(input, values.out, '.json') } : {})
+          ...(values.out !== undefined ? { out: this.outputPath(input, values.out, values.format === 'csv' ? '.csv' : '.json') } : {})
         };
       } else if(operation === 'list-components' && values.out !== undefined) {
         componentListPath = this.outputPath(input, values.out, '.json');
@@ -190,6 +195,12 @@ export class WEBVSP_CLI {
         }
       }
       if(format === 'report') {
+        if(!['json', 'csv'].includes(values.format ?? 'json')) {
+          throw new Error('Analysis format must be json or csv.');
+        }
+        options.csv = values.format === 'csv';
+        options.decimalComma = values['decimal-comma'];
+        options.includeHidden = values.all;
         if(values.components !== undefined) {
           const componentIds = [...new Set(values.components.split(',').map((value) => value.trim()).filter(Boolean))];
           if(!componentIds.length) {
@@ -274,6 +285,15 @@ export class WEBVSP_CLI {
             if(options.scale !== undefined) {
               outputArgs.push('--scale', String(options.scale));
             }
+            if(options.csv) {
+              outputArgs.push('--format', 'csv');
+            }
+            if(options.decimalComma) {
+              outputArgs.push('--decimal-comma');
+            }
+            if(options.includeHidden) {
+              outputArgs.push('--all');
+            }
             if(options.componentIds?.length) {
               outputArgs.push('--components', options.componentIds.join(','));
             }
@@ -287,7 +307,7 @@ export class WEBVSP_CLI {
         }
         const output = await render(snapshot, options);
         if(['report', 'buildability'].includes(options.format) && !options.out) {
-          console.log(JSON.stringify(output, null, 2));
+          console.log(options.csv ? output.trimEnd() : JSON.stringify(output, null, 2));
         } else {
           console.log(options.out);
         }

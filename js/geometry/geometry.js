@@ -487,6 +487,7 @@ class WEBVSP_GEOMETRY_FACTORY {
       updateGeometryMesh,
       getAppearance: stateApi.getAppearance,
       normalizeAppearanceState: stateApi.normalizeAppearanceState,
+      refreshMass: meshApi.refreshMass,
       getMassProps: stateApi.getMassProps,
       normalizeMassProps: stateApi.normalizeMassProps,
       setAppearance,

@@ -131,13 +131,17 @@ export const editorTests = [
     const { id } = await gui.add('box');
     gui.tab('mass');
     const read = () => gui.app.geometry.getMassProps(id);
-    for(const [field, key, value] of [['density', 'density', 1.25], ['priority', 'priority', 3], ['area', 'massArea', 0.2]]) {
+    for(const [field, key, value] of [['density', 'density', 1.25], ['priority', 'priority', 3]]) {
       gui.enter('#mass-' + field, value);
       gui.closeTo(read()[key], value, 'Mass ' + field);
     }
     const originalShell = read().shell;
-    gui.click('#mass-shell');
+    gui.choose('#mass-construction', 'shell');
+    gui.choose('#mass-source', 'area');
+    gui.enter('#mass-area', 0.2);
+    gui.closeTo(read().massArea, 0.2, 'Mass per area');
     gui.equal(read().shell, !originalShell, 'Include thin shell');
+    gui.choose('#mass-construction', 'specified');
     for(const [field, key] of [
       ['point', 'pointMass'], ['cg-x', 'cgX'], ['cg-y', 'cgY'], ['cg-z', 'cgZ'],
       ...['ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz'].map((entry) => [entry, entry])

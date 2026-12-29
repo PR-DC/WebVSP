@@ -38,6 +38,9 @@ class WEBVSP_SCENE_VISIBILITY {
        */
       const meshes = [];
       renderByNode.forEach((render) => {
+        if(!render.mesh.geometry.getAttribute('position')?.count) {
+          return;
+        }
         if(render.mesh.visible) {
           meshes.push(render.mesh);
         }

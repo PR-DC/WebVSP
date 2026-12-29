@@ -305,6 +305,7 @@ export class WEBVSP_MAIN {
     ipcMain.handle('file:save-wvsp', (event, payload) => this.saveWvsp(event, payload));
     ipcMain.handle('file:load-wvsp', (event) => this.loadWvsp(event));
     ipcMain.handle('file:export-stl', (event, payload) => this.exportBinary(event, payload, 'STL', 'stl'));
+    ipcMain.handle('file:export-csv', (event, payload) => this.exportBinary(event, payload, 'CSV', 'csv'));
     ipcMain.handle('file:export-glb', (event, payload) => this.exportBinary(event, payload, 'GLB', 'glb'));
     ipcMain.handle('app:get-info', () => ({
       name: this.electron.getName(),
@@ -433,8 +434,8 @@ export class WEBVSP_MAIN {
    * Prompts for an export path and writes binary geometry data.
    * @param {IpcMainInvokeEvent} _event Electron IPC invocation event.
    * @param {ArrayBuffer} payload Binary export contents.
-   * @param {'STL' | 'GLB'} format Display name for the export format.
-   * @param {'stl' | 'glb'} extension File extension for the export format.
+   * @param {'STL' | 'GLB' | 'CSV'} format Display name for the export format.
+   * @param {'stl' | 'glb' | 'csv'} extension File extension for the export format.
    * @returns {Promise<FileResult>} File-operation result.
    */
   async exportBinary(

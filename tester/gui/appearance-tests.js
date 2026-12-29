@@ -65,6 +65,330 @@ class WEBVSP_APPEARANCE_TESTS {
 const { settleCamera, projectScenePoint, assertRightDialogClearance } = WEBVSP_APPEARANCE_TESTS;
 
 export const appearanceTests = [
+  ['CoG shell equivalence, legacy mass per area and physical versus output scaling', async (gui) => {
+    const { commands } = gui.app;
+    const row = (id, scale = 1) => commands.analyzeMassProperties({ componentIds: [id], scale }).components[0];
+    const match = (sheet, solid) => {
+      gui.closeTo(sheet.mass, solid.mass, 'Matching material volume', 1e-7);
+      const values = Object.values(solid.inertiaAtCenterOfMass);
+      Object.values(sheet.inertiaAtCenterOfMass).forEach((v, i) => gui.closeTo(v, values[i], 'Matching inertia ' + i, 1e-6));
+    };
+    const disk = await gui.add('disk');
+    gui.tab('design');
+    gui.enter('#design-disk-diameter', 2);
+    gui.tab('mass');
+    gui.enter('#mass-thickness', 0.125);
+    const cylinder = await gui.add('cylinder');
+    gui.tab('design');
+    gui.enter('#design-cylinder-diameter', 2);
+    gui.enter('#design-cylinder-length', 0.125);
+    match(row(disk.id), row(cylinder.id));
+    const box = await gui.add('box');
+    gui.tab('design');
+    gui.enter('#design-box-length', 2);
+    gui.enter('#design-box-breadth', 0.125);
+    gui.enter('#design-box-height', 1);
+    const { id } = await gui.add('plane');
+    gui.tab('design');
+    gui.enter('#design-plane-width', 2);
+    gui.enter('#design-plane-height', 1);
+    gui.tab('mass');
+    gui.enter('#mass-thickness', 0.125);
+    const first = row(id);
+    match(first, row(box.id));
+    gui.tab('xform');
+    gui.enter('#xform-scale', 2);
+    gui.closeTo(row(id).mass, first.mass * 8, 'Volume density scales as length cubed');
+    gui.closeTo(row(id).inertiaAtCenterOfMass.ixx, first.inertiaAtCenterOfMass.ixx * 32, 'Physical scaling of inertia');
+    gui.closeTo(row(id, 0.5).mass, first.mass * 8, 'Output conversion keeps mass fixed');
+    gui.closeTo(row(id, 0.5).inertiaAtCenterOfMass.ixx, first.inertiaAtCenterOfMass.ixx * 8, 'Output conversion of inertia');
+    gui.enter('#xform-zrot', 90);
+    gui.closeTo(row(id).inertiaAtCenterOfMass.iyy, first.inertiaAtCenterOfMass.ixx * 32, 'Rotated tensor');
+    gui.enter('#xform-yloc', 5);
+    gui.click('#sym-xz');
+    gui.closeTo(row(id).centerOfMass[1], 0, 'Mirror center');
+    gui.closeTo(row(id).mass, first.mass * 16, 'Mirrored material');
+    const old = commands.getSnapshot();
+    const props = old.geometries[id].massProps;
+    delete old.massSettings;
+    delete props.construction;
+    delete props.shellThickness;
+    delete props.massSource;
+    props.shell = true;
+    props.massArea = 3;
+    commands.applySnapshot(old);
+    gui.closeTo(row(id).mass, 48, 'Legacy area rate persists across symmetry and scale');
+    gui.ok(row(id).issues.includes('thickness'), 'Surface-only inertia remains partial');
+    commands.setComponentMassSettings(id, { shellThickness: 0.1 });
+    gui.ok(row(id).complete && row(id).mass === 48, 'Giving the old skin a gauge preserves mass');
+    commands.setComponentMassSettings(id, { massSource: 'assigned', assignedMass: 8 });
+    gui.closeTo(row(id).mass, 8, 'Assignment shared across mirrored copies');
+  }],
+  ['CoG finite plate, a separate load and CSV parallel-axis terms', async (gui) => {
+    const { commands, scene } = gui.app;
+    const { id } = await gui.add('plane');
+    gui.tab('design');
+    gui.enter('#design-plane-width', 2);
+    gui.enter('#design-plane-height', 1);
+    gui.tab('mass');
+    const plate = () => commands.analyzeMassProperties({ componentIds: [id], scale: 1 }).components[0];
+    gui.ok(!plate().complete && plate().centerOfMass === null, 'Zero default leaves unassigned skins unresolved');
+    gui.click('#cog-toggle');
+    try {
+      gui.click('#cog-export');
+      const partial = new TextDecoder().decode(await gui.artifact('csv'));
+      gui.equal(partial.match(/PARTIAL/g)?.length, 2, 'Component and total both flagged');
+      gui.click('#cog-issues button');
+      gui.click('[data-panel="mass"] details.mass-details summary');
+      for(const unit of ['model', 'cm', 'in', 'ft', 'mm', 'm']) gui.choose('#mass-length-unit', unit);
+      for(const unit of ['model', 'g', 'lbm', 'kg']) gui.choose('#mass-mass-unit', unit);
+      gui.enter('#mass-material', 'Al');
+      gui.enter('#mass-project-density', 2700);
+      gui.enter('#mass-project-thickness', 0.002);
+      gui.equal(plate().mass, 0, 'A project preset never applies implicitly');
+      gui.click('#mass-preset');
+      gui.closeTo(plate().mass, 10.8, 'Density times area times thickness');
+      gui.closeTo(plate().inertiaAtCenterOfMass.ixx, 0.9000036, 'Through-thickness term', 1e-9);
+      gui.choose('#mass-length-unit', 'mm');
+      gui.closeTo(plate().mass, 10.8e-9, 'Preset SI density conversion', 1e-16);
+      gui.choose('#mass-length-unit', 'm');
+      gui.click('#mass-preset');
+      gui.enter('#mass-density', 2700);
+      gui.enter('#mass-thickness', 0.002);
+      for(const ref of ['outer', 'inner']) {
+        gui.choose('#mass-reference', ref);
+        const y = plate().centerOfMass[1];
+        gui.closeTo(Math.abs(y), 0.001, 'Offset by half the gauge', 1e-9);
+        gui.click('#mass-flip');
+        gui.closeTo(plate().centerOfMass[1], -y, 'Flip local normal', 1e-9);
+      }
+      gui.choose('#mass-reference', 'mid');
+      for(const axis of ['y', 'z', 'x']) gui.choose('#mass-taper', axis);
+      gui.enter('#mass-end', 0.004);
+      gui.closeTo(plate().mass, 16.2, 'Linearly varying gauge');
+      gui.closeTo(plate().centerOfMass[0], 1 / 9, 'Tapered centroid');
+      gui.choose('#mass-taper', 'none');
+      gui.choose('#mass-source', 'assigned');
+      gui.enter('#mass-assigned', 11);
+      gui.closeTo(plate().mass, 11, 'Fixed distributed mass');
+      gui.choose('#mass-source', 'density');
+      gui.choose('#mass-construction', 'excluded');
+      gui.equal(plate().mass, 0, 'Explicit exclusion');
+      gui.choose('#mass-construction', 'solid');
+      gui.ok(plate().issues.includes('closure'), 'Open sheet cannot be a filled solid');
+      gui.choose('#mass-construction', 'auto');
+      gui.click('#cog-load');
+      gui.enter('#mass-point', 1.2);
+      gui.enter('#mass-cg-x', 2);
+      gui.enter('#mass-cg-y', 1);
+      gui.enter('#mass-cg-z', 0.5);
+      gui.enter('#mass-ixx', 1);
+      gui.ok(!commands.analyzeMassProperties().total.complete, 'Nonphysical tensor flagged');
+      gui.enter('#mass-ixx', 0);
+      const snapshot = commands.getSnapshot();
+      commands.applySnapshot(snapshot);
+      scene.renderFrame();
+      const report = commands.analyzeMassProperties({ scale: 1, includeHidden: true });
+      gui.ok(report.total.complete, 'Complete after reload');
+      gui.closeTo(report.total.mass, 12, 'Total mass');
+      const expected = [2.2500036, 9.09, 9.0000036, -2.16, -1.08, -0.54];
+      Object.values(report.total.inertiaAtCenterOfMass).forEach((v, i) => gui.closeTo(v, expected[i], 'Tensor ' + i, 1e-8));
+      gui.closeTo(scene.modules.cog.overlay.children[0].position.x, 0.2, 'Transformed point and plate CoG');
+      gui.click('#cog-export');
+      const rows = new TextDecoder().decode(await gui.artifact('csv')).trim().split('\r\n').map((line) => line.split(','));
+      gui.ok(rows.every((row) => row.length === 47), 'Stable CSV columns');
+      gui.equal(rows[3][0], 'MODEL', 'Complete-model row');
+      gui.equal(rows[0][23], 'at_model_cg_I_xx_kg_m2', 'Unit and reference');
+      for(const [i, column] of [23, 24, 25, 32, 33, 34].entries()) {
+        gui.closeTo(Number(rows[3][column]), expected[i], 'Combined CSV tensor ' + column, 1e-8);
+      }
+      gui.choose('#cog-scope', 'individual');
+      for(const row of report.components) {
+        gui.choose('#cog-component', row.id);
+        gui.closeTo(Number(gui.find('#cog-results output').value), row.mass, 'Individual load or plate');
+      }
+      gui.choose('#cog-scope', 'selected');
+      if(!gui.find('#cog-selection input[value="' + id + '"]').checked) {
+        gui.click('#cog-selection input[value="' + id + '"]');
+      }
+      gui.enter('#cog-thickness', 0.003);
+      gui.click('#cog-apply');
+      gui.closeTo(plate().mass, 16.2, 'Bulk thickness');
+      commands.undo();
+      gui.closeTo(plate().mass, 10.8, 'Undo restores previous gauge');
+      commands.redo();
+      gui.closeTo(plate().mass, 16.2, 'Redo restores bulk thickness');
+      scene.renderFrame();
+      gui.click('#cog-comma');
+      gui.click('#cog-export-selection');
+      const selected = new TextDecoder().decode(await gui.artifact('csv'));
+      gui.ok(selected.includes('SELECTION;') && selected.includes('16,2'), 'Selection CSV with decimal commas');
+      gui.click('#cog-comma');
+      gui.choose('#cog-scope', 'model');
+    } finally {
+      gui.click('#cog-close');
+    }
+  }],
+  ['CoG wall material, blade-only area and independent wing control skins', async (gui) => {
+    const { commands } = gui.app;
+    const row = (id) => commands.analyzeMassProperties({ componentIds: [id], scale: 1 }).components[0];
+    const rocket = await gui.add('rocket-body');
+    const closed = row(rocket.id);
+    gui.tab('design');
+    gui.choose('#rocket-end-cap', 'open');
+    const open = row(rocket.id);
+    gui.ok(closed.enclosedVolume > closed.materialVolume, 'Rocket distinguishes envelope from wall material');
+    gui.ok(closed.complete && open.complete && closed.mass > open.mass && open.mass > 0, 'Closed material volumes');
+    const body = await gui.add('fuselage');
+    gui.tab('design');
+    gui.choose('#fuselage-surface-type', 'thin');
+    gui.equal(row(body.id).mass, 0, 'Unset station thickness is never a solid');
+    gui.tab('mass');
+    gui.enter('#mass-stations', 0.01);
+    gui.click('#mass-apply-stations');
+    gui.ok(row(body.id).complete && row(body.id).mass > 0 && row(body.id).mass < 3, 'Use true wall volume');
+    const prop = await gui.add('prop');
+    gui.tab('mass');
+    gui.enter('#mass-thickness', 0.02);
+    const blades = row(prop.id);
+    gui.tab('design');
+    gui.choose('#prop-mode', 'both');
+    gui.closeTo(row(prop.id).mass, blades.mass, 'Display disk excluded');
+    gui.choose('#prop-mode', 'disk');
+    gui.equal(row(prop.id).mass, 0, 'Proxy only');
+    const wing = await gui.add('wing');
+    gui.tab('plan');
+    gui.click('#plan-solid');
+    gui.tab('control');
+    gui.click('#control-surface-add');
+    gui.ok(row(wing.id).mesh.watertight, 'Solid wing and cut faces close independently');
+    gui.tab('mass');
+    gui.choose('#mass-construction', 'shell');
+    gui.enter('#mass-thickness', 0.01);
+    const uniform = row(wing.id);
+    gui.tab('control');
+    gui.enter('#control-thickness', 0.02);
+    const heavier = row(wing.id);
+    gui.ok(heavier.mass > uniform.mass && heavier.thickness === null, 'Moving surface skin override');
+    gui.enter('#control-deflection', 25);
+    gui.closeTo(row(wing.id).mass, heavier.mass, 'Deflection preserves mass', 1e-5);
+    gui.ok(Math.abs(row(wing.id).centerOfMass[2] - heavier.centerOfMass[2]) > 1e-5, 'Deflected material follows its part');
+    gui.enter('#control-thickness', 0);
+    gui.tab('mass');
+    gui.choose('#mass-taper', 'x');
+    gui.enter('#mass-end', 0.03);
+    const tapered = row(wing.id);
+    gui.tab('control');
+    gui.enter('#control-deflection', 0);
+    gui.closeTo(row(wing.id).mass, tapered.mass, 'Tapered gauge moves with the flap', 1e-5);
+  }],
+  ['CoG toolbar shows individual, checked and complete model centers in both projections', async (gui) => {
+    const { scene, commands } = gui.app;
+    const markers = scene.modules.cog.overlay.children;
+    const original = scene.controls.object.isPerspectiveCamera ? 'perspective' : 'orthographic';
+    const checkCenter = (mass, x) => {
+      scene.renderFrame();
+      gui.equal(markers.length, 1, 'One combined marker');
+      gui.closeTo(markers[0].position.x, x, 'Marker X');
+      const values = [...document.querySelectorAll('#cog-results output')].map((output) => Number(output.value));
+      gui.closeTo(values[0], mass, 'Displayed mass');
+      gui.closeTo(values[1], x, 'Displayed X');
+    };
+    gui.click('#cog-toggle');
+    try {
+      gui.equal(markers.length, 0, 'Empty scene has no marker');
+      const a = await gui.add('box');
+      const b = await gui.add('box');
+      gui.tab('xform');
+      gui.enter('#xform-xloc', 10);
+      gui.tab('mass');
+      gui.enter('#mass-density', 3);
+      checkCenter(420, 10);
+      const c = await gui.add('box');
+      gui.tab('xform');
+      gui.enter('#xform-xloc', 30);
+      gui.click(gui.row(c.id) + ' .tree-visibility');
+      checkCenter(525, 14.5);
+      gui.closeTo(commands.analyzeMassProperties({ scale: 1 }).total.mass, 420, 'Visible-only report');
+      gui.click(gui.row(b.id));
+      gui.choose('#cog-scope', 'selected');
+      checkCenter(315, 12.5);
+      const check = (id) => gui.click('#cog-selection input[value="' + CSS.escape(id) + '"]');
+      check(a.id);
+      checkCenter(420, 10);
+      check(b.id);
+      checkCenter(105, 2.5);
+      check(a.id);
+      gui.equal(markers.length, 0, 'Clearing the checklist does not show a whole-model marker');
+      gui.choose('#cog-scope', 'individual');
+      gui.choose('#cog-component', '');
+      gui.equal(markers.length, 3, 'One center per component');
+      for(const [index, component] of [a, b, c].entries()) {
+        gui.choose('#cog-component', component.id);
+        checkCenter([105, 315, 105][index], [2.5, 12.5, 32.5][index]);
+      }
+      gui.choose('#cog-scope', 'model');
+      for(const mode of ['perspective', 'orthographic']) {
+        commands.setCameraMode(mode);
+        gui.click('#view-fit');
+        checkCenter(525, 14.5);
+        const camera = scene.controls.object;
+        const marker = markers[0];
+        const depth = camera.isPerspectiveCamera ? -marker.position.clone().applyMatrix4(camera.matrixWorldInverse).z : 1;
+        const radius = marker.scale.x * camera.projectionMatrix.elements[5] * scene.renderer.domElement.clientHeight / (2 * depth);
+        gui.closeTo(radius, 7, mode + ' marker radius in CSS pixels');
+        gui.closeTo(marker.quaternion.angleTo(camera.quaternion), 0, 'Marker faces the camera');
+      }
+      gui.click('#cog-close');
+      gui.equal(markers.length, 0, 'Close removes all annotations');
+      gui.equal(gui.find('#cog-toggle').getAttribute('aria-pressed'), 'false', 'Toggle is released');
+    } finally {
+      if(gui.find('#cog-panel')) gui.click('#cog-close');
+      commands.setCameraMode(original);
+      gui.click('#view-reset');
+    }
+  }],
+
+  ['CoG follows shell density, symmetry and a single transformed point mass', async (gui) => {
+    const { scene, commands } = gui.app;
+    const { id } = await gui.add('box');
+    gui.tab('xform');
+    gui.enter('#xform-yloc', 4);
+    gui.click('#sym-xz');
+    gui.tab('mass');
+    gui.click('#cog-toggle');
+    try {
+      gui.choose('#cog-scope', 'model');
+      const markers = scene.modules.cog.overlay.children;
+      gui.closeTo(markers[0].position.y, 0, 'Symmetric distributed mass');
+      gui.enter('#mass-density', 0);
+      scene.renderFrame();
+      gui.equal(markers.length, 0, 'Zero mass has no defined center');
+      gui.enter('#mass-point', 2);
+      gui.enter('#mass-cg-x', 1);
+      gui.tab('xform');
+      gui.enter('#xform-zrot', 90);
+      scene.renderFrame();
+      gui.closeTo(markers[0].position.y, 5, 'Point follows component rotation and translation');
+      gui.tab('mass');
+      gui.choose('#mass-construction', 'shell');
+      gui.choose('#mass-source', 'area');
+      gui.enter('#mass-area', 0.5);
+      scene.renderFrame();
+      const mass = 2 * (5 * 7 + 5 * 3 + 7 * 3) + 2;
+      gui.closeTo(markers[0].position.y, 10 / mass, 'Shell and single point center');
+      const report = commands.analyzeMassProperties({ componentIds: [id], scale: 0.01 });
+      gui.closeTo(report.total.mass, mass, 'Symmetry does not duplicate the point');
+      gui.closeTo(report.total.centerOfMass[1], 0.1 / mass, 'Scaled analysis agrees with marker');
+      gui.closeTo(Number(gui.find('#mass-output').value), mass, 'Mass tab agrees with marker');
+      await gui.clear();
+      scene.renderFrame();
+      gui.equal(markers.length, 0, 'Deleting the component clears the display');
+    } finally {
+      gui.click('#cog-toggle');
+    }
+  }],
+
   ['Small part zoom follows the pointer and the grid adapts in both projections', async (gui) => {
     await gui.add('box');
     const { id } = await gui.add('sphere');

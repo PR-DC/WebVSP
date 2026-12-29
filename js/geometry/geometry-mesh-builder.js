@@ -303,9 +303,12 @@ class WEBVSP_GEOMETRY_MESH_BUILDER {
       spanDivs,
       params.solid === true
     );
+    const intervals = spanDivs.reduce((sum, count) => sum + count, 0);
+    const columns = mesh.loftVertexCount / (intervals + 1);
     return {
       positions: mesh.positions,
       indices: mesh.indices,
+      skinIndexCount: params.solid ? intervals * (columns - 1) * 6 : mesh.indices.length,
       loftPositions: mesh.loftVertexCount > 0
         ? mesh.positions.slice(0, mesh.loftVertexCount * 3)
         : mesh.positions
@@ -379,9 +382,13 @@ class WEBVSP_GEOMETRY_MESH_BUILDER {
       solid
     );
 
+    const rows = spanDivs.reduce((sum, n) => sum + n, 1);
+    const columns = mesh.loftVertexCount / rows;
     return {
       positions: mesh.positions,
       indices: mesh.indices,
+      wallLayout: design.surfaceType === 'thin' ? { rows, columns, interleaved: false } : null,
+      skinIndexCount: (rows - 1) * (columns - 1) * 6,
       loftPositions: mesh.loftVertexCount > 0
         ? mesh.positions.slice(0, mesh.loftVertexCount * 3)
         : mesh.positions,
@@ -395,7 +402,8 @@ class WEBVSP_GEOMETRY_MESH_BUILDER {
    * @param {WasmApi} wasmApi WebAssembly API.
    * @param {RocketBodyDesignParams} design Rocket settings.
    * @param {RocketProfileState} profile Axial rocket profile.
-   * @returns {{positions: Float32Array; indices: Uint32Array}}
+   * @returns {{positions: Float32Array; indices: Uint32Array;
+   *   wallLayout: {rows:number, columns:number, interleaved:boolean} | null}} Mesh and exterior station layout.
    */
   static buildRocketBodyMesh(wasmApi, design, profile) {
     const bodyStations = profile.stations;
@@ -558,7 +566,7 @@ class WEBVSP_GEOMETRY_MESH_BUILDER {
       stationParams[stationBase + 4] = 1;
     });
     const filePointsArray = new Float32Array(filePoints);
-    return wasmApi.generate_rocket_body_sections(
+    const mesh = wasmApi.generate_rocket_body_sections(
       types,
       shapeParams,
       stationParams,
@@ -570,6 +578,11 @@ class WEBVSP_GEOMETRY_MESH_BUILDER {
       new Float32Array(profilePoints),
       profilePointCounts
     );
+    const hollow = stations.some((station) => station.thickness > 0);
+    return {
+      ...mesh,
+      wallLayout: hollow ? { rows: stations.length, columns: chordDivs + 1, interleaved: true } : null
+    };
   }
 
   /**
@@ -1105,6 +1118,9 @@ class WEBVSP_GEOMETRY_MESH_BUILDER {
     return {
       positions: mesh.positions,
       indices: mesh.indices,
+      // The actuator disk is appended after all blade faces by the WASM generator.
+      physicalIndexCount: mesh.indices.length - (design.propMode === 'both'
+        ? wasmApi.generate_disk_mesh(design.diameter).indices.length : 0),
       // Section wires follow the original rows, before the shading copies and optional disk.
       loftPositions: mesh.positions.subarray(0, mesh.loftVertexCount * 3)
     };

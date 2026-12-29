@@ -92,7 +92,8 @@ class WEBVSP_SCENE_EXPORTERS {
          * @param {number} instanceIndex
          */
         const addMesh = (mesh, instanceIndex) => {
-          if(!mesh.visible) {
+          // A specified load can have a transform and no triangle geometry.
+          if(!mesh.visible || !mesh.geometry.getAttribute('position')?.count) {
             return;
           }
           mesh.updateMatrixWorld(true);

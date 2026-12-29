@@ -16,6 +16,7 @@ Versioned WebVSP project. The geometry tree provides hierarchy, names, visibilit
 | `tree` | `GeometryState` | Yes | None listed | Hierarchy and editor metadata for the project. |
 | `geometries` | `Record<string, WvspGeometryData>` | Yes | None listed | Component parameter records keyed by the matching tree-node ID. |
 | `displayMode` | `DisplayMode` | No | None listed | Overall drawing mode used when a tree node and its ancestors inherit. |
+| `massSettings` | `MassSettings` | No | None listed | Project units and optional skin preset. |
 | `exportScale` | `number` | No | None listed | Output coordinate units represented by one model length unit in mesh exports and physical-property reports. Greater than 0. |
 
 ## GeometryState
@@ -150,26 +151,35 @@ Red, green, and blue channels in the normalized 0 to 1 RGB range.
 
 ## MassProps
 
-Component mass inputs and cached geometry measurements. Use consistent length and mass units across components.
+Component mass inputs and cached geometry measurements. The six local inertia entries are used only in specified mode. Off-diagonal values are signed tensor entries.
 
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `density` | `number` | Yes | `1` | Mass per unit volume for solid geometry. |
+| `construction` | `'auto' \| 'solid' \| 'shell' \| 'specified' \| 'excluded'` | No | `"auto"` | Recommended by geometry by default. Specified uses pointMass and the local centroidal tensor alone. |
+| `massSource` | `'density' \| 'area' \| 'assigned'` | No | `"density"` | Distributed mass from density (default), mass per area or assigned mass. |
+| `assignedMass` | `number` | No | `0` | Total distributed mass over all copies, excluding the point. Defaults to zero. Minimum 0. |
+| `shellThickness` | `number` | No | `0` | Local shell thickness before scaling. Zero (default) is unset. Minimum 0. |
+| `usePreset` | `boolean` | No | `false` | Use project shell thickness and density. Defaults to false. |
+| `shellReference` | `'mid' \| 'outer' \| 'inner'` | No | `"mid"` | Mesh at mid-plane (default), outer or inner face. |
+| `flipNormal` | `boolean` | No | `false` | Reverse the direction of a one-sided shell offset. |
+| `taperAxis` | `'none' \| 'x' \| 'y' \| 'z'` | No | `"none"` | Linear interpolation from local minimum to maximum. Defaults to none. |
+| `endThickness` | `number` | No | `0` | End thickness for a tapered shell in local length units. Zero permits a tapered edge. Minimum 0. |
+| `density` | `number` | Yes | `1` | Mass per cubic model length for solids and finite skins. |
 | `massArea` | `number` | Yes | `1` | Mass per unit surface area for shell geometry. |
-| `shell` | `boolean` | Yes | `false` | Use surface-density mode for the mass settings. |
+| `shell` | `boolean` | Yes | `false` | Compatibility flag for shell construction. Older files with shell enabled use massArea. |
 | `priority` | `number` | Yes | `0` | Mass-model precedence value recorded by the editor. |
-| `pointMass` | `number` | Yes | `0` | Concentrated mass value associated with this component. |
-| `cgX` | `number` | Yes | `0` | X coordinate of the specified center of gravity. |
-| `cgY` | `number` | Yes | `0` | Y coordinate of the specified center of gravity. |
-| `cgZ` | `number` | Yes | `0` | Z coordinate of the specified center of gravity. |
+| `pointMass` | `number` | Yes | `0` | Nonnegative concentrated mass added once per component, including when symmetry is enabled. |
+| `cgX` | `number` | Yes | `0` | Point mass X coordinate in component-local length units before the component transform. |
+| `cgY` | `number` | Yes | `0` | Point mass Y coordinate in component-local length units before the component transform. |
+| `cgZ` | `number` | Yes | `0` | Point mass Z coordinate in component-local length units before the component transform. |
 | `ixx` | `number` | Yes | `0` | XX mass moment of inertia in mass × length squared. |
 | `iyy` | `number` | Yes | `0` | YY mass moment of inertia in mass × length squared. |
 | `izz` | `number` | Yes | `0` | ZZ mass moment of inertia in mass × length squared. |
 | `ixy` | `number` | Yes | `0` | XY cross term of inertia in mass × length squared. |
 | `ixz` | `number` | Yes | `0` | XZ cross term of inertia in mass × length squared. |
 | `iyz` | `number` | Yes | `0` | YZ cross term of inertia in mass × length squared. |
-| `mass` | `number` | Yes | `0` | Component mass in the applicable model mass units. |
-| `volume` | `number` | Yes | `0` | Component volume in cubic model length units. |
+| `mass` | `number` | Yes | `0` | Cached mass in project mass units, recomputed on load. |
+| `volume` | `number` | Yes | `0` | Validated mesh volume in cubic model lengths. This cached field is independent of analytical skin thickness. |
 | `area` | `number` | Yes | `0` | Surface area in squared model length units. |
 
 ## WingGeometryData
@@ -332,6 +342,7 @@ A separately rendered and exported movable region cut from a wing trailing edge.
 
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `shellThickness` | `number` | No | None listed | Override wing skin gauge in local model lengths. Zero or omitted inherits the wing gauge. Minimum 0. |
 | `id` | `string` | Yes | None listed | Stable sub-element identifier used by the editor and mesh exports. |
 | `name` | `string` | Yes | None listed | Part name shown in the editor and written to named mesh exports. |
 | `kind` | `'aileron' \| 'flap' \| 'elevator' \| 'rudder' \| 'spoiler' \| 'custom'` | Yes | None listed | Semantic surface kind; geometry is controlled by the remaining fields. |
@@ -971,7 +982,7 @@ Embedded reference image and the dimensions of its plane in model space.
 
 ## ExternalGeometryData
 
-Flattened triangle mesh imported from STL or GLB. The project contains the mesh data.
+Flattened triangle mesh imported from STL or GLB. The project contains the mesh data. A standalone specified load uses empty positions and indices and no file name.
 
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -979,3 +990,15 @@ Flattened triangle mesh imported from STL or GLB. The project contains the mesh 
 | `fileName` | `string \| null` | Yes | None listed | Original imported filename for display. The file path is not needed to reconstruct the geometry. |
 | `positions` | `number[]` | Yes | None listed | Flat sequence of X, Y, Z vertex coordinates in model units. |
 | `indices` | `number[]` | Yes | None listed | Zero-based vertex indices grouped in triples. An empty array uses consecutive triples of vertices. |
+
+## MassSettings
+
+Optional project units and opt-in skin preset. Setting units declares how to interpret existing values.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `lengthUnit` | `'model' \| 'm' \| 'mm' \| 'cm' \| 'in' \| 'ft'` | No | None listed | Length unit for geometry and local thickness. Defaults to model. |
+| `massUnit` | `'model' \| 'kg' \| 'g' \| 'lbm'` | No | None listed | Unit for masses and local densities. Defaults to model. |
+| `material` | `string` | No | None listed | Descriptive name of the optional mass preset, independent of display material. |
+| `shellThickness` | `number` | No | None listed | Preset in model lengths. Zero (default) means unset. Minimum 0. |
+| `density` | `number` | No | None listed | Preset density in kg/m³ with declared units, otherwise model mass per cubic model length. Defaults to zero. Minimum 0. |

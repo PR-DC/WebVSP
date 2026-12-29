@@ -6,6 +6,7 @@
  * @version 0.1.0
  */
 
+import { WEBVSP_MASS_CSV } from './geometry/mass-csv.js';
 import { ensureHumanDataLoaded } from './human-data-loader.js';
 import { WEBVSP_APP } from './win-app.js';
 
@@ -22,8 +23,8 @@ class WEBVSP_PROJECT_OUTPUT {
    * @param {import('./types.js').WvspFile} snapshot Validated project.
    * @param {{format: 'png' | 'stl' | 'glb' | 'report' | 'buildability', width: number, height: number,
    *   axis: string | null, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
-   *   policy?: object}} options Output request.
-   * @returns {Promise<ArrayBuffer | object>} Output bytes, physical properties, or buildability report.
+   *   policy?: object, csv?: boolean, decimalComma?: boolean, includeHidden?: boolean}} options Output request.
+   * @returns {Promise<ArrayBuffer | object | string>} Output bytes, physical properties, or buildability report.
    */
   static async render(snapshot, options) {
     const { format, width, height, axis } = options;
@@ -49,13 +50,16 @@ class WEBVSP_PROJECT_OUTPUT {
     commands.selectGeometry('root');
     commands.setGridVisible(false);
     commands.setOriginVisible(false);
-    if(!scene.modules.visibility.getVisibleMeshes().some((mesh) => mesh.geometry.getAttribute('position')?.count)) {
+    if(format !== 'report' && !scene.modules.visibility.getVisibleMeshes().some((mesh) => mesh.geometry.getAttribute('position')?.count)) {
       throw new Error('The project has no visible geometry.');
     }
     await scene.modules.materials.whenTexturesReady();
     if(format === 'report') {
-      return commands.analyzeMassProperties({ scale: options.scale, targetMass: options.targetMass,
-        componentIds: options.componentIds });
+      const report = commands.analyzeMassProperties({
+        scale: options.scale ?? (options.csv ? 1 : undefined), targetMass: options.targetMass,
+        includeHidden: options.includeHidden, componentIds: options.componentIds
+      });
+      return options.csv ? WEBVSP_MASS_CSV.format(report, options.decimalComma) : report;
     }
     if(format === 'buildability') {
       return commands.checkBuildability(options.policy, { scale: options.scale });

@@ -110,6 +110,17 @@
       <div class="viewport-toolbar" role="toolbar" data-i18n-aria-label="panel.viewportTools">
         <button
           class="viewport-tool-button"
+          id="cog-toggle"
+          type="button"
+          data-i18n-title="cog.title"
+          data-i18n-aria-label="cog.title"
+          aria-controls="cog-panel"
+          aria-pressed="false"
+        >
+          <span class="viewport-tool-icon" data-icon="cog" aria-hidden="true"></span>
+        </button>
+        <button
+          class="viewport-tool-button"
           id="cross-section-toggle"
           type="button"
           data-i18n-title="button.crossSection"
@@ -147,6 +158,42 @@
           <span class="viewport-tool-icon" data-icon="transform-gizmo" aria-hidden="true"></span>
         </button>
       </div>
+      <section class="panel-window cog-panel hidden" id="cog-panel" aria-labelledby="cog-title">
+        <div class="geom-header">
+          <span id="cog-title" data-i18n="cog.title">Center of gravity</span>
+          <button class="panel-close" id="cog-close" type="button" data-i18n-aria-label="panel.close"></button>
+        </div>
+        <div class="panel-body">
+          <select class="geom-select" id="cog-scope" data-i18n-aria-label="cog.scope">
+            <option value="model" data-i18n="cog.model">Complete model (including hidden)</option>
+            <option value="selected" data-i18n="cog.selected">Selected components</option>
+            <option value="individual" data-i18n="cog.individual">Individual components</option>
+          </select>
+          <select class="geom-select" id="cog-component" data-i18n-aria-label="solver.component" hidden>
+            <option value="" data-i18n="cog.all">All components</option>
+          </select>
+          <div id="cog-selection" hidden></div>
+          <div id="cog-issues" class="mass-issues"></div>
+          <div id="cog-results" aria-live="polite"></div>
+          <details id="cog-inertia" class="mass-details">
+            <summary data-i18n="mass.inertia"></summary>
+            <div id="cog-tensors"></div>
+          </details>
+          <div id="cog-bulk" hidden>
+            <div class="field">
+              <label for="cog-thickness" data-i18n="field.thickness"></label>
+              <input type="number" id="cog-thickness" min="0" step="any" value="0" />
+            </div>
+            <button class="mass-button" id="cog-apply" data-i18n="mass.bulk" type="button"></button>
+          </div>
+          <div class="mass-actions">
+            <button class="mass-button" id="cog-load" data-i18n="mass.add" type="button"></button>
+            <button class="mass-button" id="cog-export" data-i18n="mass.export" type="button"></button>
+            <button class="mass-button" id="cog-export-selection" data-i18n="mass.selection" type="button" hidden></button>
+          </div>
+          <label class="cog-decimal"><input type="checkbox" id="cog-comma" /><span data-i18n="mass.comma"></span></label>
+        </div>
+      </section>
       <div class="panel-window cross-section-panel hidden" id="cross-section-panel">
         <div class="geom-header">
           <span data-i18n="panel.crossSection">Cross-section</span>
@@ -627,93 +674,197 @@
             </div>
           </div>
           <div class="tab-panel auto-range" data-panel="mass">
-            <div class="panel-title" data-i18n="panel.mass.volume">Volume-Based Mass Properties</div>
             <div class="field">
-              <label data-i18n="field.density">Density</label>
-              <input id="mass-density" type="number" min="0" step="0.01" />
+              <label for="mass-construction" data-i18n="mass.construction"></label>
+              <select id="mass-construction">
+                <option value="auto" data-i18n="mass.auto"></option>
+                <option value="solid" data-i18n="surface.solid"></option>
+                <option value="shell" data-i18n="mass.shell"></option>
+                <option value="specified" data-i18n="mass.specified"></option>
+                <option value="excluded" data-i18n="mass.excluded"></option>
+              </select>
             </div>
-            <div class="field">
-              <label data-i18n="field.priority">Priority</label>
-              <input id="mass-priority" type="number" min="0" step="1" />
-            </div>
-            <div class="panel-title" data-i18n="panel.mass.oml">OML-Based Mass Properties</div>
-            <div class="field">
-              <label data-i18n="field.shell">Include Thin Shell</label>
-              <input id="mass-shell" type="checkbox" />
-            </div>
-            <div class="field">
-              <label data-i18n="field.massArea">Mass/Area</label>
-              <input id="mass-area" type="number" min="0" step="0.01" />
-            </div>
-            <div class="panel-title" data-i18n="panel.mass.specified">Specified Mass Properties</div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.mass">Mass</span></div>
-              <div class="slider-controls">
-                <input id="mass-point-range" type="range" min="0" max="1" step="0.01" />
-                <input id="mass-point" type="number" min="0" step="0.01" />
+            <div id="mass-summary"></div>
+            <div id="mass-issues" class="mass-issues" role="status"></div>
+            <div id="mass-distribution">
+              <div id="mass-skin">
+                <div class="field">
+                  <label for="mass-preset" data-i18n="mass.preset"></label>
+                  <input id="mass-preset" type="checkbox" />
+                </div>
+                <div class="field">
+                  <label for="mass-thickness" data-i18n="field.thickness"></label>
+                  <input id="mass-thickness" type="number" min="0" step="any" />
+                </div>
+                <div class="field">
+                  <label for="mass-reference" data-i18n="mass.reference"></label>
+                  <select id="mass-reference">
+                    <option value="mid" data-i18n="mass.mid"></option>
+                    <option value="outer" data-i18n="mass.outer"></option>
+                    <option value="inner" data-i18n="mass.inner"></option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mass-flip" data-i18n="mass.flip"></label>
+                  <input id="mass-flip" type="checkbox" />
+                </div>
+                <div class="field">
+                  <label for="mass-taper" data-i18n="mass.taper"></label>
+                  <select id="mass-taper">
+                    <option value="none" data-i18n="field.none"></option>
+                    <option value="x">X</option>
+                    <option value="y">Y</option>
+                    <option value="z">Z</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mass-end" data-i18n="mass.end"></label>
+                  <input id="mass-end" type="number" min="0" step="any" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="mass-source" data-i18n="mass.source"></label>
+                <select id="mass-source">
+                  <option value="density" data-i18n="field.density"></option>
+                  <option value="area" data-i18n="field.massArea"></option>
+                  <option value="assigned" data-i18n="mass.assigned"></option>
+                  <option value="human" data-i18n="geom.type.human" disabled hidden></option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mass-density" data-i18n="field.density"></label>
+                <input id="mass-density" type="number" min="0" step="any" />
+              </div>
+              <div class="field">
+                <label for="mass-area" data-i18n="field.massArea"></label>
+                <input id="mass-area" type="number" min="0" step="any" />
+              </div>
+              <div class="field">
+                <label for="mass-assigned" data-i18n="mass.assigned"></label>
+                <input id="mass-assigned" type="number" min="0" step="any" />
+              </div>
+              <div id="mass-rate"></div>
+              <div id="mass-wall">
+                <div class="field">
+                  <label for="mass-stations" data-i18n="field.wallThickness"></label>
+                  <input id="mass-stations" type="number" min="0" step="any" />
+                </div>
+                <button class="mass-button" id="mass-apply-stations" type="button" data-i18n="mass.allStations"></button>
+              </div>
+              <div class="field">
+                <label for="mass-priority" data-i18n="field.priority"></label>
+                <input id="mass-priority" type="number" min="0" step="any" />
               </div>
             </div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.cgX">X CG</span></div>
-              <div class="slider-controls">
-                <input id="mass-cg-x-range" type="range" min="-1" max="1" step="0.001" />
-                <input id="mass-cg-x" type="number" step="0.001" />
+            <details class="mass-details">
+              <summary data-i18n="mass.project"></summary>
+              <div class="field">
+                <label for="mass-length-unit" data-i18n="field.lengthUnit"></label>
+                <select id="mass-length-unit">
+                  <option value="model" data-i18n="mass.units"></option>
+                  <option value="m">m</option>
+                  <option value="cm">cm</option>
+                  <option value="mm">mm</option>
+                  <option value="in">in</option>
+                  <option value="ft">ft</option>
+                </select>
               </div>
-            </div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.cgY">Y CG</span></div>
-              <div class="slider-controls">
-                <input id="mass-cg-y-range" type="range" min="-1" max="1" step="0.001" />
-                <input id="mass-cg-y" type="number" step="0.001" />
+              <div class="field">
+                <label for="mass-mass-unit" data-i18n="field.massUnit"></label>
+                <select id="mass-mass-unit">
+                  <option value="model" data-i18n="mass.units"></option>
+                  <option value="kg">kg</option>
+                  <option value="g">g</option>
+                  <option value="lbm">lbm</option>
+                </select>
               </div>
-            </div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.cgZ">Z CG</span></div>
-              <div class="slider-controls">
-                <input id="mass-cg-z-range" type="range" min="-1" max="1" step="0.001" />
-                <input id="mass-cg-z" type="number" step="0.001" />
+              <div class="field">
+                <label for="mass-material" data-i18n="panel.material"></label>
+                <input id="mass-material" type="text" />
               </div>
-            </div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.ixx">Ixx</span></div>
-              <div class="slider-controls">
-                <input id="mass-ixx-range" type="range" min="0" max="1" step="0.001" />
-                <input id="mass-ixx" type="number" min="0" step="0.001" />
+              <div class="field">
+                <label for="mass-project-thickness" data-i18n="field.thickness"></label>
+                <input id="mass-project-thickness" type="number" min="0" step="any" />
               </div>
-            </div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.iyy">Iyy</span></div>
-              <div class="slider-controls">
-                <input id="mass-iyy-range" type="range" min="0" max="1" step="0.001" />
-                <input id="mass-iyy" type="number" min="0" step="0.001" />
+              <div class="field">
+                <label for="mass-project-density" data-i18n="field.density"></label>
+                <input id="mass-project-density" type="number" min="0" step="any" />
               </div>
-            </div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.izz">Izz</span></div>
-              <div class="slider-controls">
-                <input id="mass-izz-range" type="range" min="0" max="1" step="0.001" />
-                <input id="mass-izz" type="number" min="0" step="0.001" />
+              <div id="mass-preview"></div>
+            </details>
+            <div id="mass-point-fields">
+              <div class="panel-title" id="mass-point-title" data-i18n="mass.point"></div>
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.mass">Mass</span></div>
+                <div class="slider-controls">
+                  <input id="mass-point-range" type="range" min="0" max="1" step="0.01" />
+                  <input id="mass-point" type="number" min="0" step="0.01" />
+                </div>
               </div>
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span data-i18n="field.ixy">Ixy</span></div>
-              <div class="slider-controls">
-                <input id="mass-ixy-range" type="range" min="-1" max="1" step="0.001" />
-                <input id="mass-ixy" type="number" step="0.001" />
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.cgX">X CG</span></div>
+                <div class="slider-controls">
+                  <input id="mass-cg-x-range" type="range" min="-1" max="1" step="0.001" />
+                  <input id="mass-cg-x" type="number" step="0.001" />
+                </div>
               </div>
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span data-i18n="field.ixz">Ixz</span></div>
-              <div class="slider-controls">
-                <input id="mass-ixz-range" type="range" min="-1" max="1" step="0.001" />
-                <input id="mass-ixz" type="number" step="0.001" />
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.cgY">Y CG</span></div>
+                <div class="slider-controls">
+                  <input id="mass-cg-y-range" type="range" min="-1" max="1" step="0.001" />
+                  <input id="mass-cg-y" type="number" step="0.001" />
+                </div>
               </div>
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span data-i18n="field.iyz">Iyz</span></div>
-              <div class="slider-controls">
-                <input id="mass-iyz-range" type="range" min="-1" max="1" step="0.001" />
-                <input id="mass-iyz" type="number" step="0.001" />
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.cgZ">Z CG</span></div>
+                <div class="slider-controls">
+                  <input id="mass-cg-z-range" type="range" min="-1" max="1" step="0.001" />
+                  <input id="mass-cg-z" type="number" step="0.001" />
+                </div>
+              </div>
+              <div id="mass-tensor-fields">
+                <div class="slider-row auto-range">
+                  <div class="slider-label"><span data-i18n="field.ixx">Ixx</span></div>
+                  <div class="slider-controls">
+                    <input id="mass-ixx-range" type="range" min="0" max="1" step="0.001" />
+                    <input id="mass-ixx" type="number" min="0" step="0.001" />
+                  </div>
+                </div>
+                <div class="slider-row auto-range">
+                  <div class="slider-label"><span data-i18n="field.iyy">Iyy</span></div>
+                  <div class="slider-controls">
+                    <input id="mass-iyy-range" type="range" min="0" max="1" step="0.001" />
+                    <input id="mass-iyy" type="number" min="0" step="0.001" />
+                  </div>
+                </div>
+                <div class="slider-row auto-range">
+                  <div class="slider-label"><span data-i18n="field.izz">Izz</span></div>
+                  <div class="slider-controls">
+                    <input id="mass-izz-range" type="range" min="0" max="1" step="0.001" />
+                    <input id="mass-izz" type="number" min="0" step="0.001" />
+                  </div>
+                </div>
+                <div class="slider-row">
+                  <div class="slider-label"><span data-i18n="field.ixy">Ixy</span></div>
+                  <div class="slider-controls">
+                    <input id="mass-ixy-range" type="range" min="-1" max="1" step="0.001" />
+                    <input id="mass-ixy" type="number" step="0.001" />
+                  </div>
+                </div>
+                <div class="slider-row">
+                  <div class="slider-label"><span data-i18n="field.ixz">Ixz</span></div>
+                  <div class="slider-controls">
+                    <input id="mass-ixz-range" type="range" min="-1" max="1" step="0.001" />
+                    <input id="mass-ixz" type="number" step="0.001" />
+                  </div>
+                </div>
+                <div class="slider-row">
+                  <div class="slider-label"><span data-i18n="field.iyz">Iyz</span></div>
+                  <div class="slider-controls">
+                    <input id="mass-iyz-range" type="range" min="-1" max="1" step="0.001" />
+                    <input id="mass-iyz" type="number" step="0.001" />
+                  </div>
+                </div>
               </div>
             </div>
             <div class="panel-title" data-i18n="panel.mass.computed">Computed Mass Properties</div>
@@ -729,6 +880,11 @@
               <label data-i18n="field.area">Area</label>
               <input class="field-output" id="mass-area-output" type="text" readonly value="-" />
             </div>
+            <div class="field">
+              <label for="mass-material-volume" data-i18n="mass.volume"></label>
+              <input class="field-output" id="mass-material-volume" type="text" readonly value="-" />
+            </div>
+            <div id="mass-tensor"></div>
           </div>
           <div class="tab-panel" data-panel="design">
             <div class="panel-title" data-i18n="panel.design">Design</div>
@@ -1687,6 +1843,10 @@
                   <input id="control-tip-chord" type="number" min="0.001" max="1" step="0.01" />
                 </div>
               </div>
+            <div class="field">
+              <label for="control-thickness" data-i18n="mass.override"></label>
+              <input id="control-thickness" type="number" min="0" step="any" />
+            </div>
               <div class="panel-title" data-i18n="panel.hingeAndGap">Hinge &amp; Gap</div>
               <div class="slider-row">
                 <div class="slider-label"><span data-i18n="field.deflection">Deflection</span></div>

@@ -1172,6 +1172,15 @@ export const propMoreDefaults = {
  * @type {MassProps}
  */
 export const massPropsDefaults = {
+  construction: 'auto',
+  massSource: 'density',
+  assignedMass: 0,
+  shellThickness: 0,
+  usePreset: false,
+  shellReference: 'mid',
+  flipNormal: false,
+  taperAxis: 'none',
+  endThickness: 0,
   density: 1,
   massArea: 1,
   shell: false,

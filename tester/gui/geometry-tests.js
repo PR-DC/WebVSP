@@ -578,7 +578,7 @@ export const geometryTests = [
   ['Plane uses shell mass and ordinary materials without an image', async (gui) => {
     const { id } = await gui.add('plane');
     gui.tab('mass');
-    gui.click('#mass-shell');
+    gui.choose('#mass-source', 'area');
     gui.enter('#mass-area', 2);
     const { total } = gui.app.commands.analyzeMassProperties({ scale: 1 });
     gui.equal(total.mesh.watertight, false, 'A plane is an open surface');
@@ -864,13 +864,13 @@ export const geometryTests = [
       .reduce((total, tessellation) => total + Math.max(1, Math.round(tessellation)), 0);
     const hollow = rocketProfile.stations.some((station) => station.thickness > 0);
     const ringCount = generatedChordDivs + 1;
-    // Each wall has an independent rim for the connecting strip and, when closed, a separate flat disc.
-    const rimVertices = hollow ? 2 * ringCount : 0;
+    // Each perimeter closes against either a rim or a disc.
+    const rimVertices = hollow && rocketProfile.endCap === 'open' ? 2 * ringCount : 0;
     const discVertices = rocketProfile.endCap === 'closed' ? (hollow ? 2 : 1) * (ringCount + 1) : 0;
     const capVertices = rimVertices + discVertices;
     const expectedVertices = stationCount * ringCount * (hollow ? 2 : 1) + capVertices;
     const spanIndices = (stationCount - 1) * generatedChordDivs * (hollow ? 12 : 6);
-    const capIndices = rocketProfile.endCap === 'closed' ? generatedChordDivs * (hollow ? 12 : 3) : 0;
+    const capIndices = generatedChordDivs * (hollow ? 6 : rocketProfile.endCap === 'closed' ? 3 : 0);
     gui.equal(defaultMesh.getAttribute('position').count, expectedVertices,
       'First rendered rocket mesh has rocket-body topology');
     gui.equal(defaultMesh.index.count, spanIndices + capIndices,
@@ -1410,7 +1410,7 @@ export const geometryTests = [
     gui.choose('#rocket-end-cap', 'closed');
     gui.equal(resetProfile.endCap, 'closed', 'Rocket aft end closed');
     const closedMesh = await gui.validMesh(id, 'rocket closed aft end');
-    gui.ok(closedMesh.index.count > openMesh.index.count, 'Rocket closed aft disc did not add cap triangles');
+    gui.equal(closedMesh.index.count, openMesh.index.count, 'Two discs replace the annular rim without triple edges');
     const closedPosition = closedMesh.getAttribute('position');
     const lastStation = resetProfile.stations[resetProfile.stations.length - 1];
     gui.closeTo(closedPosition.getX(closedPosition.count - 2), gui.app.geometry.getRocketBodyDesignParams(id).length,

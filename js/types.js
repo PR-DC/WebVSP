@@ -64,24 +64,49 @@
  */
 
 /**
- * Component mass inputs and cached geometry measurements. Use consistent length and mass units across components.
+ * Optional project units and opt-in skin preset. Setting units declares how to interpret existing values.
+ * @typedef {object} MassSettings
+ * @property {'model' | 'm' | 'mm' | 'cm' | 'in' | 'ft'} [lengthUnit] Length unit for geometry and local thickness. Defaults to model.
+ * @property {'model' | 'kg' | 'g' | 'lbm'} [massUnit] Unit for masses and local densities. Defaults to model.
+ * @property {string} [material] Descriptive name of the optional mass preset, independent of display material.
+ * @property {number} [shellThickness] Preset in model lengths. Zero (default) means unset.
+ * @jsonConstraint shellThickness {"minimum":0}
+ * @property {number} [density] Preset density in kg/m³ with declared units, otherwise model mass per cubic model length. Defaults to zero.
+ * @jsonConstraint density {"minimum":0}
+ */
+
+/**
+ * Component mass inputs and cached geometry measurements. The six local inertia entries
+ * are used only in specified mode. Off-diagonal values are signed tensor entries.
  * @typedef {object} MassProps
- * @property {number} density Mass per unit volume for solid geometry.
+ * @property {'auto' | 'solid' | 'shell' | 'specified' | 'excluded'} [construction] Recommended by geometry by default. Specified uses pointMass and the local centroidal tensor alone.
+ * @property {'density' | 'area' | 'assigned'} [massSource] Distributed mass from density (default), mass per area or assigned mass.
+ * @property {number} [assignedMass] Total distributed mass over all copies, excluding the point. Defaults to zero.
+ * @jsonConstraint assignedMass {"minimum":0}
+ * @property {number} [shellThickness] Local shell thickness before scaling. Zero (default) is unset.
+ * @jsonConstraint shellThickness {"minimum":0}
+ * @property {boolean} [usePreset] Use project shell thickness and density. Defaults to false.
+ * @property {'mid' | 'outer' | 'inner'} [shellReference] Mesh at mid-plane (default), outer or inner face.
+ * @property {boolean} [flipNormal] Reverse the direction of a one-sided shell offset.
+ * @property {'none' | 'x' | 'y' | 'z'} [taperAxis] Linear interpolation from local minimum to maximum. Defaults to none.
+ * @property {number} [endThickness] End thickness for a tapered shell in local length units. Zero permits a tapered edge.
+ * @jsonConstraint endThickness {"minimum":0}
+ * @property {number} density Mass per cubic model length for solids and finite skins.
  * @property {number} massArea Mass per unit surface area for shell geometry.
- * @property {boolean} shell Use surface-density mode for the mass settings.
+ * @property {boolean} shell Compatibility flag for shell construction. Older files with shell enabled use massArea.
  * @property {number} priority Mass-model precedence value recorded by the editor.
- * @property {number} pointMass Concentrated mass value associated with this component.
- * @property {number} cgX X coordinate of the specified center of gravity.
- * @property {number} cgY Y coordinate of the specified center of gravity.
- * @property {number} cgZ Z coordinate of the specified center of gravity.
+ * @property {number} pointMass Nonnegative concentrated mass added once per component, including when symmetry is enabled.
+ * @property {number} cgX Point mass X coordinate in component-local length units before the component transform.
+ * @property {number} cgY Point mass Y coordinate in component-local length units before the component transform.
+ * @property {number} cgZ Point mass Z coordinate in component-local length units before the component transform.
  * @property {number} ixx XX mass moment of inertia in mass × length squared.
  * @property {number} iyy YY mass moment of inertia in mass × length squared.
  * @property {number} izz ZZ mass moment of inertia in mass × length squared.
  * @property {number} ixy XY cross term of inertia in mass × length squared.
  * @property {number} ixz XZ cross term of inertia in mass × length squared.
  * @property {number} iyz YZ cross term of inertia in mass × length squared.
- * @property {number} mass Component mass in the applicable model mass units.
- * @property {number} volume Component volume in cubic model length units.
+ * @property {number} mass Cached mass in project mass units, recomputed on load.
+ * @property {number} volume Validated mesh volume in cubic model lengths. This cached field is independent of analytical skin thickness.
  * @property {number} area Surface area in squared model length units.
  */
 
@@ -341,6 +366,8 @@
  * Span positions are fractions of the complete modeled semispan, before symmetry.
  * Chord fractions are the control-surface chord divided by the local wing chord.
  * @typedef {object} WingControlSurface
+ * @property {number} [shellThickness] Override wing skin gauge in local model lengths. Zero or omitted inherits the wing gauge.
+ * @jsonConstraint shellThickness {"minimum":0}
  * @property {string} id Stable sub-element identifier used by the editor and mesh exports.
  * @jsonConstraint id {"minLength":1}
  * @property {string} name Part name shown in the editor and written to named mesh exports.
@@ -794,6 +821,7 @@
 
 /**
  * Flattened triangle mesh imported from STL or GLB. The project contains the mesh data.
+ * A standalone specified load uses empty positions and indices and no file name.
  * @typedef {object} ExternalGeometryData
  * @property {'stl' | 'glb'} format Format of the original imported file. Geometry is embedded as triangles for both formats.
  * @property {string | null} fileName Original imported filename for display. The file path is not needed to reconstruct the geometry.
@@ -956,6 +984,7 @@
  * @property {GeometryState} tree Hierarchy and editor metadata for the project.
  * @property {Record<string, WvspGeometryData>} geometries Component parameter records keyed by the matching tree-node ID.
  * @property {DisplayMode} [displayMode] Overall drawing mode used when a tree node and its ancestors inherit.
+ * @property {MassSettings} [massSettings] Project units and optional skin preset.
  * @property {number} [exportScale] Output coordinate units represented by one model length unit in mesh exports and physical-property reports.
  * @jsonConstraint exportScale {"exclusiveMinimum":0}
  */

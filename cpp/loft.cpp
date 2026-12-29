@@ -220,7 +220,8 @@ Mesh Sections::generate_body_of_revolution(std::uint32_t type, std::span<const f
     const auto axial = x * cosine - y * sine;
     const auto radial = x * sine + y * cosine + radius;
     for(std::uint32_t i = 0; i <= radial_segments; ++i) {
-      const auto theta = (std::numbers::pi_v<float> * 2.0f) * (static_cast<float>(i) / radial_segments);
+      // Reuse the first seam coordinate exactly for topology and volume integration.
+      const auto theta = i == radial_segments ? 0.0f : (std::numbers::pi_v<float> * 2.0f) * (static_cast<float>(i) / radial_segments);
       Geometry::append(mesh.positions, {axial, radial * std::cos(theta), radial * std::sin(theta)});
     }
   }

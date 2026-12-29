@@ -161,7 +161,7 @@ class WEBVSP_EDIT_PANEL {
         const inEditor = editor.contains(target);
         const inBrowser = browser.contains(target);
         const inViewport = viewport ? viewport.contains(target) : false;
-        const inViewportToolbar = target.closest?.('.viewport-toolbar') ?? false;
+        const inViewportToolbar = target.closest?.('.viewport-toolbar, .cog-panel') ?? false;
         const inInputContextMenu = inputContextMenu?.contains(target) ?? false;
         const inColorPicker = (target).closest?.('.pcr-app, .pickr, .pcr-button, .pcr-color-picker') ?? false;
         if(!inEditor && !inBrowser && !inViewport && !inViewportToolbar

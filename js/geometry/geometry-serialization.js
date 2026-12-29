@@ -538,6 +538,7 @@ class WEBVSP_GEOMETRY_SERIALIZATION {
         tree,
         geometries,
         displayMode: state.displayMode,
+        massSettings: { ...state.massSettings },
         exportScale: state.exportScale
       };
     };
@@ -556,6 +557,7 @@ class WEBVSP_GEOMETRY_SERIALIZATION {
       treeApi.setGeometryState(data.tree);
 
       state.displayMode = data.displayMode ?? state.displayMode;
+      state.massSettings = { ...data.massSettings };
       state.exportScale = Number.isFinite(data.exportScale) && data.exportScale > 0 ? data.exportScale : 1;
       deps.setDisplayMode(state.displayMode);
 

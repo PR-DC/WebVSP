@@ -281,6 +281,8 @@ export class WEBVSP_APP_COMMANDS {
       throw new Error(`Unknown geometry component ${id}.`);
     }
     const editable = new Set([
+      'construction', 'massSource', 'shellThickness', 'assignedMass', 'usePreset', 'shellReference',
+      'flipNormal', 'taperAxis', 'endThickness',
       'density', 'massArea', 'shell', 'priority', 'pointMass', 'cgX', 'cgY', 'cgZ',
       'ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz'
     ]);
@@ -289,8 +291,12 @@ export class WEBVSP_APP_COMMANDS {
       throw new Error(`Unknown component mass setting${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}.`);
     }
     const current = this.app.geometry.getMassProps(id);
-    entry.massProps = this.app.geometry.normalizeMassProps({ ...current, ...settings });
-    this.app.geometry.updateGeometryMesh(id);
+    const legacy = settings.shell === undefined || settings.construction ? {} : {
+      construction: settings.shell ? 'shell' : 'solid',
+      massSource: settings.shell && settings.shellThickness === undefined ? 'area' : 'density'
+    };
+    entry.massProps = this.app.geometry.normalizeMassProps({ ...current, ...legacy, ...settings });
+    this.app.geometry.refreshMass(id);
     const ui = this.requireUi();
     if(this.app.state.activeGeometryId === id) {
       const node = ui.geometryBrowser.getGeometry(id);
@@ -386,7 +392,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Computes scaled geometry and mass properties for the full model or a component subset.
-   * @param {{scale?: number, targetMass?: number | null, componentIds?: string[] | null}} [options]
+   * @param {{scale?: number, targetMass?: number | null, componentIds?: string[] | null, includeHidden?: boolean}} [options]
    * @returns Hierarchical total, component, and symmetry-instance report.
    */
   analyzeMassProperties(options = {}) {
@@ -400,7 +406,7 @@ export class WEBVSP_APP_COMMANDS {
           id: node.id,
           label: node.label,
           type: node.type,
-          massProps: geometry.massProps
+          entry: geometry
         });
       }
       node.children.forEach(visit);
@@ -408,6 +414,8 @@ export class WEBVSP_APP_COMMANDS {
     visit(snapshot.tree.root);
     return this.app.scene.analyzeMassProperties({
       scale: options.scale ?? snapshot.exportScale ?? 1,
+      includeHidden: options.includeHidden === true,
+      project: snapshot.massSettings,
       targetMass: options.targetMass ?? null,
       componentIds: options.componentIds ?? null,
       components

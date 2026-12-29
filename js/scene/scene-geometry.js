@@ -22,6 +22,9 @@ import * as THREE from 'three';
 
 /**
  * @typedef {object} GeometryMeshOptions
+ * @property {{rows: number, columns: number, interleaved: boolean}} [wallLayout] Original exterior rings of a station wall.
+ * @property {number} [skinIndexCount] Indices before generated cap faces.
+ * @property {number} [physicalIndexCount] Indices before display-only faces.
  * @property {MaterialMode} [materialMode]
  * @property {Float32Array} [normals] Local unit normals, one XYZ vector per vertex. Defaults to area-weighted face averaging.
  */
@@ -258,6 +261,9 @@ class WEBVSP_SCENE_GEOMETRY {
       options
     ) => {
       const geometry = new THREE.BufferGeometry();
+      geometry.userData.wallLayout = options?.wallLayout;
+      geometry.userData.skinIndexCount = options?.skinIndexCount;
+      geometry.userData.physicalIndexCount = options?.physicalIndexCount;
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       if(uvs && uvs.length >= 2) {
         geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
@@ -334,7 +340,7 @@ class WEBVSP_SCENE_GEOMETRY {
      * Replaces separately named component sub-meshes while retaining the parent
      * transform, appearance, visibility, selection and symmetry behavior.
      * @param {string} id Parent geometry identifier.
-     * @param {Array<{id: string; label: string; positions: Float32Array; indices: Uint32Array}>} parts
+     * @param {Array<{id: string; label: string; positions: Float32Array; indices: Uint32Array; restPositions?: Float32Array; skinIndexCount?: number}>} parts
      */
     const updateGeometryParts = (id, parts) => {
       withRender(id, (render) => {
@@ -351,6 +357,9 @@ class WEBVSP_SCENE_GEOMETRY {
         render.parts.clear();
         parts.forEach((source) => {
           const geometry = new THREE.BufferGeometry();
+          geometry.userData.surfaceId = source.id;
+          geometry.userData.restPositions = source.restPositions;
+          geometry.userData.skinIndexCount = source.skinIndexCount;
           geometry.setAttribute('position', new THREE.BufferAttribute(source.positions, 3));
           geometry.setIndex(new THREE.BufferAttribute(source.indices, 1));
           geometry.computeVertexNormals();

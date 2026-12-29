@@ -9,6 +9,7 @@
 import { WEBVSP_SCENE } from './scene.js';
 import { isEditableTarget } from '../helpers.js';
 import { createCrossSectionPanel } from '../ui/cross-section-panel.js';
+import { WEBVSP_COG_PANEL } from '../ui/cog-panel.js';
 
 /** @typedef {import('../win-app.js').WEBVSP_APP} WEBVSP_APP */
 
@@ -38,6 +39,12 @@ export class WEBVSP_SCENE_MANAGER {
   scene;
 
   /**
+   * Interactive center-of-gravity inspector.
+   * @type {WEBVSP_COG_PANEL}
+   */
+  cogPanel;
+
+  /**
    * Creates the render scene and binds viewport interactions.
    * @param {WEBVSP_APP} app Owning global application.
    * @param {SceneManagerOptions} options Scene elements and selection callback.
@@ -51,6 +58,7 @@ export class WEBVSP_SCENE_MANAGER {
     });
     this.scene = scene;
     createCrossSectionPanel(scene);
+    this.cogPanel = new WEBVSP_COG_PANEL(app, scene);
 
     /**
      * @type {{ x: number; y: number } | null}

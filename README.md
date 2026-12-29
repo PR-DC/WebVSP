@@ -80,11 +80,27 @@ Use the mouse wheel over a detail to zoom toward it. Press **F** or click **Fit*
 
 The grid stays on the XY plane. Its spacing adapts to the view in both camera modes. The viewport statistics show the width of one grid square in model units.
 
+### Mass, center of gravity and inertia
+
+Click the quartered circle in the bottom-right toolbar to open **Center of gravity**. As you edit, the panel updates each marker’s position, mass and XYZ readout. Coordinates use model units. Hover over a number for its full precision.
+
+* **Complete model** combines all components, including hidden ones.
+* **Selected components** starts with the active component. Check the parts you want to combine.
+* **Individual components** shows a marker for each component. Choose a name to isolate one center.
+
+Open **Mass** on a component. **Recommended** uses a shell for open wings, open fuselages, planes, disks and propeller blades. Set **Thickness** in local length units. A zero thickness means unset. Choose a material density, mass per area, or the assigned mass of the distributed material. Use **Project units and skin preset** to define units and an optional preset. Its thickness and density start at zero. Only components with **Use project skin** enabled inherit it.
+
+For a fuselage in **Thin wall** mode or a rocket body, set the wall thickness at each station or apply one value to every station. For a selected group of analytical skins, use the thickness action under **Selected components** in the CoG panel.
+
+Expand **Inertia at CoG** for the tensor in model axes, radii of gyration and principal axes. **Add load** creates a standalone mass with local coordinates and an optional inertia tensor. A component’s additional point mass counts once, independent of symmetry.
+
+**Export model CSV** always includes hidden physical parts. **Export selection CSV** uses the checked components and their combined center. Review all **Partial result** warnings before relying on an export. See [mass properties](docs/mass-properties.md) for units, construction rules, offsets and spreadsheet columns.
+
 ### Basic shapes
 
 In the **Geom Browser**, choose **Primitive**, pick **Box**, **Sphere**, **Cylinder**, **Cone**, **Disk**, **Plane**, or **Ellipsoid**, then click **+ Add**. Use **Design → Shape** to change an existing primitive in place. The new shape keeps the component's placement, appearance, material settings, and custom name.
 
-**Plane** creates a two-sided rectangular surface centered at the local origin, with width along X and height along Z. It has zero thickness. Use **Mass → Include Thin Shell** to give it mass per unit area. Use **Image** for a textured reference.
+**Plane** creates a two-sided rectangular surface centered at the local origin, with width along X and height along Z. It has zero thickness. Set **Mass → Thickness** to model a finite plate without changing the rendered sheet. Use **Image** for a textured reference.
 
 Project files and automation use the individual shape names. For example, a sphere uses the `sphere` type and a single positive `sphere.design.radius` in model units.
 
@@ -210,7 +226,7 @@ When opening an issue, please include:
 
 ## Next Steps
 
-* CoG analysis and weight/balance tools
+* Weight and balance tools
 * Aerodynamic analysis and reporting
 * 3D environments for project visualization
 * Expanded import/export targets for downstream CAD and CFD

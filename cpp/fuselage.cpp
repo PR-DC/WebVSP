@@ -263,23 +263,15 @@ struct FuselageSkin {
    * @param ring Perimeter vertex count including the repeated seam.
    * @param hollow Whether the station includes an inner wall.
    * @param closed Whether to fill the aft opening.
-   * @param corners Sharp corners along the final station.
    */
   static void append_rocket_end(Mesh& mesh, std::uint32_t base, std::uint32_t ring,
-    bool hollow, bool closed, const SectionCorners& corners) {
+    bool hollow, bool closed) {
     if(!closed && !hollow) {
       return;
     }
-    const auto rim = hollow ? Sections::copy_vertices(mesh, base, 2 * ring) : 0;
-    // The bevel between the two closed discs follows the station perimeter.
-    // Use its own vertices at corners, independently of both wall surfaces.
-    SectionCorners bevel;
-    if(hollow && closed) {
-      for(const auto column : corners) {
-        bevel.push_back(Sections::copy_vertices(mesh, rim + column, 1));
-        Sections::copy_vertices(mesh, rim + ring + column, 1);
-      }
-    }
+    // Each perimeter edge needs exactly one closing face. Closed ends
+    // have a pair of discs, an open bore has the annular rim alone.
+    const auto rim = hollow && !closed ? Sections::copy_vertices(mesh, base, 2 * ring) : 0;
     const auto disc = closed ? Sections::copy_vertices(mesh, base, hollow ? 2 * ring : ring) : 0;
     const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
     if(closed) {
@@ -288,7 +280,6 @@ struct FuselageSkin {
         Geometry::append(mesh.positions, {mesh.positions[(base + ring) * 3], 0.0f, 0.0f});
       }
     }
-    std::size_t corner = 0;
     for(std::uint32_t j = 0; j + 1 < ring; ++j) {
       if(closed) {
         Geometry::append(mesh.indices, {disc + j, center, disc + j + 1});
@@ -296,15 +287,11 @@ struct FuselageSkin {
           Geometry::append(mesh.indices, {disc + ring + j, disc + ring + j + 1, center + 1});
         }
       }
-      if(hollow) {
-        auto outer = rim + j;
-        auto inner = outer + ring;
-        if(!bevel.empty() && corner < corners.size() && j == corners[corner]) {
-          outer = bevel[corner++];
-          inner = outer + 1;
-        }
+      if(hollow && !closed) {
+        const auto outer = rim + j;
+        const auto inner = outer + ring;
         const auto next = rim + j + 1;
-        Geometry::append(mesh.indices, {outer, next, inner, next, next + ring, inner});
+        Geometry::append(mesh.indices, {outer, inner, next, next, inner, next + ring});
       }
     }
   }
@@ -692,7 +679,7 @@ Mesh Sections::generate_rocket_body(std::span<const float> stations, std::uint32
       }
     }
   }
-  FuselageSkin::append_rocket_end(mesh, (station_count - 1) * ring_count, ring, hollow, closed_end, {});
+  FuselageSkin::append_rocket_end(mesh, (station_count - 1) * ring_count, ring, hollow, closed_end);
   return mesh;
 }
 
@@ -871,7 +858,7 @@ Mesh Sections::generate_rocket_body_sections(std::span<const std::uint32_t> type
     }
   }
   creases.split(mesh, ring);
-  FuselageSkin::append_rocket_end(mesh, (station_count - 1) * ringCount, ring, hollow, closed_end, corners);
+  FuselageSkin::append_rocket_end(mesh, (station_count - 1) * ringCount, ring, hollow, closed_end);
   return mesh;
 }
 

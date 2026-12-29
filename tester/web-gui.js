@@ -116,6 +116,23 @@ class WEBVSP_WEB_GUI {
         'indexed geometry generated through the browser editor');
       tests.push({ name: 'Browser Add button renders indexed geometry with WebAssembly', passed: true });
 
+      await win.webContents.executeJavaScript(`
+        document.getElementById('mass-thickness').value = '0.002';
+        document.getElementById('mass-thickness').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      `);
+      await click('#cog-toggle');
+      await waitFor(`window.app.scene.modules.cog.overlay.children.length === 1 &&
+        document.querySelectorAll('#cog-results output').length === 4 &&
+        document.getElementById('geom-editor').getBoundingClientRect().bottom <=
+        document.getElementById('cog-panel').getBoundingClientRect().top`, 'CoG marker and editor clearance');
+      const csv = (await downloadFrom('#cog-export', 'browser-model.csv')).toString('utf8');
+      if(!csv.startsWith('\uFEFFrow_type,') || !csv.includes('\r\nMODEL,') || csv.includes('PARTIAL')) {
+        throw new Error('Browser mass CSV is incomplete');
+      }
+      await click('#cog-close');
+      await waitFor('window.app.scene.modules.cog.overlay.children.length === 0', 'CoG marker removal');
+      tests.push({ name: 'Browser CoG tool displays and removes a center without covering the editor', passed: true });
+
       await click('.sidebar-button[data-panel="io"]');
       await win.webContents.executeJavaScript(`
       document.getElementById('export-scale').value = '0.01';

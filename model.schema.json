@@ -34,6 +34,14 @@
             }
           ]
         },
+        "massSettings": {
+          "description": "Project units and optional skin preset.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/MassSettings"
+            }
+          ]
+        },
         "exportScale": {
           "description": "Output coordinate units represented by one model length unit in mesh exports and physical-property reports.",
           "type": "number",
@@ -585,11 +593,78 @@
       "additionalProperties": false
     },
     "MassProps": {
-      "description": "Component mass inputs and cached geometry measurements. Use consistent length and mass units across components.",
+      "description": "Component mass inputs and cached geometry measurements. The six local inertia entries are used only in specified mode. Off-diagonal values are signed tensor entries.",
       "type": "object",
       "properties": {
+        "construction": {
+          "description": "Recommended by geometry by default. Specified uses pointMass and the local centroidal tensor alone.",
+          "enum": [
+            "auto",
+            "solid",
+            "shell",
+            "specified",
+            "excluded"
+          ],
+          "default": "auto"
+        },
+        "massSource": {
+          "description": "Distributed mass from density (default), mass per area or assigned mass.",
+          "enum": [
+            "density",
+            "area",
+            "assigned"
+          ],
+          "default": "density"
+        },
+        "assignedMass": {
+          "description": "Total distributed mass over all copies, excluding the point. Defaults to zero.",
+          "type": "number",
+          "minimum": 0,
+          "default": 0
+        },
+        "shellThickness": {
+          "description": "Local shell thickness before scaling. Zero (default) is unset.",
+          "type": "number",
+          "minimum": 0,
+          "default": 0
+        },
+        "usePreset": {
+          "description": "Use project shell thickness and density. Defaults to false.",
+          "type": "boolean",
+          "default": false
+        },
+        "shellReference": {
+          "description": "Mesh at mid-plane (default), outer or inner face.",
+          "enum": [
+            "mid",
+            "outer",
+            "inner"
+          ],
+          "default": "mid"
+        },
+        "flipNormal": {
+          "description": "Reverse the direction of a one-sided shell offset.",
+          "type": "boolean",
+          "default": false
+        },
+        "taperAxis": {
+          "description": "Linear interpolation from local minimum to maximum. Defaults to none.",
+          "enum": [
+            "none",
+            "x",
+            "y",
+            "z"
+          ],
+          "default": "none"
+        },
+        "endThickness": {
+          "description": "End thickness for a tapered shell in local length units. Zero permits a tapered edge.",
+          "type": "number",
+          "minimum": 0,
+          "default": 0
+        },
         "density": {
-          "description": "Mass per unit volume for solid geometry.",
+          "description": "Mass per cubic model length for solids and finite skins.",
           "type": "number",
           "default": 1
         },
@@ -599,7 +674,7 @@
           "default": 1
         },
         "shell": {
-          "description": "Use surface-density mode for the mass settings.",
+          "description": "Compatibility flag for shell construction. Older files with shell enabled use massArea.",
           "type": "boolean",
           "default": false
         },
@@ -609,22 +684,22 @@
           "default": 0
         },
         "pointMass": {
-          "description": "Concentrated mass value associated with this component.",
+          "description": "Nonnegative concentrated mass added once per component, including when symmetry is enabled.",
           "type": "number",
           "default": 0
         },
         "cgX": {
-          "description": "X coordinate of the specified center of gravity.",
+          "description": "Point mass X coordinate in component-local length units before the component transform.",
           "type": "number",
           "default": 0
         },
         "cgY": {
-          "description": "Y coordinate of the specified center of gravity.",
+          "description": "Point mass Y coordinate in component-local length units before the component transform.",
           "type": "number",
           "default": 0
         },
         "cgZ": {
-          "description": "Z coordinate of the specified center of gravity.",
+          "description": "Point mass Z coordinate in component-local length units before the component transform.",
           "type": "number",
           "default": 0
         },
@@ -659,12 +734,12 @@
           "default": 0
         },
         "mass": {
-          "description": "Component mass in the applicable model mass units.",
+          "description": "Cached mass in project mass units, recomputed on load.",
           "type": "number",
           "default": 0
         },
         "volume": {
-          "description": "Component volume in cubic model length units.",
+          "description": "Validated mesh volume in cubic model lengths. This cached field is independent of analytical skin thickness.",
           "type": "number",
           "default": 0
         },
@@ -1353,6 +1428,11 @@
       "description": "A separately rendered and exported movable region cut from a wing trailing edge. Span positions are fractions of the complete modeled semispan, before symmetry. Chord fractions are the control-surface chord divided by the local wing chord.",
       "type": "object",
       "properties": {
+        "shellThickness": {
+          "description": "Override wing skin gauge in local model lengths. Zero or omitted inherits the wing gauge.",
+          "type": "number",
+          "minimum": 0
+        },
         "id": {
           "description": "Stable sub-element identifier used by the editor and mesh exports.",
           "type": "string",
@@ -3674,7 +3754,7 @@
       "additionalProperties": false
     },
     "ExternalGeometryData": {
-      "description": "Flattened triangle mesh imported from STL or GLB. The project contains the mesh data.",
+      "description": "Flattened triangle mesh imported from STL or GLB. The project contains the mesh data. A standalone specified load uses empty positions and indices and no file name.",
       "type": "object",
       "properties": {
         "format": {
@@ -3717,6 +3797,47 @@
         "positions",
         "indices"
       ],
+      "additionalProperties": false
+    },
+    "MassSettings": {
+      "description": "Optional project units and opt-in skin preset. Setting units declares how to interpret existing values.",
+      "type": "object",
+      "properties": {
+        "lengthUnit": {
+          "description": "Length unit for geometry and local thickness. Defaults to model.",
+          "enum": [
+            "model",
+            "m",
+            "mm",
+            "cm",
+            "in",
+            "ft"
+          ]
+        },
+        "massUnit": {
+          "description": "Unit for masses and local densities. Defaults to model.",
+          "enum": [
+            "model",
+            "kg",
+            "g",
+            "lbm"
+          ]
+        },
+        "material": {
+          "description": "Descriptive name of the optional mass preset, independent of display material.",
+          "type": "string"
+        },
+        "shellThickness": {
+          "description": "Preset in model lengths. Zero (default) means unset.",
+          "type": "number",
+          "minimum": 0
+        },
+        "density": {
+          "description": "Preset density in kg/m³ with declared units, otherwise model mass per cubic model length. Defaults to zero.",
+          "type": "number",
+          "minimum": 0
+        }
+      },
       "additionalProperties": false
     }
   }

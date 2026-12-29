@@ -36,8 +36,6 @@
 
 /** @typedef {import('../types.js').FuselageDesignParams} FuselageDesignParams */
 
-/** @typedef {import('../types.js').MassProps} MassProps */
-
 /** @typedef {import('../types.js').PropCurves} PropCurves */
 
 /** @typedef {import('../types.js').PropDesignParams} PropDesignParams */
@@ -84,7 +82,7 @@ import {
   buildWingMeshFromSections
 } from './geometry-mesh-builder.js';
 import { ensureHumanDataLoaded, isHumanDataReady } from '../human-data-loader.js';
-import { formatMassValue, getSymmetryCopies, getVolumeDecimals, roundToDecimals } from '../helpers.js';
+import { getVolumeDecimals, roundToDecimals } from '../helpers.js';
 import { WEBVSP_CONTROL_SURFACE_MESH } from './geometry-control-surfaces.js';
 
 /**
@@ -124,108 +122,30 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
     const pendingHumanUpdates = new Set();
 
     /**
-     * @param {Float32Array} positions
-     * @param {Uint32Array} indices
+     * Updates backward-compatible cached fields from the same report used by
+     * the CoG tool. Derived tensors stay transient and never become inputs.
+     * @param {string} id Edited component.
+     * @returns {object|null} Component report in model units.
      */
-    const computeMeshStats = (positions, indices) => {
-      const vertexCount = Math.floor(positions.length / 3);
-      const indexCount = indices.length - (indices.length % 3);
-      const useIndices = indexCount >= 3;
-      const triCount = useIndices ? Math.floor(indexCount / 3) : Math.floor(vertexCount / 3);
-      let volume = 0;
-      let area = 0;
-
-      for(let t = 0; t < triCount; t += 1) {
-        const base = t * 3;
-        const i0 = useIndices ? indices[base] : base;
-        const i1 = useIndices ? indices[base + 1] : base + 1;
-        const i2 = useIndices ? indices[base + 2] : base + 2;
-        if(i0 >= vertexCount || i1 >= vertexCount || i2 >= vertexCount) {
-          continue;
-        }
-        const a = i0 * 3;
-        const b = i1 * 3;
-        const c = i2 * 3;
-        const x0 = positions[a];
-        const y0 = positions[a + 1];
-        const z0 = positions[a + 2];
-        const x1 = positions[b];
-        const y1 = positions[b + 1];
-        const z1 = positions[b + 2];
-        const x2 = positions[c];
-        const y2 = positions[c + 1];
-        const z2 = positions[c + 2];
-
-        const ax = x1 - x0;
-        const ay = y1 - y0;
-        const az = z1 - z0;
-        const bx = x2 - x0;
-        const by = y2 - y0;
-        const bz = z2 - z0;
-        const cx = ay * bz - az * by;
-        const cy = az * bx - ax * bz;
-        const cz = ax * by - ay * bx;
-        area += 0.5 * Math.hypot(cx, cy, cz);
-
-        volume += (x0 * (y1 * z2 - z1 * y2) + x1 * (y2 * z0 - z2 * y0) + x2 * (y0 * z1 - z0 * y1)) / 6;
-      }
-
-      return { volume: Math.abs(volume), area };
-    };
-
-    /**
-     * @param {MassProps} massProps
-     */
-    const updateMassOutputs = (massProps) => {
-      const massOutput = document.getElementById('mass-output');
-      const volumeOutput = document.getElementById('mass-volume');
-      const areaOutput = document.getElementById('mass-area-output');
-      if(massOutput) {
-        massOutput.value = formatMassValue(massProps.mass);
-      }
-      if(volumeOutput) {
-        volumeOutput.value = formatMassValue(massProps.volume);
-      }
-      if(areaOutput) {
-        areaOutput.value = formatMassValue(massProps.area);
-      }
-    };
-
-    /**
-     * @param {string} id
-     * @param {Float32Array} positions
-     * @param {Uint32Array} indices
-     */
-    const updateMassProps = (id, positions, indices) => {
+    const refreshMass = (id) => {
       const entry = state.geometryById.get(id);
-      if(!entry) {
-        return;
+      if(!entry || entry.type === 'image') {
+        return null;
       }
-      if(entry.type === 'image') {
-        entry.massProps = cloneMassPropsDefaults();
-        return;
-      }
-      const massProps = entry.massProps ?? cloneMassPropsDefaults();
-      const { volume: rawVolume, area: rawArea } = computeMeshStats(positions, indices);
-      const scale = Number.isFinite(entry.xform?.scale) ? (entry.xform?.scale ?? 1) : 1;
-      const scaleArea = rawArea * scale * scale;
-      const scaleVolume = rawVolume * scale * scale * scale;
-      const symmCopies = getSymmetryCopies(entry.xform?.symmetry);
-      const density = Number.isFinite(massProps.density) ? Math.max(0, massProps.density) : 1;
-      const massArea = Number.isFinite(massProps.massArea) ? Math.max(0, massProps.massArea) : 1;
-      const pointMass = Number.isFinite(massProps.pointMass) ? Math.max(0, massProps.pointMass) : 0;
-      massProps.density = density;
-      massProps.massArea = massArea;
-      massProps.shell = !!massProps.shell;
-      massProps.pointMass = pointMass;
-      massProps.area = scaleArea * symmCopies;
-      massProps.volume = scaleVolume * symmCopies;
-      const baseMass = massProps.shell ? massProps.area * massProps.massArea : massProps.volume * massProps.density;
-      massProps.mass = baseMass + pointMass;
-      entry.massProps = massProps;
+      entry.massProps ??= cloneMassPropsDefaults();
+      const report = scene.analyzeMassProperties({
+        project: state.massSettings, includeHidden: true,
+        components: [{ id, type: entry.type, entry }]
+      }).components[0];
+      Object.assign(entry.massProps, { mass: report.mass, volume: report.volume, area: report.surfaceArea });
+      scene.modules.cog.dirty = true;
       if(state.activeGeometryId === id) {
-        updateMassOutputs(massProps);
+        document.dispatchEvent(new CustomEvent('webvsp:mass-change', { detail: report }));
+        scene.modules.cog.setNormal(report.normal, () => state.activeGeometryId === id
+          && !!document.querySelector('.geom-editor:not(.hidden) [data-panel="mass"].active')
+          && scene.modules.visibility.getVisibleMeshes().some((mesh) => mesh.userData.nodeId === id));
       }
+      return report;
     };
 
     /**
@@ -345,6 +265,7 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
         return;
       }
       scene.applyXformToRender(id, params);
+      refreshMass(id);
     };
 
     /**
@@ -359,11 +280,8 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
 
     /**
      * @param {string} id
-     * @param {Float32Array} positions
-     * @param {Uint32Array} indices
      */
-    const finalizeMeshUpdate = (id, positions, indices) => {
-      updateMassProps(id, positions, indices);
+    const finalizeMeshUpdate = (id) => {
       applyXformToRender(id);
       if(state.activeGeometryId === id) {
         scene.setSelection(id);
@@ -395,7 +313,7 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
         normals: meshData.normals
       });
       applyGeometryAppearance(id);
-      finalizeMeshUpdate(id, meshData.positions, meshData.indices);
+      finalizeMeshUpdate(id);
     };
 
     /**
@@ -441,8 +359,7 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
       const hasEnabledSurfaces = controlState?.surfaces.some((surface) => surface.enabled) ?? false;
       let renderedPositions = meshData.positions;
       let renderedIndices = meshData.indices;
-      let massPositions = meshData.positions;
-      let massIndices = meshData.indices;
+      let skinIndexCount = meshData.skinIndexCount;
       let renderedParts = [];
       if(hasEnabledSurfaces && controlState) {
         const partitioned = WEBVSP_CONTROL_SURFACE_MESH.partition({
@@ -457,14 +374,14 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
           id: part.id,
           label: part.label,
           positions: part.mesh.positions,
-          indices: part.mesh.indices
+          indices: part.mesh.indices,
+          restPositions: part.mesh.restPositions,
+          skinIndexCount: part.mesh.skinIndexCount
         }));
-        const combined = WEBVSP_CONTROL_SURFACE_MESH.combineMeshes([partitioned.main, ...partitioned.parts.map((part) => part.mesh)]);
-        massPositions = combined.positions;
-        massIndices = combined.indices;
+        skinIndexCount = partitioned.main.skinIndexCount;
       }
 
-      scene.updateGeometryMesh(id, renderedPositions, renderedIndices);
+      scene.updateGeometryMesh(id, renderedPositions, renderedIndices, undefined, undefined, undefined, { skinIndexCount });
       scene.updateGeometryParts(id, renderedParts);
       applyGeometryAppearance(id);
       const spanDivsPerSection = sectionState.sections.length
@@ -472,7 +389,7 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
         : [params.spanDivs];
       const rows = buildSectionRows(meshData.loftPositions ?? meshData.positions, spanDivsPerSection);
       scene.updateSectionWires(id, rows);
-      finalizeMeshUpdate(id, massPositions, massIndices);
+      finalizeMeshUpdate(id);
     };
 
     /**
@@ -492,14 +409,16 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
       if(meshData.skinDefaults) {
         applySkinningDefaults(xsecState, meshData.skinDefaults);
       }
-      scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
+      scene.updateGeometryMesh(id, meshData.positions, meshData.indices, undefined, undefined, undefined, {
+        wallLayout: meshData.wallLayout, skinIndexCount: meshData.skinIndexCount
+      });
       applyGeometryAppearance(id);
       const spanDivsPerSection = xsecState.sections.slice(0, -1).map((section) => section.sectUTess);
       const rows = buildSectionRows(meshData.loftPositions ?? meshData.positions, spanDivsPerSection);
       scene.updateSectionWires(id, rows);
       const guideRows = meshData.skinGuides ? buildSkinningGuideRows(meshData.skinGuides, xsecState.sections.length) : [];
       scene.updateSkinningGuides(id, guideRows);
-      finalizeMeshUpdate(id, meshData.positions, meshData.indices);
+      finalizeMeshUpdate(id);
     };
 
     /** @param {string} id @param {import('../types.js').RocketBodyDesignParams} design */
@@ -509,14 +428,16 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
         return;
       }
       const meshData = buildRocketBodyMesh(state.wasmApi, design, profile);
-      scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
+      scene.updateGeometryMesh(id, meshData.positions, meshData.indices, undefined, undefined, undefined, {
+        wallLayout: meshData.wallLayout
+      });
       applyGeometryAppearance(id);
       scene.updateSectionWires(
         id,
         buildRocketBodySectionRows(state.wasmApi, design, profile),
         buildRocketBodyInnerSectionRows(state.wasmApi, design, profile)
       );
-      finalizeMeshUpdate(id, meshData.positions, meshData.indices);
+      finalizeMeshUpdate(id);
     };
 
     /**
@@ -528,7 +449,7 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
       const { positions, indices } = buildPlaneMesh(params);
       scene.updateGeometryMesh(id, positions, indices);
       applyGeometryAppearance(id);
-      finalizeMeshUpdate(id, positions, indices);
+      finalizeMeshUpdate(id);
     };
 
     /**
@@ -542,7 +463,7 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
         materialMode: 'unlit'
       });
       scene.setGeometryTexture(id, params.src);
-      finalizeMeshUpdate(id, meshData.positions, meshData.indices);
+      finalizeMeshUpdate(id);
     };
 
     /**
@@ -638,7 +559,7 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
           scene.setSkinningGuidesVisible(id, anthropometric.showSkeleton);
         }
         applyGeometryAppearance(id);
-        finalizeMeshUpdate(id, meshData.positions, meshData.indices);
+        finalizeMeshUpdate(id);
       };
 
       if(isHumanDataReady()) {
@@ -681,16 +602,13 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
     const updateExternalMesh = (id, params) => {
       const positions = params.positions ?? [];
       const indices = params.indices ?? [];
-      if(positions.length === 0) {
-        return;
-      }
       const vertexCount = Math.floor(positions.length / 3);
       const resolvedIndices =
         indices.length > 0 ? new Uint32Array(indices) : Uint32Array.from({ length: vertexCount }, (_, index) => index);
       const resolvedPositions = new Float32Array(positions);
       scene.updateGeometryMesh(id, resolvedPositions, resolvedIndices);
       applyGeometryAppearance(id);
-      finalizeMeshUpdate(id, resolvedPositions, resolvedIndices);
+      finalizeMeshUpdate(id);
     };
 
     /**
@@ -713,7 +631,9 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
       }
       const bladeCount = Math.max(1, Math.round(design.numBlades));
       const meshData = buildPropMesh(wasmApi, design, curves, sections, more);
-      scene.updateGeometryMesh(id, meshData.positions, meshData.indices);
+      scene.updateGeometryMesh(id, meshData.positions, meshData.indices, undefined, undefined, undefined, {
+        physicalIndexCount: meshData.physicalIndexCount
+      });
       applyGeometryAppearance(id);
       const spanDivsPerSection = sections.sections.slice(0, -1).map((section) => section.sectUTess);
       const includeBlades = design.propMode !== 'disk';
@@ -721,10 +641,11 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
         ? buildSectionRows(meshData.loftPositions.subarray(0, meshData.loftPositions.length / bladeCount), spanDivsPerSection)
         : [];
       scene.updateSectionWires(id, rows);
-      finalizeMeshUpdate(id, meshData.positions, meshData.indices);
+      finalizeMeshUpdate(id);
     };
 
     return {
+      refreshMass,
       applyXformToRender,
       updateWingMesh,
       updateFuselageMesh,

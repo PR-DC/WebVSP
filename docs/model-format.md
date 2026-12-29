@@ -15,6 +15,7 @@ Use `"version": 1` for new projects.
 - `tree`. Hierarchy and editor metadata for the project.
 - `geometries`. Component parameter records keyed by the matching tree-node ID.
 - `displayMode`. Overall drawing mode used when a tree node and its ancestors inherit.
+- `massSettings`. Project units and optional skin preset.
 - `exportScale`. Output coordinate units represented by one model length unit in mesh exports and physical-property reports.
 
 Set `tree.root` to the single vehicle node with ID `root`. Give each component a unique ID and use that ID for its parameter record in `geometries`. A wing uses the `wing` block in its record. The [property reference](model-properties.md) lists the available blocks, station properties, and transform fields.
@@ -28,6 +29,8 @@ From a checkout, install the project dependencies. Run `npm run build` before pr
 ```sh
 npm run cli -- validate aircraft.wvsp --json
 npm run cli -- list-components aircraft.wvsp
+npm run cli -- analyze aircraft.wvsp --scale 1 --out mass.json
+npm run cli -- analyze aircraft.wvsp --all --format csv --out mass.csv
 npm run cli -- preview aircraft.wvsp --view iso --out aircraft.png
 npm run cli -- export aircraft.wvsp --format stl --out aircraft.stl
 npm run cli -- export aircraft.wvsp --format glb --out aircraft.glb
@@ -42,7 +45,7 @@ Usage:
                  [--width <pixels>] [--height <pixels>]
   webvsp export <model.wvsp> --format stl|glb [--scale <output-units-per-unit>] [--out <mesh>]
   webvsp analyze <model.wvsp> [--scale <output-units-per-unit>]
-                 [--components <id,id,...>] [--out <report.json>]
+                 [--all] [--components <id,id,...>] [--format json|csv] [--decimal-comma] [--out <report>]
   webvsp buildability <model.wvsp> --policy <requirements.json>
                  [--scale <output-units-per-unit>] [--out <report.json>]
 ```
@@ -53,7 +56,11 @@ Preview validates the file and renders a PNG using the editor renderer. Mesh exp
 
 Validation with `--json` prints `valid` and an `errors` array with each problem’s path and message. Use `--out report.json` to save the report. Status 0 means success, 1 means a file or rendering error, and 2 means invalid command-line arguments.
 
-`list-components` writes JSON to the console, or to a file with `--out`. `analyze` also writes JSON and uses the component densities saved in the project. `buildability` evaluates the user-defined inside, not-inside, cavity, and clearance relationships documented in [buildability policies](buildability-policy.md).
+`list-components` reports the saved mass inputs. Use `analyze --components id1,id2` for a subset. Analysis defaults to visible components. Add `--all` to include hidden components.
+
+`analyze` reports mass, center of gravity and the inertia tensor in model axes. Use `--scale 1` for model lengths in JSON. CSV uses model lengths by default. Use `--format csv --decimal-comma` for semicolon separators. Check `total.complete` and `total.unresolved` or the CSV note column for incomplete results. See [mass properties](mass-properties.md) for construction, thickness and column conventions.
+
+`buildability` evaluates the user-defined inside, not-inside, cavity, and clearance relationships documented in [buildability policies](buildability-policy.md).
 
 ## Model automation API
 
@@ -69,6 +76,6 @@ snapshot.geometries['main-body'].massProps.density = 0.004;
 app.commands.applySnapshot(snapshot);
 ```
 
-For targeted mass edits, `getComponentMassSettings(id)` and `setComponentMassSettings(id, settings)` update the same saved component data and refresh the model. `setTargetMass(mass, { componentIds })` calculates and persists one uniform solid density for the selected visible geometry; selected components must have zero point mass.
+Use `getComponentMassSettings(id)` and `setComponentMassSettings(id, settings)` for individual edits. For example, `{ construction: "shell", massSource: "density", shellThickness: 0.002, density: 2700 }` defines a 2 mm skin for a model in metres and kilograms. `analyzeMassProperties({ scale: 1, includeHidden: true })` uses the complete model. `setTargetMass(mass, { componentIds })` persists one uniform density for closed, visible solids with zero point mass.
 
 With the single-file portable EXE, use absolute input and output paths and save validation diagnostics with `--out`. The portable launcher changes the working directory and does not forward terminal output.

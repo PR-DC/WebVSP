@@ -41,6 +41,27 @@ import { clearSessionSnapshot, setLastSavedSnapshot } from '../session.js';
 class WEBVSP_IO_PANEL {
 
   /**
+   * Starts a browser download and releases its temporary object URL.
+   * @param {BlobPart | BlobPart[]} data File content.
+   * @param {string} filename Suggested name.
+   * @param {string} mimeType Media type.
+   * @returns {void}
+   */
+  static downloadBlob(data, filename, mimeType) {
+    const blob = new Blob(Array.isArray(data) ? data : [data], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.rel = 'noopener';
+    anchor.style.display = 'none';
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  /**
    * Connects the import, export and project controls to their file operations.
    * @param {Geometry} geometry
    * @param {ReturnType<CreateScene>} scene
@@ -105,25 +126,6 @@ class WEBVSP_IO_PANEL {
         history?.commitNow();
       }
     });
-
-    /**
-     * @param {BlobPart | BlobPart[]} data
-     * @param {string} filename
-     * @param {string} mimeType
-     */
-    const downloadBlob = (data, filename, mimeType) => {
-      const blob = new Blob(Array.isArray(data) ? data : [data], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = filename;
-      anchor.rel = 'noopener';
-      anchor.style.display = 'none';
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    };
 
     /**
      * @param {string | null} [fileName]
@@ -489,4 +491,4 @@ class WEBVSP_IO_PANEL {
   }
 }
 
-export const { attachFileHandlers } = WEBVSP_IO_PANEL;
+export const { attachFileHandlers, downloadBlob } = WEBVSP_IO_PANEL;

@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { createSceneStats } from './scene-stats.js';
 import { createSceneExporters } from './scene-exporters.js';
 import { analyzeSceneMassProperties } from './scene-mass-properties.js';
+import { WEBVSP_SCENE_COG } from './scene-cog.js';
 import { checkSceneBuildability } from './scene-buildability.js';
 import { createSceneCore } from './scene-core.js';
 import { createSceneCamera } from './scene-camera.js';
@@ -259,6 +260,7 @@ class WEBVSP_SCENE_FACTORY {
           params.zRot = THREE.MathUtils.radToDeg(nextEuler.z);
           app.edit_panel?.xformUi?.applyXformToInputs(params);
           applyXformToRender(id, params);
+          app.geometry.refreshMass(id);
         }
       };
     };
@@ -285,9 +287,11 @@ class WEBVSP_SCENE_FACTORY {
       transformGizmo.sync();
     };
 
+    const cog = new WEBVSP_SCENE_COG();
     const frame = createSceneFrame({
       viewport,
       renderer,
+      cog,
       composer,
       outlineComposer,
       outlinePassLight,
@@ -348,18 +352,22 @@ class WEBVSP_SCENE_FACTORY {
 
     const updateGeometryMesh = (...args) => {
       geometry.updateGeometryMesh(...args);
+      cog.dirty = true;
       crossSection.refresh();
     };
     const updateGeometryParts = (...args) => {
       geometry.updateGeometryParts(...args);
+      cog.dirty = true;
       crossSection.refresh();
     };
     const applyXformToRender = (...args) => {
       geometry.applyXformToRender(...args);
+      cog.dirty = true;
       crossSection.refresh();
     };
     const setGeometryVisible = (...args) => {
       geometry.setGeometryVisible(...args);
+      cog.dirty = true;
       crossSection.refresh();
     };
     const setGeometryAppearance = (...args) => {
@@ -376,6 +384,7 @@ class WEBVSP_SCENE_FACTORY {
     };
     const removeGeometry = (...args) => {
       geometry.removeGeometry(...args);
+      cog.dirty = true;
       crossSection.refresh();
     };
 
@@ -394,6 +403,7 @@ class WEBVSP_SCENE_FACTORY {
         transformGizmo,
         activeSection,
         crossSection,
+        cog,
         selection,
         materials,
         geometry,
@@ -428,7 +438,10 @@ class WEBVSP_SCENE_FACTORY {
       setGeometryAppearance,
       updateOutlineSelectionById: selection.updateOutlineSelectionById,
       removeGeometry,
-      setGeometryLabel: geometry.setGeometryLabel,
+      setGeometryLabel: (id, label) => {
+        geometry.setGeometryLabel(id, label);
+        cog.dirty = true;
+      },
       setGeometryTexture,
       setGridVisible: visibility.setGridVisible,
       setOriginVisible: visibility.setOriginVisible,
@@ -441,6 +454,7 @@ class WEBVSP_SCENE_FACTORY {
       updateStatsText,
       setSelection: (id) => {
         selection.setSelection(id);
+        cog.dirty = true;
         transformGizmo.sync();
       },
       setSectionHighlight: geometry.setSectionHighlight,

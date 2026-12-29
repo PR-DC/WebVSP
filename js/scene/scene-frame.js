@@ -12,6 +12,7 @@ import * as THREE from 'three';
  * @typedef {object} FrameOptions
  * @property {HTMLElement | null} viewport
  * @property {THREE.WebGLRenderer} renderer
+ * @property {import('./scene-cog.js').WEBVSP_SCENE_COG} cog
  * @property {{ setSize: (width: number, height: number) => void; render: () => void }} composer
  * @property {{ setSize: (width: number, height: number) => void; render: () => void }} outlineComposer
  * @property {{ setSize: (width: number, height: number) => void }} outlinePassLight
@@ -42,6 +43,7 @@ class WEBVSP_SCENE_FRAME {
     const {
       viewport,
       renderer,
+      cog,
       composer,
       outlineComposer,
       outlinePassLight,
@@ -79,7 +81,7 @@ class WEBVSP_SCENE_FRAME {
       }
     };
 
-    /** @param {boolean} [showViewHelper=true] Draw the orientation widget. */
+    /** @param {boolean} [showViewHelper=true] Draw the orientation widget and interactive annotations. */
     const renderFrame = (showViewHelper = true) => {
       const delta = clock.getDelta();
       transformGizmo.sync();
@@ -94,6 +96,7 @@ class WEBVSP_SCENE_FRAME {
       edgeCompositePass.uniforms.tEdge2.value = outlineLightData.renderTargetEdgeBuffer2.texture;
       composer.render();
       if(showViewHelper) {
+        cog.render(renderer, getActiveCamera(), size.y);
         viewHelper.render();
       }
     };

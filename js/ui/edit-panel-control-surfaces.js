@@ -13,7 +13,7 @@
 /** @typedef {import('../types.js').WingControlSurface} WingControlSurface */
 
 /** @typedef {import('../types.js').WingControlSurfaceState} WingControlSurfaceState */
-import { bindRangePair, setRangePairValue } from '../helpers.js';
+import { bindNumberInputCommit, bindRangePair, setRangePairValue } from '../helpers.js';
 import { emitHistoryCommit, emitHistorySchedule } from '../history.js';
 import { t } from '../i18n.js';
 
@@ -119,6 +119,7 @@ export class WEBVSP_CONTROL_SURFACE_PANEL {
     setRangePairValue('control-span-end-range', 'control-span-end', active.spanEnd);
     setRangePairValue('control-root-chord-range', 'control-root-chord', active.rootChordFraction);
     setRangePairValue('control-tip-chord-range', 'control-tip-chord', active.tipChordFraction);
+    document.getElementById('control-thickness').value = active.shellThickness || 0;
     setRangePairValue('control-deflection-range', 'control-deflection', active.deflection);
     setRangePairValue('control-gap-range', 'control-gap', active.gap);
     const gapRange = document.getElementById('control-gap-range');
@@ -136,6 +137,9 @@ export class WEBVSP_CONTROL_SURFACE_PANEL {
     const controls = this.controls;
     const select = document.getElementById('control-surface-select');
     const name = document.getElementById('control-surface-name');
+    bindNumberInputCommit(document.getElementById('control-thickness'), (value) => {
+      controls.edit(this.state.activeGeometryId, 'update', { shellThickness: Math.max(0, value) });
+    });
     const fields = [
       ['spanStart', 'control-span-start-range', 'control-span-start'],
       ['spanEnd', 'control-span-end-range', 'control-span-end'],

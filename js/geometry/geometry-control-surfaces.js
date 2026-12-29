@@ -17,7 +17,7 @@ const EPSILON = 1.0e-7;
 
 /** @typedef {{ x: number; y: number; z: number; eta: number; u: number; s: number }} ParamVertex */
 
-/** @typedef {{ positions: Float32Array; indices: Uint32Array }} MeshData */
+/** @typedef {{ positions: Float32Array; indices: Uint32Array; skinIndexCount?: number; restPositions?: Float32Array }} MeshData */
 
 /** @typedef {{x:number, y:number, z:number}} Point */
 
@@ -131,6 +131,9 @@ class WEBVSP_CONTROL_SURFACE_ACCUMULATOR {
     const vertices = polygon.map((vertex) => this.addSurfaceVertex(vertex));
     for(let index = 1; index + 1 < vertices.length; index += 1) {
       const triangle = [vertices[0], vertices[index], vertices[index + 1]];
+      // A cut through an existing loft vertex can repeat an endpoint.
+      // Such triples would hide the boundary edges needed to cap the hinge.
+      if(new Set(triangle).size < 3) continue;
       this.indices.push(...triangle);
       this.addSurfaceEdge(triangle[0], triangle[1]);
       this.addSurfaceEdge(triangle[1], triangle[2]);
@@ -185,32 +188,6 @@ class WEBVSP_CONTROL_SURFACE_ACCUMULATOR {
 export class WEBVSP_CONTROL_SURFACE_MESH {
 
   /**
-   * Joins independent indexed meshes for component-level mass accounting.
-   * Render and export ownership remain separate.
-   * @param {Array<{positions: Float32Array; indices: Uint32Array}>} meshes
-   * @returns {MeshData} Combined mass integration buffers.
-   */
-  static combineMeshes(meshes) {
-    const positionCount = meshes.reduce((sum, mesh) => sum + mesh.positions.length, 0);
-    const indexCount = meshes.reduce((sum, mesh) => sum + mesh.indices.length, 0);
-    const positions = new Float32Array(positionCount);
-    const indices = new Uint32Array(indexCount);
-    let positionOffset = 0;
-    let indexOffset = 0;
-    let vertexOffset = 0;
-    meshes.forEach((mesh) => {
-      positions.set(mesh.positions, positionOffset);
-      for(let index = 0; index < mesh.indices.length; index += 1) {
-        indices[indexOffset + index] = mesh.indices[index] + vertexOffset;
-      }
-      positionOffset += mesh.positions.length;
-      indexOffset += mesh.indices.length;
-      vertexOffset += mesh.positions.length / 3;
-    });
-    return { positions, indices };
-  }
-
-  /**
    * Linear interpolation of a loft vertex, including its surface parameters.
    * @param {ParamVertex} a
    * @param {ParamVertex} b
@@ -253,7 +230,8 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
       const currentInside = currentValue >= -EPSILON;
       if(currentInside !== previousInside) {
         const denominator = previousValue - currentValue;
-        const t = Math.abs(denominator) > EPSILON ? previousValue / denominator : 0.5;
+        const t = Math.abs(previousValue) <= EPSILON ? 0
+          : Math.abs(currentValue) <= EPSILON ? 1 : previousValue / denominator;
         const crossing = this.interpolateVertex(previous, current, clampRange(t, 0, 1));
         inside.push(crossing);
         outside.push(crossing);
@@ -813,6 +791,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
       fragments.forEach((fragment) => mainMesh.addSurfacePolygon(fragment));
     });
 
+    const skinIndexCount = mainMesh.indices.length;
     bounds.forEach((bound) => {
       if(bound.holeStart > EPSILON) {
         this.addSpanCap(mainMesh, bound.holeStart, bound.holeHingeAt(bound.holeStart),
@@ -847,6 +826,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
           partMesh.addSurfacePolygon(clipped);
         }
       });
+      const partSkinCount = partMesh.indices.length;
       const startDirection = this.spanDirection(grid, bound.partStart);
       const endDirection = this.spanDirection(grid, bound.partEnd);
       this.addSpanCap(partMesh, bound.partStart, bound.partHingeAt(bound.partStart),
@@ -854,10 +834,14 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
       this.addSpanCap(partMesh, bound.partEnd, bound.partHingeAt(bound.partEnd), endDirection);
       this.addHingeWall(partMesh, grid, bound.partStart, bound.partEnd, bound.partHingeAt, -1);
       const mesh = partMesh.toMeshData();
+      mesh.skinIndexCount = partSkinCount;
+      // A tapered skin moves with the flap. Interpolate gauges at the original
+      // wing coordinates, then integrate moments at the deflected positions.
+      mesh.restPositions = mesh.positions.slice();
       this.deflectMesh(mesh, grid, bound.partStart, bound.partEnd, bound.partHingeAt, bound.surface.deflection);
       return { id: bound.surface.id, label: bound.surface.name, mesh };
     });
 
-    return { main: mainMesh.toMeshData(), parts };
+    return { main: { ...mainMesh.toMeshData(), skinIndexCount }, parts };
   }
 }

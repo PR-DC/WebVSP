@@ -83,6 +83,7 @@ export class WEBVSP_CONTROL_SURFACES {
         tipChordFraction: clampRange(finiteOr(source?.tipChordFraction, 0.25), 0.001, 1),
         gapEnabled: source?.gapEnabled === true,
         gap: Math.max(0, finiteOr(source?.gap, 0.02)),
+        shellThickness: Math.max(0, finiteOr(source?.shellThickness, 0)),
         deflection: clampRange(finiteOr(source?.deflection, 0), -90, 90)
       };
     });

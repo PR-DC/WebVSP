@@ -162,10 +162,22 @@ class WEBVSP_GEOMETRY_STATE {
       if(!incoming) {
         return defaults;
       }
+      const construction = ['auto', 'solid', 'shell', 'specified', 'excluded'].includes(incoming.construction)
+        ? incoming.construction : incoming.shell ? 'shell' : 'auto';
       return {
+        construction,
+        massSource: ['density', 'area', 'assigned'].includes(incoming.massSource)
+          ? incoming.massSource : incoming.shell ? 'area' : 'density',
+        shellThickness: clampNonNegativeOr(incoming.shellThickness, 0),
+        assignedMass: clampNonNegativeOr(incoming.assignedMass, 0),
+        shellReference: ['inner', 'outer'].includes(incoming.shellReference) ? incoming.shellReference : 'mid',
+        usePreset: incoming.usePreset === true,
+        flipNormal: incoming.flipNormal === true,
+        taperAxis: ['x', 'y', 'z'].includes(incoming.taperAxis) ? incoming.taperAxis : 'none',
+        endThickness: clampNonNegativeOr(incoming.endThickness, 0),
         density: clampNonNegativeOr(incoming.density, defaults.density),
         massArea: clampNonNegativeOr(incoming.massArea, defaults.massArea),
-        shell: !!incoming.shell,
+        shell: construction === 'shell',
         priority: normalizePriority(incoming.priority, defaults.priority),
         pointMass: clampNonNegativeOr(incoming.pointMass, defaults.pointMass),
         cgX: normalizeFinite(incoming.cgX, defaults.cgX),
