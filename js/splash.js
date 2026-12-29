@@ -18,11 +18,13 @@ export class WEBVSP_SPLASH {
    * @type {WEBVSP_APP}
    */
   app;
+
   /**
    * Startup overlay element when present.
    * @type {HTMLElement | null}
    */
   element;
+
   /**
    * Whether the startup overlay has been dismissed.
    */
@@ -40,6 +42,7 @@ export class WEBVSP_SPLASH {
   /**
    * Starts the splash-screen reveal sequence.
    * @param {Promise<void>} wasmReady WebAssembly initialization promise.
+   * @returns {void}
    */
   start(wasmReady) {
     if(!this.element) {
@@ -51,6 +54,7 @@ export class WEBVSP_SPLASH {
 
   /**
    * Removes the splash screen and announces completion.
+   * @returns {void}
    */
   remove() {
     if(this.removed || !this.element) {
@@ -64,6 +68,7 @@ export class WEBVSP_SPLASH {
   /**
    * Waits for startup resources before hiding the splash screen.
    * @param {Promise<void>} wasmReady WebAssembly initialization promise.
+   * @returns {Promise<void>}
    */
   async reveal(wasmReady) {
     const fontsReady =

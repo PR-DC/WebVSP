@@ -42,46 +42,54 @@ struct Vec3 {
    * @return Sum of the vectors.
    */
   Vec3 add(Vec3 v) const { return {x + v.x, y + v.y, z + v.z}; }
+
   /**
    * Subtracts another vector componentwise.
    * @param v Vector to subtract.
    * @return Difference vector.
    */
   Vec3 sub(Vec3 v) const { return {x - v.x, y - v.y, z - v.z}; }
+
   /**
    * Multiplies each component by a scalar.
    * @param k Scalar multiplier.
    * @return Scaled vector.
    */
   Vec3 mul(double k) const { return {x * k, y * k, z * k}; }
+
   /**
    * Divides each component by a scalar.
    * @param k Nonzero scalar divisor.
    * @return Scaled vector.
    */
   Vec3 div(double k) const { return {x / k, y / k, z / k}; }
+
   /**
    * Forms the scalar product with another vector.
    * @param v Other vector.
    * @return Sum of the componentwise products.
    */
   double dot(Vec3 v) const { return x * v.x + y * v.y + z * v.z; }
+
   /**
    * Forms the right-handed vector product.
    * @param v Right operand of the product.
    * @return Vector perpendicular to both operands.
    */
   Vec3 cross(Vec3 v) const { return {y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x}; }
+
   /**
    * Computes the squared Euclidean norm.
    * @return Squared vector length.
    */
   double length_sq() const { return dot(*this); }
+
   /**
    * Computes the Euclidean norm.
    * @return Vector length.
    */
   double length() const { return std::sqrt(length_sq()); }
+
   /**
    * Normalizes the vector with a guard for near-zero length.
    * @return Unit direction, or the zero vector for a collapsed input.
@@ -90,30 +98,13 @@ struct Vec3 {
     const auto norm = length();
     return norm > 1e-16 ? mul(1.0 / norm) : Vec3{};
   }
+
   /**
    * Reflects the vector through the XZ plane.
    * @return Vector with the sign of its Y component reversed.
    */
   Vec3 set_refy() const { return {x, -y, z}; }
 };
-
-/**
- * Returns the unsigned angle in radians, including the original bounds handling.
- * @param a First vector.
- * @param b Second vector.
- * @return Unsigned angle in radians, or zero for a collapsed input.
- */
-inline double angle(Vec3 a, Vec3 b) {
-  const auto norm = a.length() * b.length();
-  if(norm <= 1e-16) {
-    return 0;
-  }
-  const auto cosine = a.dot(b) / norm;
-  if(cosine >= -1 && cosine <= 1) {
-    return std::acos(cosine);
-  }
-  return cosine < 0 ? std::numbers::pi_v<double> : 0;
-}
 
 /**
  * Rotation quaternion components and the separate translation of an affine matrix.
@@ -134,6 +125,7 @@ struct Mat4 {
    * @param other Transform to multiply on the right.
    */
   void mat_mult(const Mat4& other) { mat = product(*this, other); }
+
   /**
    * Multiplies the current matrix by a transform from the left.
    * @param other Transform to multiply on the left.
@@ -145,6 +137,7 @@ struct Mat4 {
    * @param v Translation in the local basis.
    */
   void translate(Vec3 v) { translatef(v.x, v.y, v.z); }
+
   /**
    * Post-multiplies the transform by a local translation.
    * @param x Local X offset.
@@ -158,6 +151,7 @@ struct Mat4 {
     t.mat[14] = z;
     mat_mult(t);
   }
+
   /**
    * Post-multiplies the transform by a rotation about local X.
    * @param degrees Signed rotation in degrees.
@@ -172,6 +166,7 @@ struct Mat4 {
     t.mat[10] = c;
     mat_mult(t);
   }
+
   /**
    * Post-multiplies the transform by a rotation about local Y.
    * @param degrees Signed rotation in degrees.
@@ -186,6 +181,7 @@ struct Mat4 {
     t.mat[10] = c;
     mat_mult(t);
   }
+
   /**
    * Post-multiplies the transform by a rotation around an arbitrary axis.
    * @param radians Signed rotation in radians.
@@ -205,6 +201,7 @@ struct Mat4 {
     };
     mat_mult(t);
   }
+
   /**
    * Applies the affine rotation and translation to a point.
    * @param v Position in the source frame.
@@ -215,6 +212,7 @@ struct Mat4 {
       mat[1] * v.x + mat[5] * v.y + mat[9] * v.z + mat[13],
       mat[2] * v.x + mat[6] * v.y + mat[10] * v.z + mat[14]};
   }
+
   /**
    * Transforms a buffer of points in place.
    * @param points Mutable positions in the source frame.
@@ -237,6 +235,7 @@ struct Mat4 {
     }
     mat = inverse;
   }
+
   /**
    * Multiplies the three diagonal basis terms by a scale factor.
    * @param value Scale applied to the X, Y, and Z diagonal terms.
@@ -246,6 +245,7 @@ struct Mat4 {
     mat[5] *= value;
     mat[10] *= value;
   }
+
   /**
    * Extracts the Euler angles used by the rig.
    * @return Three rotations in radians.
@@ -266,6 +266,7 @@ struct Mat4 {
     }
     return result.mul(180.0 / std::numbers::pi_v<double>);
   }
+
   /**
    * Sets the three basis columns of the affine matrix.
    * @param x First basis vector.
@@ -302,6 +303,7 @@ struct Mat4 {
   }
 
 private:
+
   /**
    * Multiplies two column-major affine matrices.
    * @param a Left transform.
@@ -317,6 +319,30 @@ private:
       }
     }
     return out;
+  }
+};
+
+/**
+ * Measures the angle between two limb vectors in radians.
+ */
+struct JointMath {
+
+  /**
+   * Returns the unsigned angle in radians, including the original bounds handling.
+   * @param a First vector.
+   * @param b Second vector.
+   * @return Unsigned angle in radians, or zero for a collapsed input.
+   */
+  static double angle(Vec3 a, Vec3 b) {
+    const auto norm = a.length() * b.length();
+    if(norm <= 1e-16) {
+      return 0;
+    }
+    const auto cosine = a.dot(b) / norm;
+    if(cosine >= -1 && cosine <= 1) {
+      return std::acos(cosine);
+    }
+    return cosine < 0 ? std::numbers::pi_v<double> : 0;
   }
 };
 

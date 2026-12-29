@@ -9,6 +9,17 @@
 
 export const srCyrl = {
   'app.title': 'WebVSP',
+  'solver.white': 'Бела позадина резултата',
+  'solver.model': 'Геометрија',
+  'solver.results': 'Резултати',
+  'solver.displacement': 'Померање',
+  'solver.stress': 'Напон',
+  'solver.strain': 'Деформација',
+  'solver.component': 'Компонента',
+  'solver.scale': 'Фактор померања',
+  'solver.edges': 'Ивице елемената',
+  'solver.ply': 'Слој',
+  'solver.error': 'Неисправни, неподржани или неусаглашени подаци',
   'button.crossSection': 'Presek',
   'button.transformGizmo': 'Гизмо за померање/ротацију',
   'button.flipSection': 'Obrni zadrzanu stranu',

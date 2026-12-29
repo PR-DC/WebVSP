@@ -21,73 +21,79 @@ constexpr auto ring_stride = radial_segments + 1;
 constexpr float tau = std::numbers::pi_v<float> * 2.0f;
 
 /**
- * Appends a quadrilateral as two triangles with duplicated face vertices.
- * @param mesh Mesh receiving the quadrilateral vertices and indices.
- * @param points Four face vertices in winding order.
+ * Assembles primitive faces, radial rings and end caps in index order.
  */
-void append_face(Mesh& mesh, const std::array<std::array<float, 3>, 4>& points) {
-  const auto a = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-  for(const auto& point : points) {
-    mesh.positions.insert(mesh.positions.end(), point.begin(), point.end());
-  }
-  append(mesh.indices, {a, a + 1, a + 2, a, a + 2, a + 3});
-}
+struct PrimitiveTopology {
 
-/**
- * Appends a circular row, duplicating its seam vertex for the next strip.
- * @param mesh Mesh receiving the sampled ring.
- * @param x Longitudinal coordinate of the ring.
- * @param radius Radius in model units.
- */
-void append_ring(Mesh& mesh, float x, float radius) {
-  for(std::uint32_t i = 0; i <= radial_segments; ++i) {
-    // Reuse angle zero at the seam. sin(2*pi) in float leaves a slit.
-    const auto angle = tau * (static_cast<float>(i % radial_segments) / radial_segments);
-    append(mesh.positions, {x, radius * std::cos(angle), radius * std::sin(angle)});
+  /**
+   * Appends a quadrilateral as two triangles with duplicated face vertices.
+   * @param mesh Mesh receiving the quadrilateral vertices and indices.
+   * @param points Four face vertices in winding order.
+   */
+  static void append_face(Mesh& mesh, const std::array<std::array<float, 3>, 4>& points) {
+    const auto a = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+    for(const auto& point : points) {
+      mesh.positions.insert(mesh.positions.end(), point.begin(), point.end());
+    }
+    Geometry::append(mesh.indices, {a, a + 1, a + 2, a, a + 2, a + 3});
   }
-}
 
-/**
- * Connects circular rings with outward-facing triangles, omitting the
- * collapsed half of each quad at a pointed end.
- * @param mesh Mesh containing two adjacent rings.
- * @param count Number of strips between rings.
- */
-void connect_rings(Mesh& mesh, std::uint32_t count) {
-  for(std::uint32_t row = 0; row < count; ++row) {
-    const auto front = row * ring_stride;
-    const auto back = front + ring_stride;
-    // Each ring starts at Y = radius, Z = 0.
-    const auto front_radius = mesh.positions[front * 3 + 1];
-    const auto back_radius = mesh.positions[back * 3 + 1];
-    for(std::uint32_t i = 0; i < radial_segments; ++i) {
-      if(back_radius > 0) {
-        append(mesh.indices, {front + i, back + i + 1, back + i});
-      }
-      if(front_radius > 0) {
-        append(mesh.indices, {front + i, front + i + 1, back + i + 1});
+  /**
+   * Appends a circular row, duplicating its seam vertex for the next strip.
+   * @param mesh Mesh receiving the sampled ring.
+   * @param x Longitudinal coordinate of the ring.
+   * @param radius Radius in model units.
+   */
+  static void append_ring(Mesh& mesh, float x, float radius) {
+    for(std::uint32_t i = 0; i <= radial_segments; ++i) {
+      // Reuse angle zero at the seam. sin(2*pi) in float leaves a slit.
+      const auto angle = tau * (static_cast<float>(i % radial_segments) / radial_segments);
+      Geometry::append(mesh.positions, {x, radius * std::cos(angle), radius * std::sin(angle)});
+    }
+  }
+
+  /**
+   * Connects circular rings with outward-facing triangles, omitting the
+   * collapsed half of each quad at a pointed end.
+   * @param mesh Mesh containing two adjacent rings.
+   * @param count Number of strips between rings.
+   */
+  static void connect_rings(Mesh& mesh, std::uint32_t count) {
+    for(std::uint32_t row = 0; row < count; ++row) {
+      const auto front = row * ring_stride;
+      const auto back = front + ring_stride;
+      // Each ring starts at Y = radius, Z = 0.
+      const auto front_radius = mesh.positions[front * 3 + 1];
+      const auto back_radius = mesh.positions[back * 3 + 1];
+      for(std::uint32_t i = 0; i < radial_segments; ++i) {
+        if(back_radius > 0) {
+          Geometry::append(mesh.indices, {front + i, back + i + 1, back + i});
+        }
+        if(front_radius > 0) {
+          Geometry::append(mesh.indices, {front + i, front + i + 1, back + i + 1});
+        }
       }
     }
   }
-}
 
-/**
- * Appends a circular cap around a center vertex and a newly generated rim.
- * @param mesh Mesh receiving the cap vertices and indices.
- * @param x Longitudinal coordinate of the cap.
- * @param radius Cap radius in model units.
- * @param reverse Whether to reverse the cap triangle winding.
- */
-void append_cap(Mesh& mesh, float x, float radius, bool reverse) {
-  const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-  append(mesh.positions, {x, 0.0f, 0.0f});
-  append_ring(mesh, x, radius);
-  for(std::uint32_t i = 0; i < radial_segments; ++i) {
-    const auto a = center + 1 + i;
-    const auto b = a + 1;
-    append(mesh.indices, {center, reverse ? b : a, reverse ? a : b});
+  /**
+   * Appends a circular cap around a center vertex and a newly generated rim.
+   * @param mesh Mesh receiving the cap vertices and indices.
+   * @param x Longitudinal coordinate of the cap.
+   * @param radius Cap radius in model units.
+   * @param reverse Whether to reverse the cap triangle winding.
+   */
+  static void append_cap(Mesh& mesh, float x, float radius, bool reverse) {
+    const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
+    Geometry::append(mesh.positions, {x, 0.0f, 0.0f});
+    PrimitiveTopology::append_ring(mesh, x, radius);
+    for(std::uint32_t i = 0; i < radial_segments; ++i) {
+      const auto a = center + 1 + i;
+      const auto b = a + 1;
+      Geometry::append(mesh.indices, {center, reverse ? b : a, reverse ? a : b});
+    }
   }
-}
+};
 
 }  // namespace
 
@@ -98,8 +104,8 @@ void append_cap(Mesh& mesh, float x, float radius, bool reverse) {
  * @param height Extent along Z.
  * @return Indexed box surface.
  */
-Mesh generate_box_mesh(float length, float breadth, float height) {
-  if(!positive_dimension(length) || !positive_dimension(breadth) || !positive_dimension(height)) {
+Mesh Geometry::generate_box_mesh(float length, float breadth, float height) {
+  if(!MeshDimensions::positive_dimension(length) || !MeshDimensions::positive_dimension(breadth) || !MeshDimensions::positive_dimension(height)) {
     return {};
   }
   const auto x = length;
@@ -109,12 +115,12 @@ Mesh generate_box_mesh(float length, float breadth, float height) {
   mesh.positions.reserve(72);
   mesh.indices.reserve(36);
 
-  append_face(mesh, {{{x, -y, -z}, {x, y, -z}, {x, y, z}, {x, -y, z}}});
-  append_face(mesh, {{{0, y, -z}, {0, -y, -z}, {0, -y, z}, {0, y, z}}});
-  append_face(mesh, {{{x, y, -z}, {0, y, -z}, {0, y, z}, {x, y, z}}});
-  append_face(mesh, {{{0, -y, -z}, {x, -y, -z}, {x, -y, z}, {0, -y, z}}});
-  append_face(mesh, {{{0, -y, z}, {x, -y, z}, {x, y, z}, {0, y, z}}});
-  append_face(mesh, {{{0, y, -z}, {x, y, -z}, {x, -y, -z}, {0, -y, -z}}});
+  PrimitiveTopology::append_face(mesh, {{{x, -y, -z}, {x, y, -z}, {x, y, z}, {x, -y, z}}});
+  PrimitiveTopology::append_face(mesh, {{{0, y, -z}, {0, -y, -z}, {0, -y, z}, {0, y, z}}});
+  PrimitiveTopology::append_face(mesh, {{{x, y, -z}, {0, y, -z}, {0, y, z}, {x, y, z}}});
+  PrimitiveTopology::append_face(mesh, {{{0, -y, -z}, {x, -y, -z}, {x, -y, z}, {0, -y, z}}});
+  PrimitiveTopology::append_face(mesh, {{{0, -y, z}, {x, -y, z}, {x, y, z}, {0, y, z}}});
+  PrimitiveTopology::append_face(mesh, {{{0, y, -z}, {x, y, -z}, {x, -y, -z}, {0, -y, -z}}});
   return mesh;
 }
 
@@ -124,8 +130,8 @@ Mesh generate_box_mesh(float length, float breadth, float height) {
  * @param diameter Full radial diameter (Y and Z).
  * @return Indexed capped-cylinder surface.
  */
-Mesh generate_cylinder_mesh(float length, float diameter) {
-  if(!positive_dimension(length) || !positive_dimension(diameter)) {
+Mesh Geometry::generate_cylinder_mesh(float length, float diameter) {
+  if(!MeshDimensions::positive_dimension(length) || !MeshDimensions::positive_dimension(diameter)) {
     return {};
   }
   const auto radius = diameter * 0.5f;
@@ -142,7 +148,7 @@ Mesh generate_cylinder_mesh(float length, float diameter) {
     const auto px = length * (static_cast<float>(row) / H);
     for(std::uint32_t col = 0; col < N; ++col) {
       const auto angle = tau * static_cast<float>(col) / N;
-      append(mesh.positions, {px, radius * std::cos(angle), radius * std::sin(angle)});
+      Geometry::append(mesh.positions, {px, radius * std::cos(angle), radius * std::sin(angle)});
     }
   }
   for(std::uint32_t row = 0; row < H; ++row) {
@@ -150,20 +156,20 @@ Mesh generate_cylinder_mesh(float length, float diameter) {
       const auto next = (col + 1) % N;
       const auto a = vid(row, col), b = vid(row, next);
       const auto d = vid(row + 1, next), e = vid(row + 1, col);
-      append(mesh.indices, {a, d, e, a, b, d});
+      Geometry::append(mesh.indices, {a, d, e, a, b, d});
     }
   }
   const auto centerFront = static_cast<std::uint32_t>((H + 1) * N);
   const auto centerBack = static_cast<std::uint32_t>((H + 1) * N + 1);
-  append(mesh.positions, {0.0f, 0.0f, 0.0f});
-  append(mesh.positions, {length, 0.0f, 0.0f});
+  Geometry::append(mesh.positions, {0.0f, 0.0f, 0.0f});
+  Geometry::append(mesh.positions, {length, 0.0f, 0.0f});
   for(std::uint32_t col = 0; col < N; ++col) {          // X = 0 cap, rim = row 0
     const auto a = vid(0, col), b = vid(0, (col + 1) % N);
-    append(mesh.indices, {centerFront, b, a});
+    Geometry::append(mesh.indices, {centerFront, b, a});
   }
   for(std::uint32_t col = 0; col < N; ++col) {          // X = length cap, rim = row H
     const auto a = vid(H, col), b = vid(H, (col + 1) % N);
-    append(mesh.indices, {centerBack, a, b});
+    Geometry::append(mesh.indices, {centerBack, a, b});
   }
   return mesh;
 }
@@ -174,8 +180,8 @@ Mesh generate_cylinder_mesh(float length, float diameter) {
  * @param diameter Base diameter.
  * @return Indexed cone surface including the base.
  */
-Mesh generate_cone_mesh(float height, float diameter) {
-  if(!positive_dimension(height) || !positive_dimension(diameter)) {
+Mesh Geometry::generate_cone_mesh(float height, float diameter) {
+  if(!MeshDimensions::positive_dimension(height) || !MeshDimensions::positive_dimension(diameter)) {
     return {};
   }
   const auto radius = diameter * 0.5f;
@@ -184,10 +190,10 @@ Mesh generate_cone_mesh(float height, float diameter) {
   mesh.indices.reserve((height_segments * 2 + 1) * radial_segments * 3);
   for(std::uint32_t i = 0; i <= height_segments; ++i) {
     const auto t = static_cast<float>(i) / height_segments;
-    append_ring(mesh, height * t, radius * (1.0f - t));
+    PrimitiveTopology::append_ring(mesh, height * t, radius * (1.0f - t));
   }
-  connect_rings(mesh, height_segments);
-  append_cap(mesh, 0.0f, radius, true);
+  PrimitiveTopology::connect_rings(mesh, height_segments);
+  PrimitiveTopology::append_cap(mesh, 0.0f, radius, true);
   return mesh;
 }
 
@@ -196,14 +202,14 @@ Mesh generate_cone_mesh(float height, float diameter) {
  * @param diameter Full diameter in model units.
  * @return Indexed disk surface.
  */
-Mesh generate_disk_mesh(float diameter) {
-  if(!positive_dimension(diameter)) {
+Mesh Geometry::generate_disk_mesh(float diameter) {
+  if(!MeshDimensions::positive_dimension(diameter)) {
     return {};
   }
   Mesh mesh;
   mesh.positions.reserve((radial_segments + 2) * 3);
   mesh.indices.reserve(radial_segments * 3);
-  append_cap(mesh, 0.0f, diameter * 0.5f, false);
+  PrimitiveTopology::append_cap(mesh, 0.0f, diameter * 0.5f, false);
   return mesh;
 }
 
@@ -214,8 +220,8 @@ Mesh generate_disk_mesh(float diameter) {
  * @param c_radius Vertical semiaxis.
  * @return Indexed ellipsoid surface.
  */
-Mesh generate_ellipsoid_mesh(float a_radius, float b_radius, float c_radius) {
-  if(!positive_dimension(a_radius) || !positive_dimension(b_radius) || !positive_dimension(c_radius)) {
+Mesh Geometry::generate_ellipsoid_mesh(float a_radius, float b_radius, float c_radius) {
+  if(!MeshDimensions::positive_dimension(a_radius) || !MeshDimensions::positive_dimension(b_radius) || !MeshDimensions::positive_dimension(c_radius)) {
     return {};
   }
   Mesh mesh;
@@ -227,7 +233,7 @@ Mesh generate_ellipsoid_mesh(float a_radius, float b_radius, float c_radius) {
     const auto y_axis = std::cos(theta) * b_radius;
     for(std::uint32_t x = 0; x <= radial_segments; ++x) {
       const auto phi = (static_cast<float>(x % radial_segments) / radial_segments) * tau;
-      append(mesh.positions, {
+      Geometry::append(mesh.positions, {
         -std::cos(phi) * ring_radius * a_radius + a_radius,
         y_axis,
         std::sin(phi) * ring_radius * c_radius
@@ -239,10 +245,10 @@ Mesh generate_ellipsoid_mesh(float a_radius, float b_radius, float c_radius) {
       const auto a = y * ring_stride + x;
       const auto b = a + ring_stride;
       if(y != 0) {
-        append(mesh.indices, {a, b, a + 1});
+        Geometry::append(mesh.indices, {a, b, a + 1});
       }
       if(y != height_segments - 1) {
-        append(mesh.indices, {b, b + 1, a + 1});
+        Geometry::append(mesh.indices, {b, b + 1, a + 1});
       }
     }
   }
@@ -255,8 +261,8 @@ Mesh generate_ellipsoid_mesh(float a_radius, float b_radius, float c_radius) {
  * @param fine_ratio Ratio used to obtain the maximum radius as length divided by fineness.
  * @return Indexed pod surface.
  */
-Mesh generate_pod_mesh(float length, float fine_ratio) {
-  if(!positive_dimension(length) || !std::isfinite(fine_ratio)) {
+Mesh Geometry::generate_pod_mesh(float length, float fine_ratio) {
+  if(!MeshDimensions::positive_dimension(length) || !std::isfinite(fine_ratio)) {
     return {};
   }
   const auto radius = length / std::max(fine_ratio, 1.0f);
@@ -265,17 +271,17 @@ Mesh generate_pod_mesh(float length, float fine_ratio) {
   mesh.indices.reserve(height_segments * 2 * radial_segments * 6);
   for(std::uint32_t i = 0; i <= height_segments; ++i) {
     const auto t = static_cast<float>(i) / height_segments;
-    append_ring(mesh,
-      bezier(0, 0.05f * length, 0.20f * length, 0.50f * length, t),
-      std::max(bezier(0, 0.95f * radius, radius, radius, t), 0.0f));
+    PrimitiveTopology::append_ring(mesh,
+      Geometry::bezier(0, 0.05f * length, 0.20f * length, 0.50f * length, t),
+      std::max(Geometry::bezier(0, 0.95f * radius, radius, radius, t), 0.0f));
   }
   for(std::uint32_t i = 1; i <= height_segments; ++i) {
     const auto t = static_cast<float>(i) / height_segments;
-    append_ring(mesh,
-      bezier(0.50f * length, 0.60f * length, 0.95f * length, length, t),
-      std::max(bezier(radius, radius, 0.3f * radius, 0, t), 0.0f));
+    PrimitiveTopology::append_ring(mesh,
+      Geometry::bezier(0.50f * length, 0.60f * length, 0.95f * length, length, t),
+      std::max(Geometry::bezier(radius, radius, 0.3f * radius, 0, t), 0.0f));
   }
-  connect_rings(mesh, height_segments * 2);
+  PrimitiveTopology::connect_rings(mesh, height_segments * 2);
   return mesh;
 }
 

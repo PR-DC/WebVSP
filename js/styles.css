@@ -253,6 +253,87 @@ body {
   background: var(--color-viewport);
   z-index: 1;
 }
+#solver {
+  width: 96vw;
+  height: 91vh;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  background: var(--color-panel);
+}
+#solver::backdrop {
+  background: #040913b8;
+}
+#solver[open] {
+  display: grid;
+  grid-template-columns: min(280px, 45%) 1fr;
+}
+#solver aside {
+  padding: 18px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--color-panel-2);
+  overflow-wrap: anywhere;
+}
+#solver select, #solver input:not([type="checkbox"]) {
+  display: block;
+  box-sizing: border-box;
+  margin-top: 5px;
+  width: 100%;
+}
+#solver section {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  color: white;
+  background: #111c29;
+}
+#solver canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.solver-probe, .solver-legend {
+  position: absolute;
+  left: 5%;
+  top: 16px;
+  pointer-events: none;
+  font: 13px monospace;
+  background: #111c29cc;
+}
+.solver-legend:not([hidden]) {
+  top: auto;
+  bottom: 18px;
+  width: 90%;
+  text-align: center;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: 6px;
+}
+#solver.solver-white section, #solver.solver-white .solver-probe, #solver.solver-white .solver-legend {
+  background: white;
+  color: #111c29;
+}
+.solver-legend div {
+  display: flex;
+  justify-content: space-between;
+  font-size: clamp(9px, 1vw, 13px);
+}
+.solver-legend i {
+  display: block;
+  margin: 6px 0;
+  height: 10px;
+  background: linear-gradient(to right, blue, cyan, lime, yellow, red);
+}
+.solver-legend.constant i {
+  background: cyan;
+}
+.solver-legend.constant div {
+  justify-content: center;
+}
 .viewport-toolbar {
   position: fixed;
   right: 16px;
@@ -385,6 +466,9 @@ body {
   padding: 12px;
   display: grid;
   gap: 10px;
+}
+.panel-io .panel-body, .panel-settings .panel-body {
+  overflow-y: auto;
 }
 .panel-info {
   width: 320px;
@@ -721,6 +805,9 @@ input[type="radio"]:checked::after {
   text-decoration: none;
   appearance: none;
   -webkit-appearance: none;
+}
+#solver-open[hidden] {
+  display: none;
 }
 .geom-button:hover {
   background: var(--color-panel-hover);

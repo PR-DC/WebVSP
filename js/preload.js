@@ -38,6 +38,7 @@ class WEBVSP_PRELOAD {
     jsonIpc: {
       getInfo: () => ipcRenderer.invoke('json-ipc:get-info'),
       onEvaluate: (callback) => {
+
         /**
          * @param {Electron.IpcRendererEvent} _event
          * @param {{ id: string; code: string }} request
@@ -69,6 +70,7 @@ class WEBVSP_PRELOAD {
 
   /**
    * Publishes the restricted renderer API through Electron's context bridge.
+   * @returns {void}
    */
   expose() {
     contextBridge.exposeInMainWorld('webvsp', this.api);

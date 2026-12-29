@@ -314,6 +314,11 @@
             <input id="import-glb" type="file" accept=".glb" />
             <label class="geom-button" for="import-glb" data-i18n="io.importGlb">Import GLB</label>
           </div>
+          <div class="file-input">
+            <input id="import-solver" type="file" accept=".dat,.bdf,.nas,.blk,.inp,.pch,.pun" multiple />
+            <label class="geom-button" for="import-solver">Nastran / MYSTRAN · DAT, BDF, PCH</label>
+          </div>
+          <button class="geom-button" id="solver-open" type="button" hidden data-i18n="solver.results"></button>
         </div>
       </div>
       <div class="panel-window panel-settings hidden" id="settings-panel" data-panel="settings">
@@ -334,6 +339,10 @@
           <div class="field">
             <label data-i18n="settings.showOrigin">Show Origin</label>
             <input id="toggle-origin" type="checkbox" />
+          </div>
+          <div class="field">
+            <label for="solver-white" data-i18n="solver.white"></label>
+            <input id="solver-white" type="checkbox" />
           </div>
           <div class="field">
             <label data-i18n="settings.theme">Theme</label>
@@ -3000,5 +3009,24 @@
       }
     </script>
     <script type="module" src="./renderer.js"></script>
+    <dialog id="solver">
+      <aside>
+        <strong>PostNastran / PostMystran</strong>
+        <output class="solver-info"></output>
+        <label><span data-i18n="solver.results"></span><select name="table"></select></label>
+        <label><span data-i18n="solver.component"></span><select name="component"></select></label>
+        <label>PID<select name="property"></select></label>
+        <label><span data-i18n="solver.scale"></span> ×<input type="number" name="scale" value="0" step="any"></label>
+        <label><input type="checkbox" name="edges" checked> <span data-i18n="solver.edges"></span></label>
+        <button class="geom-button" name="fit" data-i18n="button.resetView"></button>
+        <output class="solver-status" role="status"></output>
+        <button class="geom-button" name="close" data-i18n="titlebar.close"></button>
+      </aside>
+      <section>
+        <canvas></canvas>
+        <output class="solver-probe"></output>
+        <div class="solver-legend" hidden><strong></strong><i></i><div></div></div>
+      </section>
+    </dialog>
   </body>
 </html>

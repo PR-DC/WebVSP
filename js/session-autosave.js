@@ -7,7 +7,9 @@
  */
 
 /** @typedef {import('./ui/geometry-browser-panel.js').GeometryNode} GeometryNode */
+
 /** @typedef {import('./ui/geometry-browser-panel.js').GeometryState} GeometryState */
+
 /** @typedef {import('./geometry/geometry.js').Geometry} Geometry */
 import { emitHistoryCommit, HISTORY_COMMIT_EVENT } from './history.js';
 import { persistSessionSnapshot, loadSessionSnapshot, snapshotHasGeometry } from './session.js';
@@ -28,49 +30,59 @@ import { t } from './i18n.js';
  */
 
 /**
- * @param {AutoSaveDeps} deps
+ * Schedules recovery snapshots after changes to the active project.
  */
-export const startSessionAutoSave = (deps) => {
-  const buildSnapshot = () => {
-    return deps.geometry.buildWvspData(deps.treeApi.getGeometryState(), deps.collectGeometryNodes);
-  };
-  const shouldWarnOnUnload = !window.webvsp?.windowControls;
-
-  const onHistoryCommit = () => {
-    try {
-      const snapshot = buildSnapshot();
-      persistSessionSnapshot(snapshot);
-    } catch {
-      // ignore snapshot errors
-    }
-  };
-
-  document.addEventListener(HISTORY_COMMIT_EVENT, onHistoryCommit);
+class WEBVSP_SESSION_AUTOSAVE {
 
   /**
-   * @param {BeforeUnloadEvent} event
+   * Schedules project snapshots for session recovery.
+   * @param {AutoSaveDeps} deps
+   * @returns {object}
    */
-  const onBeforeUnload = (event) => {
-    emitHistoryCommit();
-    if(!shouldWarnOnUnload) {
-      return;
-    }
-    const snapshot = loadSessionSnapshot();
-    if(!snapshot || !snapshotHasGeometry(snapshot.file)) {
-      return;
-    }
-    const message = t('session.unsaved.warn');
-    event.preventDefault();
-    event.returnValue = message;
-    return message;
-  };
+  static startSessionAutoSave(deps) {
+    const buildSnapshot = () => {
+      return deps.geometry.buildWvspData(deps.treeApi.getGeometryState(), deps.collectGeometryNodes);
+    };
+    const shouldWarnOnUnload = !window.webvsp?.windowControls;
 
-  window.addEventListener('beforeunload', onBeforeUnload);
+    const onHistoryCommit = () => {
+      try {
+        const snapshot = buildSnapshot();
+        persistSessionSnapshot(snapshot);
+      } catch {
+        // ignore snapshot errors
+      }
+    };
 
-  return {
-    dispose: () => {
-      document.removeEventListener(HISTORY_COMMIT_EVENT, onHistoryCommit);
-      window.removeEventListener('beforeunload', onBeforeUnload);
-    }
-  };
-};
+    document.addEventListener(HISTORY_COMMIT_EVENT, onHistoryCommit);
+
+    /**
+     * @param {BeforeUnloadEvent} event
+     */
+    const onBeforeUnload = (event) => {
+      emitHistoryCommit();
+      if(!shouldWarnOnUnload) {
+        return;
+      }
+      const snapshot = loadSessionSnapshot();
+      if(!snapshot || !snapshotHasGeometry(snapshot.file)) {
+        return;
+      }
+      const message = t('session.unsaved.warn');
+      event.preventDefault();
+      event.returnValue = message;
+      return message;
+    };
+
+    window.addEventListener('beforeunload', onBeforeUnload);
+
+    return {
+      dispose: () => {
+        document.removeEventListener(HISTORY_COMMIT_EVENT, onHistoryCommit);
+        window.removeEventListener('beforeunload', onBeforeUnload);
+      }
+    };
+  }
+}
+
+export const { startSessionAutoSave } = WEBVSP_SESSION_AUTOSAVE;

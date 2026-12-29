@@ -20,6 +20,38 @@ const cpp_token = new RegExp([
 export class WEBVSP_CPP_DOCUMENTATION {
 
   /**
+   * Checks native documentation for both the build gate and the source style report.
+   * @param {string} source C++ file contents.
+   * @param {(line: number, rule: string, message: string) => void} reportIssue Diagnostic sink.
+   * @param {(line: number, name: string) => void} [reportFree] Optional namespace function check.
+   * @returns {object[]} Parsed definitions with one-based source lines.
+   */
+  static check(source, reportIssue, reportFree) {
+    const header = /^\s*\/\*\*[\s\S]*?\*\//.exec(source)?.[0] ?? '';
+    if(!/^\s*\* @file\s+\S/m.test(header) || !/^\s*\* @author\s+\S/m.test(header)) {
+      reportIssue(1, 'file-header', 'Needs a file description and author credit.');
+    }
+    const entries = WEBVSP_CPP_DOCUMENTATION.implementations(source, reportFree);
+    for(const { line, name, comment, args = [], templates = [], returns } of entries) {
+      const report = (issue) => reportIssue(line, 'native-doc', name + ' ' + issue);
+      if(!comment.startsWith('/**') || !/^\s*\*\s+(?:@brief\s+)?[^\s@*]/m.test(comment)) {
+        report('needs a Doxygen block with a description.');
+      }
+      for(const [tag, expected] of [['param', args], ['tparam', templates]]) {
+        const documented = [...comment.matchAll(new RegExp(`^\\s*\\* @${tag}(?:\\[[^\\]]+\\])?\\s+(\\w+)\\s+[^\\s@*]`, 'gm'))]
+          .map(([, name]) => name);
+        if(documented.join(' ') !== expected.join(' ')) {
+          report(`needs matching @${tag} descriptions in declaration order (${expected.join(', ') || 'none'}).`);
+        }
+      }
+      if(returns && !/^\s*\* @returns?\s+[^\s@*]/m.test(comment)) {
+        report('needs a @return description.');
+      }
+    }
+    return entries;
+  }
+
+  /**
    * Skips leading template parameter lists to locate the declaration proper.
    *
    * @param {object[]} tokens - C++ declaration tokens.
@@ -165,12 +197,14 @@ export class WEBVSP_CPP_DOCUMENTATION {
   /**
    * Identifies native records and function implementations that own documentation.
    * @param {string} source - Text of a C++ source file.
+   * @param {(line: number, name: string) => void} [reportFree] Report free declarations as well as definitions.
    * @returns {object[]} Declarations with their signature and nearest comment.
    */
-  static implementations(source) {
+  static implementations(source, reportFree) {
     const tokens = [];
     const comments = [];
     const entries = [];
+    const namespaces = new Set();
     for(const match of source.matchAll(cpp_token)) {
       const [text] = match;
       if(/^#/.test(text.trimStart())) continue;
@@ -235,11 +269,21 @@ export class WEBVSP_CPP_DOCUMENTATION {
           add(header, record);
         } else if(value === '{' && (first === 'namespace' || declaration[1]?.text === 'namespace')) {
           kind = 'namespace';
-        } else if(value === '{' && first === 'extern' && /^"C(?:\+\+)?"$/.test(declaration[1]?.text ?? '')) {
+          for(const token of declaration.slice(first === 'namespace' ? 1 : 2)) {
+            if(token.text !== '::') {
+              namespaces.add(token.text);
+            }
+          }
+        } else if(value === '{' && first === 'extern' && declaration.length === 2 &&
+          /^"C(?:\+\+)?"$/.test(declaration[1]?.text ?? '')) {
           kind = 'namespace';
         } else if(scope.kind === 'record' || scope.kind === 'namespace') {
           const member = WEBVSP_CPP_DOCUMENTATION.method(declaration, scope.record);
           if(member) {
+            if(reportFree && scope.kind === 'namespace' && (!member.name.includes('::') ||
+              namespaces.has(member.name.split('::')[0]))) {
+              reportFree(source.slice(0, header[0].start).split('\n').length, member.name);
+            }
             const suffix = declaration.slice(member.end);
             if(value === '{' && suffix.some(item => item.text === ':') && /^[A-Za-z_]\w*$/.test(suffix.at(-1).text)) {
               kind = 'initializer';

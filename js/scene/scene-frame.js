@@ -29,67 +29,77 @@ import * as THREE from 'three';
  */
 
 /**
- * @param {FrameOptions} options
+ * Coordinates camera updates and render passes for each frame.
  */
-export const createSceneFrame = (options) => {
-  const {
-    viewport,
-    renderer,
-    composer,
-    outlineComposer,
-    outlinePassLight,
-    getActiveCamera,
-    camera,
-    grid,
-    controls,
-    viewHelper,
-    transformGizmo,
-    sceneStats,
-    outlineLightData,
-    edgeCompositePass,
-    getViewportSize,
-    activeSection
-  } = options;
-  const clock = new THREE.Clock();
-  const size = new THREE.Vector2();
+class WEBVSP_SCENE_FRAME {
 
-  const resize = () => {
-    if(!viewport) {
-      return;
-    }
-    const { width, height } = viewport.getBoundingClientRect();
-    activeSection.setResolution(width, height);
-    renderer.setSize(Math.max(1, width), Math.max(1, height));
-    composer.setSize(Math.max(1, width), Math.max(1, height));
-    outlineComposer.setSize(Math.max(1, width), Math.max(1, height));
-    outlinePassLight.setSize(Math.max(1, width), Math.max(1, height));
-    const activeCamera = getActiveCamera();
-    if(activeCamera instanceof THREE.PerspectiveCamera) {
-      activeCamera.aspect = width / Math.max(1, height);
-      activeCamera.updateProjectionMatrix();
-    } else if(activeCamera instanceof THREE.OrthographicCamera) {
-      camera.updateOrthoFrustum(getViewportSize());
-    }
-  };
+  /**
+   * Updates the viewport and composes the visible scene layers.
+   * @param {FrameOptions} options
+   * @returns {object}
+   */
+  static createSceneFrame(options) {
+    const {
+      viewport,
+      renderer,
+      composer,
+      outlineComposer,
+      outlinePassLight,
+      getActiveCamera,
+      camera,
+      grid,
+      controls,
+      viewHelper,
+      transformGizmo,
+      sceneStats,
+      outlineLightData,
+      edgeCompositePass,
+      getViewportSize,
+      activeSection
+    } = options;
+    const clock = new THREE.Clock();
+    const size = new THREE.Vector2();
 
-  /** @param {boolean} [showViewHelper=true] Draw the orientation widget. */
-  const renderFrame = (showViewHelper = true) => {
-    const delta = clock.getDelta();
-    transformGizmo.sync();
-    const animating = viewHelper.tick(delta);
-    controls.enabled = !animating && !transformGizmo.isDragging();
-    controls.update();
-    camera.updateCameraClippingForVisible();
-    grid.updateScale(camera.getViewHeight(), renderer.getSize(size).y, controls.target);
-    sceneStats.tick();
-    outlineComposer.render();
-    edgeCompositePass.uniforms.tEdge1.value = outlineLightData.renderTargetEdgeBuffer1.texture;
-    edgeCompositePass.uniforms.tEdge2.value = outlineLightData.renderTargetEdgeBuffer2.texture;
-    composer.render();
-    if(showViewHelper) {
-      viewHelper.render();
-    }
-  };
+    const resize = () => {
+      if(!viewport) {
+        return;
+      }
+      const { width, height } = viewport.getBoundingClientRect();
+      activeSection.setResolution(width, height);
+      renderer.setSize(Math.max(1, width), Math.max(1, height));
+      composer.setSize(Math.max(1, width), Math.max(1, height));
+      outlineComposer.setSize(Math.max(1, width), Math.max(1, height));
+      outlinePassLight.setSize(Math.max(1, width), Math.max(1, height));
+      const activeCamera = getActiveCamera();
+      if(activeCamera instanceof THREE.PerspectiveCamera) {
+        activeCamera.aspect = width / Math.max(1, height);
+        activeCamera.updateProjectionMatrix();
+      } else if(activeCamera instanceof THREE.OrthographicCamera) {
+        camera.updateOrthoFrustum(getViewportSize());
+      }
+    };
 
-  return { resize, renderFrame };
-};
+    /** @param {boolean} [showViewHelper=true] Draw the orientation widget. */
+    const renderFrame = (showViewHelper = true) => {
+      const delta = clock.getDelta();
+      transformGizmo.sync();
+      const animating = viewHelper.tick(delta);
+      controls.enabled = !animating && !transformGizmo.isDragging();
+      controls.update();
+      camera.updateCameraClippingForVisible();
+      grid.updateScale(camera.getViewHeight(), renderer.getSize(size).y, controls.target);
+      sceneStats.tick();
+      outlineComposer.render();
+      edgeCompositePass.uniforms.tEdge1.value = outlineLightData.renderTargetEdgeBuffer1.texture;
+      edgeCompositePass.uniforms.tEdge2.value = outlineLightData.renderTargetEdgeBuffer2.texture;
+      composer.render();
+      if(showViewHelper) {
+        viewHelper.render();
+      }
+    };
+
+    return { resize, renderFrame };
+  }
+}
+
+export const { createSceneFrame } = WEBVSP_SCENE_FRAME;

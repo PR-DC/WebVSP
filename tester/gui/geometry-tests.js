@@ -76,253 +76,298 @@ const primitiveValueReaders = {
   }
 };
 
-const positions = (geometry) => [...geometry.getAttribute('position').array];
-
 /**
- * Check both sides of each cylinder rim. The caps must shade as planes and
- * the wall normals must remain radial all the way to the ends.
- * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
- * @param {THREE.BufferGeometry} mesh Local cylinder mesh.
+ * Exercises primitive dimensions and checks the rendered shape and saved data.
  */
-const assertCylinderNormals = (gui, mesh) => {
-  const position = mesh.getAttribute('position');
-  const normal = mesh.getAttribute('normal');
-  const indices = mesh.getIndex().array;
-  const caps = new Set();
-  for(let i = 0; i < indices.length; i += 3) {
-    const x = position.getX(indices[i]);
-    const cap = x === position.getX(indices[i + 1]) && x === position.getX(indices[i + 2]);
-    if(cap) {
-      caps.add(x);
-    }
-    for(let j = i; j < i + 3; j += 1) {
-      const vertex = indices[j];
+class WEBVSP_GEOMETRY_TESTS {
+
+  /**
+   * Reads the rendered mesh coordinates for the geometry comparison.
+   * @param {object} geometry
+   * @returns {number[]}
+   */
+  static positions(geometry) {
+    return [...geometry.getAttribute('position').array];
+  }
+
+  /**
+   * Check both sides of each cylinder rim. The caps must shade as planes and
+   * the wall normals must remain radial all the way to the ends.
+   * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
+   * @param {THREE.BufferGeometry} mesh Local cylinder mesh.
+   * @returns {void}
+   */
+  static assertCylinderNormals(gui, mesh) {
+    const position = mesh.getAttribute('position');
+    const normal = mesh.getAttribute('normal');
+    const indices = mesh.getIndex().array;
+    const caps = new Set();
+    for(let i = 0; i < indices.length; i += 3) {
+      const x = position.getX(indices[i]);
+      const cap = x === position.getX(indices[i + 1]) && x === position.getX(indices[i + 2]);
       if(cap) {
-        gui.closeTo(normal.getX(vertex), x === 0 ? -1 : 1, 'Outward flat cylinder cap', 1e-6);
-      } else {
-        const y = position.getY(vertex);
-        const z = position.getZ(vertex);
-        const radius = Math.hypot(y, z);
-        gui.closeTo(normal.getX(vertex), 0, 'No rounding at cylinder rim', 1e-6);
-        gui.closeTo(normal.getY(vertex), y / radius, 'Radial cylinder wall normal Y', 1e-6);
-        gui.closeTo(normal.getZ(vertex), z / radius, 'Radial cylinder wall normal Z', 1e-6);
+        caps.add(x);
+      }
+      for(let j = i; j < i + 3; j += 1) {
+        const vertex = indices[j];
+        if(cap) {
+          gui.closeTo(normal.getX(vertex), x === 0 ? -1 : 1, 'Outward flat cylinder cap', 1e-6);
+        } else {
+          const y = position.getY(vertex);
+          const z = position.getZ(vertex);
+          const radius = Math.hypot(y, z);
+          gui.closeTo(normal.getX(vertex), 0, 'No rounding at cylinder rim', 1e-6);
+          gui.closeTo(normal.getY(vertex), y / radius, 'Radial cylinder wall normal Y', 1e-6);
+          gui.closeTo(normal.getZ(vertex), z / radius, 'Radial cylinder wall normal Z', 1e-6);
+        }
       }
     }
+    gui.equal(caps.size, 2, 'Cylinder has two flat caps');
   }
-  gui.equal(caps.size, 2, 'Cylinder has two flat caps');
-};
 
-/**
- * Measures a rendered mesh and rejects the common false-positive case where a
- * renderer exposes finite vertices but no useful surface.
- * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
- * @param {string} id Geometry node identifier.
- * @param {string} label Assertion label.
- * @returns {Promise<{mesh: any; points: {min: number[]; max: number[]}; extents: number[]}>}
- * Measured mesh buffers and axis-aligned extents.
- */
-const measureShapeMesh = async (gui, id, label) => {
-  const mesh = await gui.validMesh(id, label);
-  const position = mesh.getAttribute('position');
-  const points = measureCoordinates(position.array, 3);
-  const extents = points.max.map((value, axis) => value - points.min[axis]);
-  gui.ok(extents.some((extent) => extent > 0), label + ' has no geometric extent');
+  /**
+   * Measures a rendered mesh and rejects the common false-positive case where a
+   * renderer exposes finite vertices but no useful surface.
+   * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
+   * @param {string} id Geometry node identifier.
+   * @param {string} label Assertion label.
+   * @returns {Promise<{mesh: any; points: {min: number[]; max: number[]}; extents: number[]}>}
+   * Measured mesh buffers and axis-aligned extents.
+   */
+  static async measureShapeMesh(gui, id, label) {
+    const mesh = await gui.validMesh(id, label);
+    const position = mesh.getAttribute('position');
+    const points = measureCoordinates(position.array, 3);
+    const extents = points.max.map((value, axis) => value - points.min[axis]);
+    gui.ok(extents.some((extent) => extent > 0), label + ' has no geometric extent');
 
-  const indices = mesh.getIndex().array;
-  const areaThreshold = Math.max(...extents) ** 4 * 1e-20;
-  let nondegenerate = 0;
-  for(let index = 0; index < indices.length; index += 3) {
-    const ia = indices[index];
-    const ib = indices[index + 1];
-    const ic = indices[index + 2];
-    const ab = [position.getX(ib) - position.getX(ia), position.getY(ib) - position.getY(ia),
-      position.getZ(ib) - position.getZ(ia)];
-    const ac = [position.getX(ic) - position.getX(ia), position.getY(ic) - position.getY(ia),
-      position.getZ(ic) - position.getZ(ia)];
-    const cross = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2],
-      ab[0] * ac[1] - ab[1] * ac[0]];
-    const areaSquared = cross[0] ** 2 + cross[1] ** 2 + cross[2] ** 2;
-    if(areaSquared > areaThreshold) {
-      nondegenerate += 1;
-    }
-  }
-  gui.ok(nondegenerate >= indices.length / 6, label + ' is mostly degenerate triangles');
-  return { mesh, points, extents };
-};
-
-/**
- * Checks dimensions and orientation against each primitive's documented model
- * convention. These checks intentionally use measurements from the real
- * Three.js geometry, not only the values stored in the editor state.
- * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
- * @param {string} id Geometry node identifier.
- * @param {string} type Geometry type.
- * @param {{extents: number[]}} measured Measured mesh result.
- */
-const assertDefaultShapeContract = (gui, id, type, measured) => {
-  const entry = gui.app.geometry.getGeometryEntry(id);
-  const extent = (axis) => measured.extents[axis];
-  const closeExtent = (axis, expected, label) => gui.closeTo(extent(axis), expected, label,
-    2e-4 + 1e-5 * Math.abs(expected));
-  gui.equal(entry.type, type, type + ' entry type matches its rendered geometry');
-  switch(type) {
-    case 'box': {
-      const design = gui.app.geometry.getBoxDesignParams(id);
-      closeExtent(0, design.length, 'Box length extent');
-      closeExtent(1, design.breadth, 'Box breadth extent');
-      closeExtent(2, design.height, 'Box height extent');
-      gui.equal(measured.mesh.getAttribute('position').count, 24, 'Box has six independent quad faces');
-      gui.equal(measured.mesh.getIndex().count, 36, 'Box has twelve triangles');
-      break;
-    }
-    case 'sphere': {
-      const { radius } = gui.app.geometry.getSphereDesignParams(id);
-      for(const axis of [0, 1, 2]) {
-        closeExtent(axis, 2 * radius, 'Sphere diameter');
-      }
-      break;
-    }
-    case 'cylinder': {
-      const design = gui.app.geometry.getCylinderDesignParams(id);
-      closeExtent(0, design.length, 'Cylinder axial extent');
-      closeExtent(1, design.diameter, 'Cylinder lateral diameter');
-      closeExtent(2, design.diameter, 'Cylinder vertical diameter');
-      assertCylinderNormals(gui, measured.mesh);
-      break;
-    }
-    case 'cone': {
-      const design = gui.app.geometry.getConeDesignParams(id);
-      closeExtent(0, design.height, 'Cone axial extent');
-      closeExtent(1, design.diameter, 'Cone lateral diameter');
-      closeExtent(2, design.diameter, 'Cone vertical diameter');
-      break;
-    }
-    case 'disk': {
-      const design = gui.app.geometry.getDiskDesignParams(id);
-      closeExtent(0, 0, 'Disk remains planar in its axial direction');
-      closeExtent(1, design.diameter, 'Disk lateral diameter');
-      closeExtent(2, design.diameter, 'Disk vertical diameter');
-      break;
-    }
-    case 'plane': {
-      const { width, height } = gui.app.geometry.getPlaneDesignParams(id);
-      closeExtent(0, width, 'Plane width');
-      closeExtent(1, 0, 'Plane has no thickness');
-      closeExtent(2, height, 'Plane height');
-      gui.closeTo(measured.points.min[0], -width / 2, 'Plane is centered on X');
-      gui.closeTo(measured.points.min[2], -height / 2, 'Plane is centered on Z');
-      gui.equal(measured.mesh.getIndex().count, 6, 'Plane has two triangles');
-      break;
-    }
-    case 'ellipsoid': {
-      const design = gui.app.geometry.getEllipsoidDesignParams(id);
-      closeExtent(0, 2 * design.aRadius, 'Ellipsoid longitudinal diameter');
-      closeExtent(1, 2 * design.bRadius, 'Ellipsoid lateral diameter');
-      closeExtent(2, 2 * design.cRadius, 'Ellipsoid vertical diameter');
-      break;
-    }
-    case 'pod': {
-      const design = gui.app.geometry.getPodDesignParams(id);
-      closeExtent(0, design.length, 'Pod longitudinal extent');
-      closeExtent(1, 2 * design.length / design.fineRatio, 'Pod lateral diameter');
-      closeExtent(2, 2 * design.length / design.fineRatio, 'Pod vertical diameter');
-      break;
-    }
-    case 'fuselage':
-      closeExtent(0, entry.fuselage.design.length, 'Fuselage longitudinal extent');
-      gui.ok(extent(1) > 0 && extent(2) > 0, 'Fuselage has a positive cross-section');
-      break;
-    case 'rocket-body': {
-      const design = gui.app.geometry.getRocketBodyDesignParams(id);
-      const profile = gui.app.geometry.getRocketBodyProfile(id);
-      const maximumRadius = Math.max(...profile.stations.map((station) => station.radius));
-      closeExtent(0, design.length, 'Rocket-body longitudinal extent');
-      gui.ok(extent(1) >= 1.9 * maximumRadius, 'Rocket-body lateral diameter');
-      gui.ok(extent(2) >= 1.9 * maximumRadius, 'Rocket-body vertical diameter');
-      break;
-    }
-    case 'duct': {
-      const design = gui.app.geometry.getDuctDesignParams(id);
-      gui.ok(extent(0) >= design.airfoil.chord * 0.9, 'Duct preserves airfoil chord extent');
-      gui.ok(extent(1) >= design.spine.width * 0.9, 'Duct preserves spine width extent');
-      gui.ok(extent(2) >= design.spine.height * 0.9, 'Duct preserves spine height extent');
-      break;
-    }
-    case 'wing':
-      gui.ok(extent(0) > 0 && extent(1) > 0 && extent(2) > 0, 'Wing has three-dimensional extent');
-      break;
-    case 'bor': {
-      const design = gui.app.geometry.getBorDesignParams(id);
-      gui.ok(extent(0) > 0 && Math.max(extent(1), extent(2)) > design.diameter * 0.4,
-        'Body-of-revolution has a measurable section and revolution diameter');
-      break;
-    }
-    case 'prop': {
-      const design = gui.app.geometry.getPropDesignParams(id);
-      gui.ok(Math.max(...measured.extents) >= design.diameter * 0.4 && extent(0) > 0,
-        'Propeller has blade or disk diameter extent');
-      break;
-    }
-    case 'human':
-      gui.ok(extent(0) > 0 && extent(1) > 0 && extent(2) > 0,
-        'Human mesh has three-dimensional extent');
-      gui.ok(gui.app.geometry.getHumanAnthropometricParams(id).volume > 0, 'Human volume is positive');
-      break;
-    case 'image': {
-      const design = gui.app.geometry.getImageParams(id);
-      closeExtent(0, design.width, 'Image width extent');
-      closeExtent(1, 0, 'Image remains planar');
-      closeExtent(2, design.height, 'Image height extent');
-      break;
-    }
-    default:
-      throw new Error('Missing measured shape contract for ' + type);
-  }
-};
-
-/**
- * Compares the radius of every stored rocket station with the corresponding
- * rendered ring. Angular tessellation means the measured maximum can be
- * slightly below the analytic radius, so the tolerance is relative and small.
- * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
- * @param {any} mesh Rendered rocket geometry.
- * @param {number} length Rocket-body length.
- * @param {{stations: Array<{x: number; radius: number}>}} profile Rocket profile state.
- * @param {string} label Assertion label.
- */
-const assertRocketStationRadii = (gui, mesh, length, profile, label) => {
-  const position = mesh.getAttribute('position');
-  profile.stations.forEach((station) => {
-    const targetX = station.x * length;
-    let actualRadius = 0;
-    let matchingVertices = 0;
-    for(let index = 0; index < position.count; index += 1) {
-      if(Math.abs(position.getX(index) - targetX) < 1e-4) {
-        matchingVertices += 1;
-        actualRadius = Math.max(actualRadius, Math.hypot(position.getY(index), position.getZ(index)));
+    const indices = mesh.getIndex().array;
+    const areaThreshold = Math.max(...extents) ** 4 * 1e-20;
+    let nondegenerate = 0;
+    for(let index = 0; index < indices.length; index += 3) {
+      const ia = indices[index];
+      const ib = indices[index + 1];
+      const ic = indices[index + 2];
+      const ab = [position.getX(ib) - position.getX(ia), position.getY(ib) - position.getY(ia),
+        position.getZ(ib) - position.getZ(ia)];
+      const ac = [position.getX(ic) - position.getX(ia), position.getY(ic) - position.getY(ia),
+        position.getZ(ic) - position.getZ(ia)];
+      const cross = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0]];
+      const areaSquared = cross[0] ** 2 + cross[1] ** 2 + cross[2] ** 2;
+      if(areaSquared > areaThreshold) {
+        nondegenerate += 1;
       }
     }
-    gui.ok(matchingVertices > 0, label + ' is missing station x=' + station.x);
-    gui.closeTo(actualRadius, station.radius, label + ' radius at x=' + station.x,
-      0.03 + 0.05 * Math.max(1, station.radius));
-  });
-};
+    gui.ok(nondegenerate >= indices.length / 6, label + ' is mostly degenerate triangles');
+    return { mesh, points, extents };
+  }
 
-/**
- * Verifies the radius between stations, not just at station endpoints. This
- * catches a segment builder that accidentally repeats the destination radius
- * and produces the stepped nose seen in the viewport.
- * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
- * @param {any} mesh Rendered rocket geometry.
- * @param {number} length Rocket-body length.
- * @param {{stations: Array<{x: number; radius: number}>}} profile Rocket profile state.
- */
-const assertRocketLinearInterpolation = (gui, mesh, length, profile) => {
-  const position = mesh.getAttribute('position');
-  profile.stations.slice(0, -1).forEach((from, index) => {
-    const to = profile.stations[index + 1];
-    const targetX = ((from.x + to.x) * 0.5) * length;
-    const expectedRadius = (from.radius + to.radius) * 0.5;
+  /**
+   * Checks dimensions and orientation against each primitive's documented model
+   * convention. These checks intentionally use measurements from the real
+   * Three.js geometry, not only the values stored in the editor state.
+   * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
+   * @param {string} id Geometry node identifier.
+   * @param {string} type Geometry type.
+   * @param {{extents: number[]}} measured Measured mesh result.
+   * @returns {void}
+   */
+  static assertDefaultShapeContract(gui, id, type, measured) {
+    const entry = gui.app.geometry.getGeometryEntry(id);
+    const extent = (axis) => measured.extents[axis];
+    const closeExtent = (axis, expected, label) => gui.closeTo(extent(axis), expected, label,
+      2e-4 + 1e-5 * Math.abs(expected));
+    gui.equal(entry.type, type, type + ' entry type matches its rendered geometry');
+    switch(type) {
+      case 'box': {
+        const design = gui.app.geometry.getBoxDesignParams(id);
+        closeExtent(0, design.length, 'Box length extent');
+        closeExtent(1, design.breadth, 'Box breadth extent');
+        closeExtent(2, design.height, 'Box height extent');
+        gui.equal(measured.mesh.getAttribute('position').count, 24, 'Box has six independent quad faces');
+        gui.equal(measured.mesh.getIndex().count, 36, 'Box has twelve triangles');
+        break;
+      }
+      case 'sphere': {
+        const { radius } = gui.app.geometry.getSphereDesignParams(id);
+        for(const axis of [0, 1, 2]) {
+          closeExtent(axis, 2 * radius, 'Sphere diameter');
+        }
+        break;
+      }
+      case 'cylinder': {
+        const design = gui.app.geometry.getCylinderDesignParams(id);
+        closeExtent(0, design.length, 'Cylinder axial extent');
+        closeExtent(1, design.diameter, 'Cylinder lateral diameter');
+        closeExtent(2, design.diameter, 'Cylinder vertical diameter');
+        assertCylinderNormals(gui, measured.mesh);
+        break;
+      }
+      case 'cone': {
+        const design = gui.app.geometry.getConeDesignParams(id);
+        closeExtent(0, design.height, 'Cone axial extent');
+        closeExtent(1, design.diameter, 'Cone lateral diameter');
+        closeExtent(2, design.diameter, 'Cone vertical diameter');
+        break;
+      }
+      case 'disk': {
+        const design = gui.app.geometry.getDiskDesignParams(id);
+        closeExtent(0, 0, 'Disk remains planar in its axial direction');
+        closeExtent(1, design.diameter, 'Disk lateral diameter');
+        closeExtent(2, design.diameter, 'Disk vertical diameter');
+        break;
+      }
+      case 'plane': {
+        const { width, height } = gui.app.geometry.getPlaneDesignParams(id);
+        closeExtent(0, width, 'Plane width');
+        closeExtent(1, 0, 'Plane has no thickness');
+        closeExtent(2, height, 'Plane height');
+        gui.closeTo(measured.points.min[0], -width / 2, 'Plane is centered on X');
+        gui.closeTo(measured.points.min[2], -height / 2, 'Plane is centered on Z');
+        gui.equal(measured.mesh.getIndex().count, 6, 'Plane has two triangles');
+        break;
+      }
+      case 'ellipsoid': {
+        const design = gui.app.geometry.getEllipsoidDesignParams(id);
+        closeExtent(0, 2 * design.aRadius, 'Ellipsoid longitudinal diameter');
+        closeExtent(1, 2 * design.bRadius, 'Ellipsoid lateral diameter');
+        closeExtent(2, 2 * design.cRadius, 'Ellipsoid vertical diameter');
+        break;
+      }
+      case 'pod': {
+        const design = gui.app.geometry.getPodDesignParams(id);
+        closeExtent(0, design.length, 'Pod longitudinal extent');
+        closeExtent(1, 2 * design.length / design.fineRatio, 'Pod lateral diameter');
+        closeExtent(2, 2 * design.length / design.fineRatio, 'Pod vertical diameter');
+        break;
+      }
+      case 'fuselage':
+        closeExtent(0, entry.fuselage.design.length, 'Fuselage longitudinal extent');
+        gui.ok(extent(1) > 0 && extent(2) > 0, 'Fuselage has a positive cross-section');
+        break;
+      case 'rocket-body': {
+        const design = gui.app.geometry.getRocketBodyDesignParams(id);
+        const profile = gui.app.geometry.getRocketBodyProfile(id);
+        const maximumRadius = Math.max(...profile.stations.map((station) => station.radius));
+        closeExtent(0, design.length, 'Rocket-body longitudinal extent');
+        gui.ok(extent(1) >= 1.9 * maximumRadius, 'Rocket-body lateral diameter');
+        gui.ok(extent(2) >= 1.9 * maximumRadius, 'Rocket-body vertical diameter');
+        break;
+      }
+      case 'duct': {
+        const design = gui.app.geometry.getDuctDesignParams(id);
+        gui.ok(extent(0) >= design.airfoil.chord * 0.9, 'Duct preserves airfoil chord extent');
+        gui.ok(extent(1) >= design.spine.width * 0.9, 'Duct preserves spine width extent');
+        gui.ok(extent(2) >= design.spine.height * 0.9, 'Duct preserves spine height extent');
+        break;
+      }
+      case 'wing':
+        gui.ok(extent(0) > 0 && extent(1) > 0 && extent(2) > 0, 'Wing has three-dimensional extent');
+        break;
+      case 'bor': {
+        const design = gui.app.geometry.getBorDesignParams(id);
+        gui.ok(extent(0) > 0 && Math.max(extent(1), extent(2)) > design.diameter * 0.4,
+          'Body-of-revolution has a measurable section and revolution diameter');
+        break;
+      }
+      case 'prop': {
+        const design = gui.app.geometry.getPropDesignParams(id);
+        gui.ok(Math.max(...measured.extents) >= design.diameter * 0.4 && extent(0) > 0,
+          'Propeller has blade or disk diameter extent');
+        break;
+      }
+      case 'human':
+        gui.ok(extent(0) > 0 && extent(1) > 0 && extent(2) > 0,
+          'Human mesh has three-dimensional extent');
+        gui.ok(gui.app.geometry.getHumanAnthropometricParams(id).volume > 0, 'Human volume is positive');
+        break;
+      case 'image': {
+        const design = gui.app.geometry.getImageParams(id);
+        closeExtent(0, design.width, 'Image width extent');
+        closeExtent(1, 0, 'Image remains planar');
+        closeExtent(2, design.height, 'Image height extent');
+        break;
+      }
+      default:
+        throw new Error('Missing measured shape contract for ' + type);
+    }
+  }
+
+  /**
+   * Compares the radius of every stored rocket station with the corresponding
+   * rendered ring. Angular tessellation means the measured maximum can be
+   * slightly below the analytic radius, so the tolerance is relative and small.
+   * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
+   * @param {any} mesh Rendered rocket geometry.
+   * @param {number} length Rocket-body length.
+   * @param {{stations: Array<{x: number; radius: number}>}} profile Rocket profile state.
+   * @param {string} label Assertion label.
+   * @returns {void}
+   */
+  static assertRocketStationRadii(gui, mesh, length, profile, label) {
+    const position = mesh.getAttribute('position');
+    profile.stations.forEach((station) => {
+      const targetX = station.x * length;
+      let actualRadius = 0;
+      let matchingVertices = 0;
+      for(let index = 0; index < position.count; index += 1) {
+        if(Math.abs(position.getX(index) - targetX) < 1e-4) {
+          matchingVertices += 1;
+          actualRadius = Math.max(actualRadius, Math.hypot(position.getY(index), position.getZ(index)));
+        }
+      }
+      gui.ok(matchingVertices > 0, label + ' is missing station x=' + station.x);
+      gui.closeTo(actualRadius, station.radius, label + ' radius at x=' + station.x,
+        0.03 + 0.05 * Math.max(1, station.radius));
+    });
+  }
+
+  /**
+   * Verifies the radius between stations, not just at station endpoints. This
+   * catches a segment builder that accidentally repeats the destination radius
+   * and produces the stepped nose seen in the viewport.
+   * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
+   * @param {any} mesh Rendered rocket geometry.
+   * @param {number} length Rocket-body length.
+   * @param {{stations: Array<{x: number; radius: number}>}} profile Rocket profile state.
+   * @returns {void}
+   */
+  static assertRocketLinearInterpolation(gui, mesh, length, profile) {
+    const position = mesh.getAttribute('position');
+    profile.stations.slice(0, -1).forEach((from, index) => {
+      const to = profile.stations[index + 1];
+      const targetX = ((from.x + to.x) * 0.5) * length;
+      const expectedRadius = (from.radius + to.radius) * 0.5;
+      let actualRadius = 0;
+      let matchingVertices = 0;
+      for(let vertex = 0; vertex < position.count; vertex += 1) {
+        if(Math.abs(position.getX(vertex) - targetX) < 1e-4) {
+          matchingVertices += 1;
+          actualRadius = Math.max(actualRadius, Math.hypot(position.getY(vertex), position.getZ(vertex)));
+        }
+      }
+      gui.ok(matchingVertices > 0, 'Rocket linear segment is missing midpoint ' + index);
+      gui.closeTo(actualRadius, expectedRadius, 'Rocket linear radius midpoint ' + index,
+        0.03 + 0.05 * Math.max(1, expectedRadius));
+    });
+  }
+
+  /**
+   * Verifies the generated conical nose between its tip and editable shoulder.
+   * This is deliberately measured from the rendered rings so a stepped or
+   * duplicated destination section cannot pass by only matching station ends.
+   * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
+   * @param {any} mesh Rendered rocket geometry.
+   * @param {number} length Rocket-body length.
+   * @param {{noseLengthFrac: number; noseProfile: string}} design Rocket design state.
+   * @param {{stations: Array<{radius: number}>}} profile Rocket profile state.
+   * @returns {void}
+   */
+  static assertRocketNoseInterpolation(gui, mesh, length, design, profile) {
+    const shoulder = profile.stations[0];
+    const targetX = design.noseLengthFrac * 0.5 * length;
+    const position = mesh.getAttribute('position');
     let actualRadius = 0;
     let matchingVertices = 0;
     for(let vertex = 0; vertex < position.count; vertex += 1) {
@@ -331,37 +376,20 @@ const assertRocketLinearInterpolation = (gui, mesh, length, profile) => {
         actualRadius = Math.max(actualRadius, Math.hypot(position.getY(vertex), position.getZ(vertex)));
       }
     }
-    gui.ok(matchingVertices > 0, 'Rocket linear segment is missing midpoint ' + index);
-    gui.closeTo(actualRadius, expectedRadius, 'Rocket linear radius midpoint ' + index,
-      0.03 + 0.05 * Math.max(1, expectedRadius));
-  });
-};
-
-/**
- * Verifies the generated conical nose between its tip and editable shoulder.
- * This is deliberately measured from the rendered rings so a stepped or
- * duplicated destination section cannot pass by only matching station ends.
- * @param {import('./gui.js').WEBVSP_GUI} gui GUI test driver.
- * @param {any} mesh Rendered rocket geometry.
- * @param {number} length Rocket-body length.
- * @param {{noseLengthFrac: number; noseProfile: string}} design Rocket design state.
- * @param {{stations: Array<{radius: number}>}} profile Rocket profile state.
- */
-const assertRocketNoseInterpolation = (gui, mesh, length, design, profile) => {
-  const shoulder = profile.stations[0];
-  const targetX = design.noseLengthFrac * 0.5 * length;
-  const position = mesh.getAttribute('position');
-  let actualRadius = 0;
-  let matchingVertices = 0;
-  for(let vertex = 0; vertex < position.count; vertex += 1) {
-    if(Math.abs(position.getX(vertex) - targetX) < 1e-4) {
-      matchingVertices += 1;
-      actualRadius = Math.max(actualRadius, Math.hypot(position.getY(vertex), position.getZ(vertex)));
-    }
+    gui.ok(matchingVertices > 0, 'Rocket nose is missing its conical midpoint');
+    gui.closeTo(actualRadius, shoulder.radius * 0.5, 'Rocket conical nose midpoint radius', 0.03);
   }
-  gui.ok(matchingVertices > 0, 'Rocket nose is missing its conical midpoint');
-  gui.closeTo(actualRadius, shoulder.radius * 0.5, 'Rocket conical nose midpoint radius', 0.03);
-};
+}
+
+const {
+  positions,
+  assertCylinderNormals,
+  measureShapeMesh,
+  assertDefaultShapeContract,
+  assertRocketStationRadii,
+  assertRocketLinearInterpolation,
+  assertRocketNoseInterpolation
+} = WEBVSP_GEOMETRY_TESTS;
 
 export const geometryTests = [
   ['The geometry selector exposes every component', async (gui) => {

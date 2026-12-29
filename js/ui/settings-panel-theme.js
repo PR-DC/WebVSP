@@ -7,9 +7,13 @@
  */
 
 import { storageKeys } from '../state.js';
+
 /** @typedef {import('../state.js').AppState} AppState */
+
 /** @typedef {import('../types.js').CameraMode} CameraMode */
+
 /** @typedef {import('../types.js').ThemeName} ThemeName */
+
 /** @typedef {typeof import('../scene/scene.js').createScene} CreateScene */
 
 /**
@@ -17,45 +21,56 @@ import { storageKeys } from '../state.js';
  */
 
 /**
- * @param {AppState} state
- * @param {Scene} scene
+ * Applies theme and projection choices to the editor and viewport.
  */
-export const createThemeUI = (state, scene) => {
-  /**
-   * @param {ThemeName} theme
-   */
-  const applyTheme = (theme) => {
-    document.body.dataset.theme = theme;
-    try {
-      localStorage.setItem(storageKeys.theme, theme);
-    } catch {}
-    const themeSelect = document.getElementById('theme-select');
-    if(themeSelect) {
-      themeSelect.value = theme;
-    }
-    scene.setTheme(theme);
-  };
+class WEBVSP_SETTINGS_PANEL_THEME {
 
   /**
-   * @param {CameraMode} mode
+   * Creates the theme UI.
+   * @param {AppState} state
+   * @param {Scene} scene
+   * @returns {object}
    */
-  const applyCameraMode = (mode, persist = true) => {
-    if(state.cameraMode === mode) {
-      return;
-    }
-    state.cameraMode = mode;
-    scene.setCameraMode(mode);
-    const cameraSelect = document.getElementById('camera-select');
-    if(cameraSelect) {
-      cameraSelect.value = mode;
-    }
-    if(persist) {
+  static createThemeUI(state, scene) {
+
+    /**
+     * @param {ThemeName} theme
+     */
+    const applyTheme = (theme) => {
+      document.body.dataset.theme = theme;
       try {
-        localStorage.setItem(storageKeys.camera, mode);
+        localStorage.setItem(storageKeys.theme, theme);
       } catch {}
-    }
-    scene.updateStatsText();
-  };
+      const themeSelect = document.getElementById('theme-select');
+      if(themeSelect) {
+        themeSelect.value = theme;
+      }
+      scene.setTheme(theme);
+    };
 
-  return { applyTheme, applyCameraMode };
-};
+    /**
+     * @param {CameraMode} mode
+     */
+    const applyCameraMode = (mode, persist = true) => {
+      if(state.cameraMode === mode) {
+        return;
+      }
+      state.cameraMode = mode;
+      scene.setCameraMode(mode);
+      const cameraSelect = document.getElementById('camera-select');
+      if(cameraSelect) {
+        cameraSelect.value = mode;
+      }
+      if(persist) {
+        try {
+          localStorage.setItem(storageKeys.camera, mode);
+        } catch {}
+      }
+      scene.updateStatsText();
+    };
+
+    return { applyTheme, applyCameraMode };
+  }
+}
+
+export const { createThemeUI } = WEBVSP_SETTINGS_PANEL_THEME;

@@ -33,55 +33,63 @@ const factories = {
 export const primitiveShapes = Object.freeze(Object.keys(factories));
 
 /**
- * Copy only dimensions belonging to the selected shape. Each dimension is
- * a positive length in model units, with no minimum editor increment.
- * @param {PrimitiveShape} shape Concrete geometry type.
- * @param {Record<string, number>} [incoming] Saved dimensions, when available.
- * @returns {Record<string, number>} Independent editable dimensions.
+ * Converts primitive designs while preserving common component settings.
  */
-export const createPrimitiveDesign = (shape, incoming) => {
-  const design = factories[shape]();
-  if(incoming) {
-    for(const key of Object.keys(design)) {
-      design[key] = positiveOr(incoming[key], design[key]);
-    }
-  }
-  return design;
-};
+class WEBVSP_GEOMETRY_PRIMITIVES {
 
-/**
- * Preserve local X length and Y/Z spans where the destination permits.
- * Round shapes use the Y span for their diameter. A disk has no axial
- * length, so use its diameter when giving it depth.
- * An XZ plane uses its height for the missing Y span when given depth.
- * @param {WvspGeometryData} entry Current component, updated in place.
- * @param {PrimitiveShape} shape Requested shape.
- * @returns {boolean} Whether the component changed.
- */
-export const changePrimitiveShape = (entry, shape) => {
-  const from = entry?.type;
-  if(from === shape || !primitiveShapes.includes(from) || !primitiveShapes.includes(shape)) {
-    return false;
+  /**
+   * Copy only dimensions belonging to the selected shape. Each dimension is
+   * a positive length in model units, with no minimum editor increment.
+   * @param {PrimitiveShape} shape Concrete geometry type.
+   * @param {Record<string, number>} [incoming] Saved dimensions, when available.
+   * @returns {Record<string, number>} Independent editable dimensions.
+   */
+  static createPrimitiveDesign(shape, incoming) {
+    const design = factories[shape]();
+    if(incoming) {
+      for(const key of Object.keys(design)) {
+        design[key] = positiveOr(incoming[key], design[key]);
+      }
+    }
+    return design;
   }
-  const design = entry[from]?.design;
-  if(!design) {
-    return false;
+
+  /**
+   * Preserve local X length and Y/Z spans where the destination permits.
+   * Round shapes use the Y span for their diameter. A disk has no axial
+   * length, so use its diameter when giving it depth.
+   * An XZ plane uses its height for the missing Y span when given depth.
+   * @param {WvspGeometryData} entry Current component, updated in place.
+   * @param {PrimitiveShape} shape Requested shape.
+   * @returns {boolean} Whether the component changed.
+   */
+  static changePrimitiveShape(entry, shape) {
+    const from = entry?.type;
+    if(from === shape || !primitiveShapes.includes(from) || !primitiveShapes.includes(shape)) {
+      return false;
+    }
+    const design = entry[from]?.design;
+    if(!design) {
+      return false;
+    }
+    const diameter = from === 'plane' ? design.height
+      : design.diameter ?? design.breadth ?? 2 * (design.radius ?? design.bRadius);
+    const length = design.length ?? design.width ?? design.height ?? (design.aRadius ? 2 * design.aRadius : diameter);
+    const height = from === 'box' ? design.height : design.cRadius ? 2 * design.cRadius : diameter;
+    const next = {
+      box: { length, breadth: diameter, height },
+      sphere: { radius: diameter / 2 },
+      cylinder: { length, diameter },
+      cone: { height: length, diameter },
+      disk: { diameter },
+      plane: { width: length, height },
+      ellipsoid: { aRadius: length / 2, bRadius: diameter / 2, cRadius: height / 2 }
+    };
+    delete entry[from];
+    entry.type = shape;
+    entry[shape] = { design: next[shape] };
+    return true;
   }
-  const diameter = from === 'plane' ? design.height
-    : design.diameter ?? design.breadth ?? 2 * (design.radius ?? design.bRadius);
-  const length = design.length ?? design.width ?? design.height ?? (design.aRadius ? 2 * design.aRadius : diameter);
-  const height = from === 'box' ? design.height : design.cRadius ? 2 * design.cRadius : diameter;
-  const next = {
-    box: { length, breadth: diameter, height },
-    sphere: { radius: diameter / 2 },
-    cylinder: { length, diameter },
-    cone: { height: length, diameter },
-    disk: { diameter },
-    plane: { width: length, height },
-    ellipsoid: { aRadius: length / 2, bRadius: diameter / 2, cRadius: height / 2 }
-  };
-  delete entry[from];
-  entry.type = shape;
-  entry[shape] = { design: next[shape] };
-  return true;
-};
+}
+
+export const { createPrimitiveDesign, changePrimitiveShape } = WEBVSP_GEOMETRY_PRIMITIVES;

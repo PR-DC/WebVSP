@@ -11,7 +11,12 @@ import { WEBVSP_APP } from './win-app.js';
 
 const app = new WEBVSP_APP();
 const ready = app.start();
-if(location.hash === '#preview') {
+
+/**
+ * Runs the renderer portion of desktop project output requests.
+ */
+class WEBVSP_PROJECT_OUTPUT {
+
   /**
    * Produces a PNG screenshot, STL/GLB mesh, physical-property report, or buildability report.
    * @param {import('./types.js').WvspFile} snapshot Validated project.
@@ -20,7 +25,7 @@ if(location.hash === '#preview') {
    *   policy?: object}} options Output request.
    * @returns {Promise<ArrayBuffer | object>} Output bytes, physical properties, or buildability report.
    */
-  window.webvspProjectOutput = async (snapshot, options) => {
+  static async render(snapshot, options) {
     const { format, width, height, axis } = options;
     await ready;
     await app.wasm.ready;
@@ -91,7 +96,11 @@ if(location.hash === '#preview') {
         }
       }, 'image/png');
     });
-  };
+  }
+}
+
+if(location.hash === '#preview') {
+  window.webvspProjectOutput = WEBVSP_PROJECT_OUTPUT.render;
 } else {
   void ready.then(async () => {
     if(!app.bridge?.test?.enabled) {

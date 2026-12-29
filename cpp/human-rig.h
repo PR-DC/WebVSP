@@ -17,12 +17,18 @@ namespace webvsp::human {
 
 using Weights = std::vector<std::pair<std::size_t, double>>;
 
-/// Per-vertex bone weights in the reference surface's original vertex order.
-std::vector<Weights> attach_surface(std::span<const Vec3> vertices, std::span<const std::uint32_t> triangles,
-  const Joints& joints, std::span<const int> parents);
+/**
+ * Attaches and deforms the human surface using joint transforms and vertex weights.
+ */
+struct Skinning {
 
-/// Applies the blended rigid bone transforms in place.
-void deform_surface(std::span<Vec3> vertices, const std::vector<Weights>& weights,
-  const std::array<Mat4, joint_count>& transforms);
+  /// Per-vertex bone weights in the reference surface's original vertex order.
+  static std::vector<Weights> attach_surface(std::span<const Vec3> vertices, std::span<const std::uint32_t> triangles,
+    const Joints& joints, std::span<const int> parents);
+
+  /// Applies the blended rigid bone transforms in place.
+  static void deform_surface(std::span<Vec3> vertices, const std::vector<Weights>& weights,
+    const std::array<Mat4, joint_count>& transforms);
+};
 
 }  // namespace webvsp::human

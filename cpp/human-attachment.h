@@ -21,15 +21,21 @@ struct Segment {
   Vec3 start, end;
 };
 
-/// Projects a point onto a finite segment.
-Vec3 closest_on_segment(Vec3 point, Vec3 start, Vec3 end);
+/**
+ * Tests bone visibility and computes per-vertex weights for the reference surface.
+ */
+struct SkinAttachment {
 
-/// Tests which segments stay within the skin or within its visibility tolerance.
-std::vector<bool> visible_segments(std::span<const Vec3> vertices, std::span<const Triangle> triangles,
-  std::span<const Segment> segments);
+  /// Projects a point onto a finite segment.
+  static Vec3 closest_on_segment(Vec3 point, Vec3 start, Vec3 end);
 
-/// Solves the attachment on a normalized reference surface with ordered vertex rings.
-std::vector<Weights> solve_attachment(std::span<const Vec3> vertices, std::span<const Triangle> triangles,
-  const Neighbors& neighbors, const Joints& joints, std::span<const int> parents);
+  /// Tests which segments stay within the skin or within its visibility tolerance.
+  static std::vector<bool> visible_segments(std::span<const Vec3> vertices, std::span<const Triangle> triangles,
+    std::span<const Segment> segments);
+
+  /// Solves the attachment on a normalized reference surface with ordered vertex rings.
+  static std::vector<Weights> solve_attachment(std::span<const Vec3> vertices, std::span<const Triangle> triangles,
+    const Neighbors& neighbors, const Joints& joints, std::span<const int> parents);
+};
 
 }  // namespace webvsp::human

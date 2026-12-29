@@ -4,13 +4,15 @@
  */
 
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-/** Builds the Emscripten ES module and its companion WASM file. */
+/**
+ * Builds the Emscripten ES module and its companion WASM file.
+ */
 class WEBVSP_CPP_BUILD {
 
   /**
@@ -24,10 +26,25 @@ class WEBVSP_CPP_BUILD {
     }
     const output = path.join(root, 'dist', target, 'wasm');
     await mkdir(output, { recursive: true });
+    if(process.argv.includes('--if-needed')) {
+      const binaries = await Promise.all(['webvsp_cpp.js', 'webvsp_cpp.wasm'].map((file) =>
+        stat(path.join(output, file)).catch(() => null)));
+      const cpp = path.join(root, 'cpp');
+      const inputs = (await readdir(cpp)).map((file) => path.join(cpp, file));
+      inputs.push(fileURLToPath(import.meta.url));
+      const times = await Promise.all(inputs.map(async (file) => (await stat(file)).mtimeMs));
+      if(binaries.every((file) => file?.size && file.mtimeMs >= Math.max(...times))) {
+        return;
+      }
+    }
     const env = { ...process.env };
     let executable = env.EMXX || 'em++';
     let prefix = [];
     if(process.platform === 'win32') {
+      const sibling = path.resolve(root, '..', 'emsdk');
+      if(!env.EMSDK && !env.EMXX && await stat(path.join(sibling, '.emscripten')).catch(() => null)) {
+        env.EMSDK = sibling;
+      }
       const script = env.EMXX && /\.py$/i.test(env.EMXX)
         ? env.EMXX
         : env.EMSDK && path.join(env.EMSDK, 'upstream', 'emscripten', 'em++.py');

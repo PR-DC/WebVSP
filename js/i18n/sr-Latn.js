@@ -9,6 +9,17 @@
 
 export const srLatn = {
   'app.title': 'WebVSP',
+  'solver.white': 'Bela pozadina rezultata',
+  'solver.model': 'Geometrija',
+  'solver.results': 'Rezultati',
+  'solver.displacement': 'Pomeranje',
+  'solver.stress': 'Napon',
+  'solver.strain': 'Deformacija',
+  'solver.component': 'Komponenta',
+  'solver.scale': 'Faktor pomeranja',
+  'solver.edges': 'Ivice elemenata',
+  'solver.ply': 'Sloj',
+  'solver.error': 'Neispravni, nepodržani ili neusaglašeni podaci',
   'button.crossSection': 'Presek',
   'button.transformGizmo': 'Gizmo za pomeranje/rotaciju',
   'button.flipSection': 'Obrni zadrzanu stranu',

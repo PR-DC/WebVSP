@@ -13,8 +13,15 @@ const titles = {
   'Export GLB': 'glb'
 };
 
+/**
+ * Supplies deterministic file selections at the native dialog boundary.
+ */
 export class WEBVSP_TEST_DIALOGS {
-  /** Keeps saved projects and exported meshes inside the test's temporary Electron profile. */
+
+  /**
+   * Keeps saved projects and exported meshes inside the test's temporary Electron profile.
+   * @param {string} directory
+   */
   constructor(directory) {
     this.directory = directory;
     this.fixture = null;
@@ -22,12 +29,20 @@ export class WEBVSP_TEST_DIALOGS {
     this.completedArtifacts = new Set();
   }
 
-  /** Captures shell launch requests without opening browsers during the GUI run. */
+  /**
+   * Captures shell launch requests without opening browsers during the GUI run.
+   * @param {string} url
+   * @returns {Promise<void>}
+   */
   async openExternal(url) {
     this.externalLinks.push(url);
   }
 
-  /** Queues a checked-in fixture for the next Open action. */
+  /**
+   * Queues a checked-in fixture for the next Open action.
+   * @param {string} name
+   * @returns {void}
+   */
   selectProjectFixture(name) {
     if(name !== 'human-baselines') {
       throw new Error('Unknown GUI project fixture');
@@ -35,7 +50,12 @@ export class WEBVSP_TEST_DIALOGS {
     this.fixture = fileURLToPath(new URL('../fixtures/human-baselines.wvsp', import.meta.url));
   }
 
-  /** Selects the appropriate destination without appending the extension Electron suggests. */
+  /**
+   * Selects the appropriate destination without appending the extension Electron suggests.
+   * @param {object} _window
+   * @param {object} options
+   * @returns {Promise<object>}
+   */
   async showSaveDialog(_window, options) {
     const kind = Object.hasOwn(titles, options.title) && titles[options.title];
     if(!kind || !options.filters?.[0].extensions.includes(kind)) {
@@ -44,7 +64,12 @@ export class WEBVSP_TEST_DIALOGS {
     return { canceled: false, filePath: path.join(this.directory, 'gui-' + kind) };
   }
 
-  /** Selects the project persisted by the Save button. */
+  /**
+   * Selects the project persisted by the Save button.
+   * @param {object} _window
+   * @param {object} options
+   * @returns {Promise<object>}
+   */
   async showOpenDialog(_window, options) {
     if(options.title !== 'Open WebVSP File' || !options.filters?.[0].extensions.includes('wvsp')) {
       throw new Error('Unexpected open dialog: ' + options.title);
@@ -54,14 +79,24 @@ export class WEBVSP_TEST_DIALOGS {
     return { canceled: false, filePaths: [filename] };
   }
 
-  /** Records completion only after Electron's file write has finished. */
+  /**
+   * Records completion only after Electron's file write has finished.
+   * @param {string} filename
+   * @param {unknown} data
+   * @param {object} options
+   * @returns {Promise<void>}
+   */
   async writeArtifact(filename, data, options) {
     this.completedArtifacts.delete(filename);
     await writeFile(filename, data, options);
     this.completedArtifacts.add(filename);
   }
 
-  /** Returns only the requested GUI output, once the real Electron file operation writes it. */
+  /**
+   * Returns only the requested GUI output, once the real Electron file operation writes it.
+   * @param {string} kind
+   * @returns {Promise<Uint8Array<ArrayBuffer> | null>}
+   */
   async readArtifact(kind) {
     if(!Object.values(titles).includes(kind)) {
       throw new Error('Unknown GUI test artifact');

@@ -9,6 +9,17 @@
 
 export const it = {
   'app.title': 'WebVSP',
+  'solver.white': 'Sfondo bianco per i risultati',
+  'solver.model': 'Geometria',
+  'solver.results': 'Risultati',
+  'solver.displacement': 'Spostamento',
+  'solver.stress': 'Tensione',
+  'solver.strain': 'Deformazione',
+  'solver.component': 'Componente',
+  'solver.scale': 'Scala di deformazione',
+  'solver.edges': 'Bordi degli elementi',
+  'solver.ply': 'Strato',
+  'solver.error': 'Dati non validi, non supportati o incompatibili',
   'button.crossSection': 'Sezione',
   'button.transformGizmo': 'Gizmo sposta/ruota',
   'button.flipSection': 'Inverti lato mantenuto',

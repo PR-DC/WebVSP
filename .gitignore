@@ -1,4 +1,5 @@
 /dist
+/temp/style-report.json
 /release
 /node_modules
 /package-lock.json

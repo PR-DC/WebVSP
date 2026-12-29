@@ -20,7 +20,7 @@ namespace webvsp::human {
  * @param end Last endpoint.
  * @return Closest point on the segment, or the first endpoint for zero length.
  */
-Vec3 closest_on_segment(Vec3 point, Vec3 start, Vec3 end) {
+Vec3 SkinAttachment::closest_on_segment(Vec3 point, Vec3 start, Vec3 end) {
   const auto direction = end.sub(start);
   if(end.sub(point).dot(direction) < 0) {
     return end;
@@ -36,55 +36,61 @@ Vec3 closest_on_segment(Vec3 point, Vec3 start, Vec3 end) {
 namespace {
 
 /**
- * Projects a point onto a line with a normalized direction.
- * @param point Query position in the local coordinate frame.
- * @param start Point the line passes through.
- * @param direction Unit direction of the line.
- * @return Closest point along the line.
+ * Finds the nearest point on the reference skin for bone visibility tests.
  */
-Vec3 closest_on_line(Vec3 point, Vec3 start, Vec3 direction) {
-  const auto denominator = direction.length_sq();
-  if(denominator <= 1e-16) {
-    return start;
-  }
-  return start.add(direction.mul(point.sub(start).dot(direction) / denominator));
-}
+struct SurfaceProjection {
 
-/**
- * Projects onto the face interior or onto the edge facing the query point.
- * @param point Query position in the local coordinate frame.
- * @param a First triangle vertex.
- * @param b Second triangle vertex.
- * @param c Third triangle vertex.
- * @return Closest point on the triangle.
- */
-Vec3 closest_on_triangle(Vec3 point, Vec3 a, Vec3 b, Vec3 c) {
-  const auto ab = b.sub(a);
-  const auto ac = c.sub(a);
-  const auto normal = ab.cross(ac);
-  if(ab.cross(point.sub(a)).dot(normal) >= 0) {
-    const auto faces_bc = c.sub(b).cross(point.sub(b)).dot(normal) >= 0;
-    const auto faces_ca = ac.cross(point.sub(c)).dot(normal) <= 0;
-    if(faces_bc && faces_ca) {
-      const auto length_sq = normal.length_sq();
-      if(length_sq < 1e-16) {
-        return a;
+  /**
+   * Projects a point onto a line with a normalized direction.
+   * @param point Query position in the local coordinate frame.
+   * @param start Point the line passes through.
+   * @param direction Unit direction of the line.
+   * @return Closest point along the line.
+   */
+  static Vec3 closest_on_line(Vec3 point, Vec3 start, Vec3 direction) {
+    const auto denominator = direction.length_sq();
+    if(denominator <= 1e-16) {
+      return start;
+    }
+    return start.add(direction.mul(point.sub(start).dot(direction) / denominator));
+  }
+
+  /**
+   * Projects onto the face interior or onto the edge facing the query point.
+   * @param point Query position in the local coordinate frame.
+   * @param a First triangle vertex.
+   * @param b Second triangle vertex.
+   * @param c Third triangle vertex.
+   * @return Closest point on the triangle.
+   */
+  static Vec3 closest_on_triangle(Vec3 point, Vec3 a, Vec3 b, Vec3 c) {
+    const auto ab = b.sub(a);
+    const auto ac = c.sub(a);
+    const auto normal = ab.cross(ac);
+    if(ab.cross(point.sub(a)).dot(normal) >= 0) {
+      const auto faces_bc = c.sub(b).cross(point.sub(b)).dot(normal) >= 0;
+      const auto faces_ca = ac.cross(point.sub(c)).dot(normal) <= 0;
+      if(faces_bc && faces_ca) {
+        const auto length_sq = normal.length_sq();
+        if(length_sq < 1e-16) {
+          return a;
+        }
+        return point.sub(normal.mul(point.sub(c).dot(normal) / length_sq));
       }
-      return point.sub(normal.mul(point.sub(c).dot(normal) / length_sq));
+      if(!faces_ca && (faces_bc || point.sub(c).dot(ac) >= 0)) {
+        return SkinAttachment::closest_on_segment(point, c, a);
+      }
+      return SkinAttachment::closest_on_segment(point, b, c);
     }
-    if(!faces_ca && (faces_bc || point.sub(c).dot(ac) >= 0)) {
-      return closest_on_segment(point, c, a);
+    if(point.sub(a).dot(ab) < 0) {
+      return SkinAttachment::closest_on_segment(point, c, a);
     }
-    return closest_on_segment(point, b, c);
+    if(point.sub(b).dot(ab) > 0) {
+      return SkinAttachment::closest_on_segment(point, b, c);
+    }
+    return SurfaceProjection::closest_on_line(point, a, ab);
   }
-  if(point.sub(a).dot(ab) < 0) {
-    return closest_on_segment(point, c, a);
-  }
-  if(point.sub(b).dot(ab) > 0) {
-    return closest_on_segment(point, b, c);
-  }
-  return closest_on_line(point, a, ab);
-}
+};
 
 /**
  * Axis-aligned bounding box of one or more mesh faces.
@@ -178,6 +184,7 @@ class SurfaceProjector {
   }
 
 public:
+
   /**
    * Builds the surface search hierarchy from indexed triangles.
    * @param vertices Surface vertex coordinates in index order.
@@ -238,7 +245,7 @@ public:
         continue;
       }
       const auto [a, b, c] = triangles_[node.right_or_face];
-      const auto projected = closest_on_triangle(point, vertices_[a], vertices_[b], vertices_[c]);
+      const auto projected = SurfaceProjection::closest_on_triangle(point, vertices_[a], vertices_[b], vertices_[c]);
       const auto projected_distance = point.sub(projected).length_sq();
       if(projected_distance <= minimum) {
         minimum = projected_distance;
@@ -284,6 +291,7 @@ class SurfaceIntersector {
   }
 
 public:
+
   /**
    * Builds the strip index used by positive-X ray tests.
    * @param vertices Surface vertex coordinates in index order.
@@ -338,7 +346,7 @@ public:
       const auto [a, b, c] = triangle;
       const auto normal = normals_[face];
       const auto across = normal.length_sq() == 0
-        ? closest_on_line(vertices_[a].add(vertices_[b]).add(vertices_[c]).mul(1.0 / 3.0), point, direction)
+        ? SurfaceProjection::closest_on_line(vertices_[a].add(vertices_[b]).add(vertices_[c]).mul(1.0 / 3.0), point, direction)
         : point.add(direction.mul(normal.dot(vertices_[a].sub(point))));
       if(across.x > point.x) {
         inside = !inside;
@@ -357,6 +365,7 @@ class DistanceField {
   std::unordered_map<std::uint32_t, double> cache_;
 
 public:
+
   /**
    * Initializes the signed distance field over the reference surface.
    * @param vertices Surface vertex coordinates in index order.
@@ -417,7 +426,7 @@ public:
  * @param segments Finite query segments in the reference frame.
  * @return Visibility flags in the input segment order.
  */
-std::vector<bool> visible_segments(std::span<const Vec3> vertices, std::span<const Triangle> triangles,
+std::vector<bool> SkinAttachment::visible_segments(std::span<const Vec3> vertices, std::span<const Triangle> triangles,
     std::span<const Segment> segments) {
   DistanceField field(vertices, triangles);
   std::vector<bool> result;

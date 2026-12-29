@@ -7,16 +7,91 @@
  */
 
 /** @typedef {import('../types.js').ColorRgb} ColorRgb */
+
 /** @typedef {import('../types.js').GeometryMaterial} GeometryMaterial */
 import { clamp01 } from '../helpers.js';
 
 /**
- * @param {number} r
- * @param {number} g
- * @param {number} b
- * @returns {ColorRgb}
+ * Resolves material presets and validates stored surface colors.
  */
-const makeColor = (r, g, b) => ({ r, g, b });
+class WEBVSP_GEOMETRY_MATERIALS {
+
+  /**
+   * Constructs an RGB value from the supplied channels.
+   * @param {number} r
+   * @param {number} g
+   * @param {number} b
+   * @returns {ColorRgb}
+   */
+  static makeColor(r, g, b) {
+    return { r, g, b };
+  }
+
+  /**
+   * Finds the material preset.
+   * @param {string} name
+   * @returns {GeometryMaterial | null}
+   */
+  static findMaterialPreset(name) {
+    return MATERIAL_DATABASE.find((material) => material.name === name) ?? null;
+  }
+
+  /**
+   * Creates an independent copy of the material.
+   * @param {GeometryMaterial} material
+   * @returns {GeometryMaterial}
+   */
+  static cloneMaterial(material) {
+    return {
+      name: material.name,
+      ambient: { ...material.ambient },
+      diffuse: { ...material.diffuse },
+      specular: { ...material.specular },
+      emissive: { ...material.emissive },
+      alpha: material.alpha,
+      shininess: material.shininess
+    };
+  }
+
+  /**
+   * Normalizes the color.
+   * @param {Partial<ColorRgb> | undefined} value
+   * @param {ColorRgb} fallback
+   * @returns {ColorRgb}
+   */
+  static normalizeColor(value, fallback) {
+    return {
+      r: typeof value?.r === 'number' ? clamp01(value.r) : fallback.r,
+      g: typeof value?.g === 'number' ? clamp01(value.g) : fallback.g,
+      b: typeof value?.b === 'number' ? clamp01(value.b) : fallback.b
+    };
+  }
+
+  /**
+   * Normalizes the material.
+   * @param {Partial<GeometryMaterial> | null} [incoming]
+   * @returns {GeometryMaterial}
+   */
+  static normalizeMaterial(incoming) {
+    if(!incoming) {
+      return cloneMaterial(DEFAULT_MATERIAL);
+    }
+    const fallback = DEFAULT_MATERIAL;
+    return {
+      name: typeof incoming.name === 'string' && incoming.name.length > 0 ? incoming.name : fallback.name,
+      ambient: normalizeColor(incoming.ambient, fallback.ambient),
+      diffuse: normalizeColor(incoming.diffuse, fallback.diffuse),
+      specular: normalizeColor(incoming.specular, fallback.specular),
+      emissive: normalizeColor(incoming.emissive, fallback.emissive),
+      alpha: typeof incoming.alpha === 'number' ? clamp01(incoming.alpha) : fallback.alpha,
+      shininess: typeof incoming.shininess === 'number' ? Math.max(0, incoming.shininess) : fallback.shininess
+    };
+  }
+}
+
+const { makeColor, normalizeColor } = WEBVSP_GEOMETRY_MATERIALS;
+
+export const { findMaterialPreset, cloneMaterial, normalizeMaterial } = WEBVSP_GEOMETRY_MATERIALS;
 
 /**
  * @type {GeometryMaterial}
@@ -361,54 +436,3 @@ export const MATERIAL_DATABASE = [
     shininess: 10.0
   }
 ];
-
-/**
- * @param {string} name
- */
-export const findMaterialPreset = (name) =>
-  MATERIAL_DATABASE.find((material) => material.name === name) ?? null;
-
-/**
- * @param {GeometryMaterial} material
- * @returns {GeometryMaterial}
- */
-export const cloneMaterial = (material) => ({
-  name: material.name,
-  ambient: { ...material.ambient },
-  diffuse: { ...material.diffuse },
-  specular: { ...material.specular },
-  emissive: { ...material.emissive },
-  alpha: material.alpha,
-  shininess: material.shininess
-});
-
-/**
- * @param {Partial<ColorRgb> | undefined} value
- * @param {ColorRgb} fallback
- * @returns {ColorRgb}
- */
-const normalizeColor = (value, fallback) => ({
-  r: typeof value?.r === 'number' ? clamp01(value.r) : fallback.r,
-  g: typeof value?.g === 'number' ? clamp01(value.g) : fallback.g,
-  b: typeof value?.b === 'number' ? clamp01(value.b) : fallback.b
-});
-
-/**
- * @param {Partial<GeometryMaterial> | null} [incoming]
- * @returns {GeometryMaterial}
- */
-export const normalizeMaterial = (incoming) => {
-  if(!incoming) {
-    return cloneMaterial(DEFAULT_MATERIAL);
-  }
-  const fallback = DEFAULT_MATERIAL;
-  return {
-    name: typeof incoming.name === 'string' && incoming.name.length > 0 ? incoming.name : fallback.name,
-    ambient: normalizeColor(incoming.ambient, fallback.ambient),
-    diffuse: normalizeColor(incoming.diffuse, fallback.diffuse),
-    specular: normalizeColor(incoming.specular, fallback.specular),
-    emissive: normalizeColor(incoming.emissive, fallback.emissive),
-    alpha: typeof incoming.alpha === 'number' ? clamp01(incoming.alpha) : fallback.alpha,
-    shininess: typeof incoming.shininess === 'number' ? Math.max(0, incoming.shininess) : fallback.shininess
-  };
-};

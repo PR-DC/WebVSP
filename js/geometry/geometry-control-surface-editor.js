@@ -6,21 +6,41 @@
 import { clampRange } from '../helpers.js';
 
 /** @typedef {import('../types.js').WingControlSurface} WingControlSurface */
+
 /** @typedef {import('../types.js').WingControlSurfaceState} WingControlSurfaceState */
 const SURFACE_KINDS = new Set(['aileron', 'flap', 'elevator', 'rudder', 'spoiler', 'custom']);
 
-/** Owns wing edits for the GUI and renderer automation. */
+/**
+ * Owns wing edits for the GUI and renderer automation.
+ */
 export class WEBVSP_CONTROL_SURFACES {
-  /** @type {import('../state.js').AppState} Live project, including restored geometries. */
+
+  /**
+   * Live project, including restored geometries.
+   * @type {import('../state.js').AppState}
+   */
   state;
-  /** @type {(id:string) => void} Rebuilds one wing and its mirrored parts. */
+
+  /**
+   * Rebuilds one wing and its mirrored parts.
+   * @type {(id:string) => void}
+   */
   rebuild;
-  /** @type {number} Next candidate ID in this application. */
+
+  /**
+   * Next candidate ID in this application.
+   * @type {number}
+   */
   nextId = 1;
-  /** @type {((id:string, data:WingControlSurfaceState, action:string) => void) | null} Editor and history observer. */
+
+  /**
+   * Editor and history observer.
+   * @type {((id:string, data:WingControlSurfaceState, action:string) => void) | null}
+   */
   onChange = null;
 
   /**
+   * Connects wing control-surface edits to the project state and mesh rebuild callback.
    * @param {import('../state.js').AppState} state Application state.
    * @param {(id:string) => void} rebuild Injectable mesh update.
    */

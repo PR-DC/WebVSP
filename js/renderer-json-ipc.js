@@ -26,20 +26,24 @@ export class WEBVSP_JSON_IPC {
    * @type {WEBVSP_APP}
    */
   app;
+
   /**
    * Whether the host is accepting JSON IPC requests.
    */
   enabled = false;
+
   /**
    * Active loopback server port, or null before listening.
    * @type {number | null}
    */
   port = null;
+
   /**
    * Shared initialization promise, or null before startup.
    * @type {Promise<WEBVSP_JSON_IPC> | null}
    */
   ready = null;
+
   /**
    * Unsubscribes the renderer from host evaluation requests.
    * @type {(() => void) | null}
@@ -56,6 +60,7 @@ export class WEBVSP_JSON_IPC {
 
   /**
    * Registers evaluation routing and resolves JSON IPC connection information.
+   * @returns {Promise<WEBVSP_JSON_IPC> | null}
    */
   init() {
     if(!this.ready) {
@@ -154,6 +159,7 @@ export class WEBVSP_JSON_IPC {
     if(Array.isArray(value)) {
       return value.slice(0, 200).map((entry) => this.normalize(entry, seen, depth + 1));
     }
+
     /**
      * @type {Record<string, unknown>}
      */

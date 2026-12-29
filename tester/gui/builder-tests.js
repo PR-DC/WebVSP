@@ -3,7 +3,54 @@
  * @license LGPL-3.0-or-later
  */
 
-const camel = (key) => key.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+/**
+ * Checks rendered surfaces and wire topology through the component builder.
+ */
+class WEBVSP_BUILDER_TESTS {
+
+  /**
+   * Converts a hyphenated control name to the corresponding model property.
+   * @param {string} key
+   * @returns {string}
+   */
+  static camel(key) {
+    return key.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+  }
+
+  /**
+   * Locates both the rendered surface and its wire overlay.
+   * @param {import('./gui.js').WEBVSP_GUI} gui
+   * @param {string} id
+   * @returns {object}
+   */
+  static sourceAndWire(gui, id) {
+    const mesh = gui.app.scene.modules.visibility.getVisibleMeshes()
+      .find((candidate) => candidate.userData.nodeId === id && !candidate.userData.symmetry);
+    return { mesh, wire: mesh?.parent.children.find((object) => object.isLineSegments) };
+  }
+
+  /**
+   * Checks for the expected mesh vertex in the wire overlay.
+   * @param {object} wire
+   * @param {object} mesh
+   * @param {number} vertex
+   * @returns {boolean}
+   */
+  static wireContainsVertex(wire, mesh, vertex) {
+    const wireIndex = wire.geometry.getIndex();
+    if(wireIndex) {
+      return Array.from({ length: wireIndex.count }, (_, index) => wireIndex.getX(index)).includes(vertex);
+    }
+    const meshPositions = mesh.getAttribute('position');
+    const wirePositions = wire.geometry.getAttribute('position');
+    const point = [meshPositions.getX(vertex), meshPositions.getY(vertex), meshPositions.getZ(vertex)];
+    return Array.from({ length: wirePositions.count }, (_, index) => index)
+      .some((index) => wirePositions.getX(index) === point[0]
+        && wirePositions.getY(index) === point[1] && wirePositions.getZ(index) === point[2]);
+  }
+}
+
+const { camel, sourceAndWire, wireContainsVertex } = WEBVSP_BUILDER_TESTS;
 
 const wingDimensions = [
   ['span', 8, 9], ['root-chord', 4, 5], ['tip-chord', 1.8, 2.4],
@@ -12,25 +59,6 @@ const wingDimensions = [
 
 const joints = ['shoulder-abad', 'shoulder-fe', 'shoulder-ie', 'elbow', 'forearm',
   'wrist', 'hip-abad', 'hip-fe', 'knee', 'ankle'];
-
-const sourceAndWire = (gui, id) => {
-  const mesh = gui.app.scene.modules.visibility.getVisibleMeshes()
-    .find((candidate) => candidate.userData.nodeId === id && !candidate.userData.symmetry);
-  return { mesh, wire: mesh?.parent.children.find((object) => object.isLineSegments) };
-};
-
-const wireContainsVertex = (wire, mesh, vertex) => {
-  const wireIndex = wire.geometry.getIndex();
-  if(wireIndex) {
-    return Array.from({ length: wireIndex.count }, (_, index) => wireIndex.getX(index)).includes(vertex);
-  }
-  const meshPositions = mesh.getAttribute('position');
-  const wirePositions = wire.geometry.getAttribute('position');
-  const point = [meshPositions.getX(vertex), meshPositions.getY(vertex), meshPositions.getZ(vertex)];
-  return Array.from({ length: wirePositions.count }, (_, index) => index)
-    .some((index) => wirePositions.getX(index) === point[0]
-      && wirePositions.getY(index) === point[1] && wirePositions.getZ(index) === point[2]);
-};
 
 export const builderTests = [
   ['Wing section dimensions, tessellation and station name are editable', async (gui) => {

@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+
 /** @typedef {import('../types.js').GeometryRender} GeometryRender */
 
 /**
@@ -17,69 +18,80 @@ import * as THREE from 'three';
  */
 
 /**
- * @param {VisibilityOptions} options
+ * Resolves which scene objects participate in drawing and selection.
  */
-export const createSceneVisibility = (options) => {
-  const { renderByNode, getGridObject, getOriginObject } = options;
-  const resolveGrid = () => (getGridObject ? getGridObject() : null);
-  const resolveOrigin = () => (getOriginObject ? getOriginObject() : null);
-  const getVisibleMeshes = () => {
+class WEBVSP_SCENE_VISIBILITY {
+
+  /**
+   * Resolves the meshes to display for the current component visibility settings.
+   * @param {VisibilityOptions} options
+   * @returns {object}
+   */
+  static createSceneVisibility(options) {
+    const { renderByNode, getGridObject, getOriginObject } = options;
+    const resolveGrid = () => (getGridObject ? getGridObject() : null);
+    const resolveOrigin = () => (getOriginObject ? getOriginObject() : null);
+    const getVisibleMeshes = () => {
+
+      /**
+       * @type {THREE.Mesh[]}
+       */
+      const meshes = [];
+      renderByNode.forEach((render) => {
+        if(render.mesh.visible) {
+          meshes.push(render.mesh);
+        }
+        render.parts?.forEach((part) => {
+          if(part.mesh.visible) {
+            meshes.push(part.mesh);
+          }
+        });
+        render.symmetry.forEach((obj) => {
+          if(obj instanceof THREE.Mesh && obj.visible) {
+            meshes.push(obj);
+          }
+        });
+      });
+      return meshes;
+    };
+
     /**
-     * @type {THREE.Mesh[]}
+     * Bounds of the visible model, independent of the camera-scaled grid.
+     * @param {string} [id] Limit the bounds to a component and its symmetry copies.
+     * @returns {THREE.Box3 | null} World bounds, or null for an empty selection.
      */
-    const meshes = [];
-    renderByNode.forEach((render) => {
-      if(render.mesh.visible) {
-        meshes.push(render.mesh);
-      }
-      render.parts?.forEach((part) => {
-        if(part.mesh.visible) {
-          meshes.push(part.mesh);
+    const getVisibleBounds = (id) => {
+      const box = new THREE.Box3();
+      for(const mesh of getVisibleMeshes()) {
+        if(!id || mesh.userData.nodeId === id) {
+          box.expandByObject(mesh);
         }
-      });
-      render.symmetry.forEach((obj) => {
-        if(obj instanceof THREE.Mesh && obj.visible) {
-          meshes.push(obj);
-        }
-      });
-    });
-    return meshes;
-  };
-
-  /**
-   * Bounds of the visible model, independent of the camera-scaled grid.
-   * @param {string} [id] Limit the bounds to a component and its symmetry copies.
-   * @returns {THREE.Box3 | null} World bounds, or null for an empty selection.
-   */
-  const getVisibleBounds = (id) => {
-    const box = new THREE.Box3();
-    for(const mesh of getVisibleMeshes()) {
-      if(!id || mesh.userData.nodeId === id) {
-        box.expandByObject(mesh);
       }
-    }
-    return box.isEmpty() ? null : box;
-  };
+      return box.isEmpty() ? null : box;
+    };
 
-  /**
-   * @param {boolean} visible
-   */
-  const setGridVisible = (visible) => {
-    const gridObject = resolveGrid();
-    if(gridObject) {
-      gridObject.visible = visible;
-    }
-  };
+    /**
+     * @param {boolean} visible
+     */
+    const setGridVisible = (visible) => {
+      const gridObject = resolveGrid();
+      if(gridObject) {
+        gridObject.visible = visible;
+      }
+    };
 
-  /**
-   * @param {boolean} visible
-   */
-  const setOriginVisible = (visible) => {
-    const originObject = resolveOrigin();
-    if(originObject) {
-      originObject.visible = visible;
-    }
-  };
+    /**
+     * @param {boolean} visible
+     */
+    const setOriginVisible = (visible) => {
+      const originObject = resolveOrigin();
+      if(originObject) {
+        originObject.visible = visible;
+      }
+    };
 
-  return { getVisibleMeshes, getVisibleBounds, setGridVisible, setOriginVisible };
-};
+    return { getVisibleMeshes, getVisibleBounds, setGridVisible, setOriginVisible };
+  }
+}
+
+export const { createSceneVisibility } = WEBVSP_SCENE_VISIBILITY;

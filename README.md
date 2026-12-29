@@ -105,6 +105,19 @@ controls.edit(wingId, 'delete', {}, copy.id);
 
 Use `controls.get(wingId)` to inspect the live state and `controls.overlaps(controls.get(wingId))` to list conflicting ID pairs. Edits default to the selected surface.
 
+### PostNastran and PostMystran
+
+Under **Import / Export → Import**, choose **Nastran / MYSTRAN**. Select a DAT, BDF or NAS bulk deck and its matching real, fixed-width PCH file together or import the deck first. You can also drop the files onto the editor. Loading another deck clears the previous results. Use **Results** in the same panel to reopen the current inspection. Solver files stay separate from the saved aircraft project.
+
+- Select a subcase and result, then choose a component. **|T|** is translation magnitude. **Z1** and **Z2** follow the two surfaces in an isotropic shell record. Composite plies use the solver's ply numbers. The last **VM / τ max** field shows the value written by the solver. Check the output request for its interpretation.
+- Filter by property ID (PID). Click the mesh for element, material and result values. Gray indicates missing results. The colorbar uses the visible range in the original solver units. For a constant result the bar shows a single value.
+- Set deformation scale to zero for the original shape or one for actual translations. This requires displacement output for the same subcase. Drag to rotate, right-drag to pan, scroll to zoom and use **Reset View** to reframe.
+- For presentations, enable **Settings → White results background**. The preference persists independently of the editor theme. Clear **Element edges** for uninterrupted contours.
+
+Supported geometry includes basic-coordinate GRID points, CTRIA3 and CQUAD4 shells, and CROD, CBAR and CBEAM centerlines. Material identification uses PSHELL and PCOMP with MAT1 and MAT8. Results include Nastran and MYSTRAN grid displacement records, centroid shell stress and strain (types 33 and 74), and composite stress and strain (types 95 and 97). Use a self-contained deck with matching IDs. Unsupported cards and result tables are skipped. Binary OP2, complex output and corner stress records are outside this reader's scope.
+
+Automation uses the same controller. Call `await app.post.load(deckFile)` and `await app.post.load(punchFile, true)` with browser File objects. Set `app.post.controls.table.value` to an index in `app.post.tables` and call `app.post.update(true)` to refresh component choices. Set the component, property or scale controls and call `app.post.update()`. Read the selected values by grid or element ID from `app.post.values`.
+
 ### Text models and command-line previews
 
 WebVSP projects are editable JSON. Use the CLI to validate a project, render a PNG preview, export visible geometry, or evaluate user-defined fit and clearance requirements. The same commands work from a checkout and from the installed desktop executable. See the [authoring guide](docs/model-format.md), [buildability policies](docs/buildability-policy.md), and [model properties](docs/model-properties.md).
@@ -122,8 +135,7 @@ Activate Emscripten using its SDK environment script before building. On Windows
 
 ```bash
 npm install
-npm run build
-npm run dev
+npm start
 ```
 
 ### 🌍 Optional Web Build
@@ -131,6 +143,21 @@ npm run dev
 ```bash
 npm run build:web
 ```
+
+### Coding and comment style tests
+
+Run `npm run test:style` or `node tester --suite=style` without Electron. The scanner reads project sources throughout the checkout, excluding dependency and build output folders. It checks JavaScript and inline scripts for module conventions, naming, standalone functions, punctuation, layout and JSDoc. It verifies the generated information module as a single JSON export. The C++ checks cover file headers, free functions, Doxygen descriptions and parameter and return tags.
+
+```bash
+npm run test:style -- --changed
+node tester --suite=style --rule jsdoc-description --rule jsdoc-tags js/scene
+node tester --suite=style --fail-on-any --json --no-report-file tester/source-style.js
+npm run test:style:rules
+```
+
+The default report lists the first 30 findings and saves all locations to `temp/style-report.json`. Use `--changed` to scan whole files with staged, unstaged or untracked changes. The default scan reports existing findings without failing. Use `--fail-on-any` for exit code 1 on findings. Syntax and command errors exit with code 2. Run `node tester --help` for the rule names.
+
+`npm test` checks the source inventory, runs the style suite in strict mode and verifies documentation and schema consistency before building the GUI suite. The `sources` array in the report lists every scanned file, including files with no findings.
 
 ### Geometry tests
 

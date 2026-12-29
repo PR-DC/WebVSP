@@ -14,10 +14,14 @@ import Ajv from 'ajv';
  * @property {string} message Explanation of the rejected value or relationship.
  */
 
-/** Checks a serialized snapshot without opening Electron or modifying the project. */
+/**
+ * Checks a serialized snapshot without opening Electron or modifying the project.
+ */
 export class WEBVSP_PROJECT_VALIDATOR {
 
-  /** JSON Schema validation compiled once for this process. */
+  /**
+   * JSON Schema validation compiled once for this process.
+   */
   static validateSchema = new Ajv({ allErrors: true, strictNumbers: true, ownProperties: true })
     .compile(JSON.parse(readFileSync(new URL('../model.schema.json', import.meta.url), 'utf8')));
 
@@ -128,6 +132,7 @@ export class WEBVSP_PROJECT_VALIDATOR {
    * @param {import('./types.js').WvspGeometryData} geometry Component parameters.
    * @param {string} location JSON Pointer to the component parameters.
    * @param {(path: string, message: string) => void} report Adds a validation diagnostic.
+   * @returns {void}
    */
   checkComponent(geometry, location, report) {
     const wing = geometry.wing;

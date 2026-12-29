@@ -7,6 +7,7 @@
  */
 
 /** @typedef {import('./win-app.js').WEBVSP_APP} WEBVSP_APP */
+
 /** @typedef {import('./preload.js').WebVspPreloadApi} WebVspPreloadApi */
 
 /**
@@ -19,46 +20,55 @@ export class WEBVSP_BRIDGE {
    * @type {WEBVSP_APP}
    */
   app;
+
   /**
    * Native preload bridge when running in Electron.
    * @type {WebVspPreloadApi | undefined}
    */
   source;
+
   /**
    * Electron runtime version or an empty string in the browser.
    * @type {string}
    */
   electronVersion;
+
   /**
    * Node.js runtime version or an empty string in the browser.
    * @type {string}
    */
   nodeVersion;
+
   /**
    * Desktop window operations made available by the host.
    * @type {WebVspPreloadApi['windowControls']}
    */
   windowControls;
+
   /**
    * Native project dialogs and export operations.
    * @type {WebVspPreloadApi['file']}
    */
   file;
+
   /**
    * Requests the desktop application name and version.
    * @type {WebVspPreloadApi['getAppInfo']}
    */
   getAppInfo;
+
   /**
    * Opens an approved external URL through the desktop host.
    * @type {WebVspPreloadApi['openExternal']}
    */
   openExternal;
+
   /**
    * JSON IPC automation controller.
    * @type {WebVspPreloadApi['jsonIpc']}
    */
   jsonIpc;
+
   /**
    * Optional GUI test harness bridge.
    * @type {WebVspPreloadApi['test']}

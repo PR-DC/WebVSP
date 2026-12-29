@@ -5,6 +5,7 @@
  */
 
 import { WEBVSP_GUI } from './gui.js';
+import { solverTests } from './solver-tests.js';
 import { appearanceTests } from './appearance-tests.js';
 import { builderTests } from './builder-tests.js';
 import { curveTests } from './curve-tests.js';
@@ -19,14 +20,24 @@ import { skinningTests } from './skinning-tests.js';
 
 const resumeKey = 'webvsp.gui-test-resume';
 
+/**
+ * Runs the desktop GUI workflows and preserves their progress across project reloads.
+ */
 export class WEBVSP_GUI_TESTER {
-  /** Makes the reusable actions available to every case. */
+
+  /**
+   * Makes the reusable actions available to every case.
+   * @param {object} app
+   */
   constructor(app) {
     this.app = app;
     this.gui = new WEBVSP_GUI(app);
   }
 
-  /** Runs each workflow with an empty model and records its outcome and UI actions. */
+  /**
+   * Runs each workflow with an empty model and records its outcome and UI actions.
+   * @returns {Promise<void>}
+   */
   async run() {
     await this.app.wasm.ready;
     await this.gui.wait(() => !document.getElementById('splash'), 'editor splash to close');
@@ -39,7 +50,7 @@ export class WEBVSP_GUI_TESTER {
       }
     }
     const filter = this.app.bridge.test.filter?.trim().toLowerCase();
-    const cases = [...geometryTests, ...builderTests, ...profileTests, ...curveTests, ...propellerTests, ...skinningTests,
+    const cases = [...solverTests, ...geometryTests, ...builderTests, ...profileTests, ...curveTests, ...propellerTests, ...skinningTests,
       ...shapeTests, ...editorTests, ...appearanceTests, ...fileTests, ...restoreTests]
       .filter(([label]) => !filter || label.toLowerCase().includes(filter));
     const start = resume ? cases.findIndex(([name]) => name === resume.name) : 0;

@@ -31,22 +31,101 @@ import { primitiveShapes } from './geometry-primitives.js';
  */
 
 /**
- * @param {GeometryDefinitionInput} input
- * @returns {GeometryDefinition}
+ * Resolves editor tabs, localized menu labels and component type capabilities.
  */
-const resolveGeometryDefinition = (input) => {
-  const addable = input.addable ?? true;
-  const labelKey = input.labelKey ?? `geom.${input.type}`;
-  const menuLabelKey = input.menuLabelKey ?? (addable ? `geom.type.${input.type}` : labelKey);
-  return {
-    type: input.type,
-    labelKey,
-    menuLabelKey,
-    addable,
-    tabs: input.tabs,
-    xsecKey: input.xsecKey
-  };
-};
+class WEBVSP_GEOMETRY_REGISTRY {
+
+  /**
+   * Resolves the geometry definition.
+   * @param {GeometryDefinitionInput} input
+   * @returns {GeometryDefinition}
+   */
+  static resolveGeometryDefinition(input) {
+    const addable = input.addable ?? true;
+    const labelKey = input.labelKey ?? `geom.${input.type}`;
+    const menuLabelKey = input.menuLabelKey ?? (addable ? `geom.type.${input.type}` : labelKey);
+    return {
+      type: input.type,
+      labelKey,
+      menuLabelKey,
+      addable,
+      tabs: input.tabs,
+      xsecKey: input.xsecKey
+    };
+  }
+
+  /**
+   * Returns the geometry definitions.
+   * @returns {GeometryDefinition[]}
+   */
+  static getGeometryDefinitions() {
+    return geometryDefinitions.slice();
+  }
+
+  /**
+   * Returns the geometry definition.
+   * @param {GeometryType} type
+   * @returns {GeometryDefinition | null}
+   */
+  static getGeometryDefinition(type) {
+    return geometryDefinitionByType[type] ?? null;
+  }
+
+  /**
+   * Returns the addable geometry definitions.
+   * @returns {boolean}
+   */
+  static getAddableGeometryDefinitions() {
+    return geometryDefinitions.filter((def) => def.addable);
+  }
+
+  /**
+   * Lists the editor tabs available to a component type.
+   * @param {GeometryType} type
+   * @returns {string[]}
+   */
+  static getGeometryTabs(type) {
+    return geometryDefinitionByType[type]?.tabs ?? ['gen'];
+  }
+
+  /**
+   * Returns the translation key for a component type.
+   * @param {GeometryType} type
+   * @returns {string}
+   */
+  static getGeometryLabelKey(type) {
+    return geometryDefinitionByType[type]?.labelKey ?? type;
+  }
+
+  /**
+   * Returns the localized menu key for a component type.
+   * @param {GeometryType} type
+   * @returns {string}
+   */
+  static getGeometryMenuLabelKey(type) {
+    return geometryDefinitionByType[type]?.menuLabelKey ?? geometryDefinitionByType[type]?.labelKey ?? type;
+  }
+
+  /**
+   * Returns the cross section geometry definitions.
+   * @returns {boolean}
+   */
+  static getXSecGeometryDefinitions() {
+    return geometryDefinitions.filter((def) => !!def.xsecKey);
+  }
+}
+
+const { resolveGeometryDefinition } = WEBVSP_GEOMETRY_REGISTRY;
+
+export const {
+  getGeometryDefinitions,
+  getGeometryDefinition,
+  getAddableGeometryDefinitions,
+  getGeometryTabs,
+  getGeometryLabelKey,
+  getGeometryMenuLabelKey,
+  getXSecGeometryDefinitions
+} = WEBVSP_GEOMETRY_REGISTRY;
 
 /**
  * @type {GeometryDefinitionInput[]}
@@ -115,30 +194,3 @@ const geometryDefinitionByType = geometryDefinitions.reduce(
   },
   {}
 );
-
-export const getGeometryDefinitions = () => geometryDefinitions.slice();
-
-/**
- * @param {GeometryType} type
- */
-export const getGeometryDefinition = (type) => geometryDefinitionByType[type] ?? null;
-
-export const getAddableGeometryDefinitions = () => geometryDefinitions.filter((def) => def.addable);
-
-/**
- * @param {GeometryType} type
- */
-export const getGeometryTabs = (type) => geometryDefinitionByType[type]?.tabs ?? ['gen'];
-
-/**
- * @param {GeometryType} type
- */
-export const getGeometryLabelKey = (type) => geometryDefinitionByType[type]?.labelKey ?? type;
-
-/**
- * @param {GeometryType} type
- */
-export const getGeometryMenuLabelKey = (type) =>
-  geometryDefinitionByType[type]?.menuLabelKey ?? geometryDefinitionByType[type]?.labelKey ?? type;
-
-export const getXSecGeometryDefinitions = () => geometryDefinitions.filter((def) => !!def.xsecKey);

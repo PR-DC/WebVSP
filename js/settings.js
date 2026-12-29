@@ -7,8 +7,11 @@
  */
 
 import { storageKeys } from './state.js';
+
 /** @typedef {import('./state.js').AppState} AppState */
+
 /** @typedef {import('./types.js').CameraMode} CameraMode */
+
 /** @typedef {import('./types.js').ThemeName} ThemeName */
 
 /**
@@ -18,42 +21,56 @@ import { storageKeys } from './state.js';
  */
 
 /**
- * @param {AppState} state
+ * Restores editor preferences from local storage.
  */
-export const restoreTabState = (state) => {
-  try {
-    const stored = localStorage.getItem(storageKeys.tabState);
-    if(stored) {
-      const parsed = JSON.parse(stored);
-      Object.entries(parsed).forEach(([key, value]) => {
-        if(typeof value === 'string') {
-          state.lastTabByNode.set(key, value);
-        }
-      });
+class WEBVSP_SETTINGS {
+
+  /**
+   * Restores the tab state.
+   * @param {AppState} state
+   * @returns {void}
+   */
+  static restoreTabState(state) {
+    try {
+      const stored = localStorage.getItem(storageKeys.tabState);
+      if(stored) {
+        const parsed = JSON.parse(stored);
+        Object.entries(parsed).forEach(([key, value]) => {
+          if(typeof value === 'string') {
+            state.lastTabByNode.set(key, value);
+          }
+        });
+      }
+    } catch {}
+  }
+
+  /**
+   * Restores the theme.
+   * @param {ThemeUi} themeUi
+   * @returns {void}
+   */
+  static restoreTheme(themeUi) {
+    try {
+      const storedTheme = localStorage.getItem(storageKeys.theme);
+      themeUi.applyTheme(storedTheme === 'light' ? 'light' : 'dark');
+    } catch {
+      themeUi.applyTheme('dark');
     }
-  } catch {}
-};
-
-/**
- * @param {ThemeUi} themeUi
- */
-export const restoreTheme = (themeUi) => {
-  try {
-    const storedTheme = localStorage.getItem(storageKeys.theme);
-    themeUi.applyTheme(storedTheme === 'light' ? 'light' : 'dark');
-  } catch {
-    themeUi.applyTheme('dark');
   }
-};
 
-/**
- * @param {ThemeUi} themeUi
- */
-export const restoreCamera = (themeUi) => {
-  try {
-    const storedCamera = localStorage.getItem(storageKeys.camera);
-    themeUi.applyCameraMode(storedCamera === 'orthographic' ? 'orthographic' : 'perspective', false);
-  } catch {
-    themeUi.applyCameraMode('perspective', false);
+  /**
+   * Restores the camera.
+   * @param {ThemeUi} themeUi
+   * @returns {void}
+   */
+  static restoreCamera(themeUi) {
+    try {
+      const storedCamera = localStorage.getItem(storageKeys.camera);
+      themeUi.applyCameraMode(storedCamera === 'orthographic' ? 'orthographic' : 'perspective', false);
+    } catch {
+      themeUi.applyCameraMode('perspective', false);
+    }
   }
-};
+}
+
+export const { restoreTabState, restoreTheme, restoreCamera } = WEBVSP_SETTINGS;

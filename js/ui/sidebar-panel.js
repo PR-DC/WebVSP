@@ -9,76 +9,88 @@
 /** @typedef {import('../bridge.js').WEBVSP_BRIDGE} WEBVSP_BRIDGE */
 
 /**
- * @param {WEBVSP_BRIDGE} [bridge]
+ * Routes sidebar buttons and panel close actions.
  */
-export const attachSidebarHandlers = (bridge) => {
-  const panelButtons = Array.from(document.querySelectorAll('.sidebar-button[data-panel]'));
-  const panels = Array.from(document.querySelectorAll('.panel-window[data-panel]'));
-  const closeButtons = Array.from(document.querySelectorAll('.panel-close[data-panel]'));
+class WEBVSP_SIDEBAR_PANEL {
+
   /**
-   * @param {string} target
+   * Attaches the sidebar handlers.
+   * @param {WEBVSP_BRIDGE} [bridge]
+   * @returns {void}
    */
-  const showPanel = (target) => {
-    panels.forEach((panel) => {
-      panel.classList.toggle('hidden', panel.dataset.panel !== target);
-    });
+  static attachSidebarHandlers(bridge) {
+    const panelButtons = Array.from(document.querySelectorAll('.sidebar-button[data-panel]'));
+    const panels = Array.from(document.querySelectorAll('.panel-window[data-panel]'));
+    const closeButtons = Array.from(document.querySelectorAll('.panel-close[data-panel]'));
+
+    /**
+     * @param {string} target
+     */
+    const showPanel = (target) => {
+      panels.forEach((panel) => {
+        panel.classList.toggle('hidden', panel.dataset.panel !== target);
+      });
+      panelButtons.forEach((button) => {
+        button.classList.toggle('active', button.dataset.panel === target);
+      });
+    };
+
+    /**
+     * @param {string} target
+     */
+    const hidePanel = (target) => {
+      panels.forEach((panel) => {
+        if(panel.dataset.panel === target) {
+          panel.classList.add('hidden');
+        }
+      });
+      panelButtons.forEach((button) => {
+        if(button.dataset.panel === target) {
+          button.classList.remove('active');
+        }
+      });
+    };
     panelButtons.forEach((button) => {
-      button.classList.toggle('active', button.dataset.panel === target);
+      button.addEventListener('click', () => {
+        const target = button.dataset.panel;
+        if(!target) {
+          return;
+        }
+        showPanel(target);
+      });
     });
-  };
-  /**
-   * @param {string} target
-   */
-  const hidePanel = (target) => {
-    panels.forEach((panel) => {
-      if(panel.dataset.panel === target) {
-        panel.classList.add('hidden');
-      }
+    closeButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const target = button.dataset.panel;
+        if(!target) {
+          return;
+        }
+        hidePanel(target);
+      });
     });
-    panelButtons.forEach((button) => {
-      if(button.dataset.panel === target) {
-        button.classList.remove('active');
-      }
-    });
-  };
-  panelButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      const target = button.dataset.panel;
-      if(!target) {
-        return;
-      }
-      showPanel(target);
-    });
-  });
-  closeButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      const target = button.dataset.panel;
-      if(!target) {
-        return;
-      }
-      hidePanel(target);
-    });
-  });
-  showPanel('geom');
+    showPanel('geom');
 
-  /**
-   * @param {string} url
-   */
-  const openLink = (url) => {
-    if(bridge?.openExternal) {
-      void bridge.openExternal(url);
-    } else {
-      window.open(url, '_blank', 'noopener');
-    }
-  };
+    /**
+     * @param {string} url
+     */
+    const openLink = (url) => {
+      if(bridge?.openExternal) {
+        void bridge.openExternal(url);
+      } else {
+        window.open(url, '_blank', 'noopener');
+      }
+    };
 
-  const githubBtn = document.getElementById('open-github');
-  githubBtn?.addEventListener('click', () => {
-    openLink('https://github.com/PR-DC/WebVSP');
-  });
+    const githubBtn = document.getElementById('open-github');
+    githubBtn?.addEventListener('click', () => {
+      openLink('https://github.com/PR-DC/WebVSP');
+    });
 
-  const supportBtn = document.getElementById('open-support');
-  supportBtn?.addEventListener('click', () => {
-    openLink('https://pr-dc.com/webvsp-help');
-  });
-};
+    const supportBtn = document.getElementById('open-support');
+    supportBtn?.addEventListener('click', () => {
+      openLink('https://pr-dc.com/webvsp-help');
+    });
+  }
+}
+
+export const { attachSidebarHandlers } = WEBVSP_SIDEBAR_PANEL;

@@ -7,6 +7,7 @@
  */
 
 /** @typedef {import('../state.js').AppState} AppState */
+
 /** @typedef {import('../geometry/geometry.js').Geometry} Geometry */
 import { bindRangePair, clampRange, setRangePairValue } from '../helpers.js';
 
@@ -80,205 +81,219 @@ const bodyPairs = [
 const leftInputIds = leftPairs.flatMap((pair) => [pair.rangeId, pair.inputId]);
 
 /**
- * @param {Record<PoseKey | 'rlSym', number | boolean>} pose
- * @param {string} preset
+ * Applies human joint angles and the selected posture preset.
  */
-const applyPresetPose = (pose, preset) => {
-  pose.rlSym = true;
-  pose.back = 0;
-  pose.waist = 0;
-  pose.nod = 0;
-  pose.rotateHead = 0;
-  pose.wristRt = 0;
-  pose.forearmRt = 0;
-  pose.shoulderAbadRt = 0;
-  pose.shoulderFeRt = 0;
-  pose.ankleRt = 0;
-  pose.hipAbadRt = 0.5;
-  pose.hipFeRt = 2.5;
-  if(preset === 'sitting') {
-    pose.elbowRt = 80;
-    pose.shoulderIeRt = 45;
-    pose.hipFeRt = 80;
-    pose.kneeRt = 80;
-  } else {
-    pose.elbowRt = 15;
-    pose.shoulderIeRt = 0;
-    pose.kneeRt = 0;
+class WEBVSP_EDIT_PANEL_POSE {
+
+  /**
+   * Applies the preset pose.
+   * @param {Record<PoseKey | 'rlSym', number | boolean>} pose
+   * @param {string} preset
+   * @returns {void}
+   */
+  static applyPresetPose(pose, preset) {
+    pose.rlSym = true;
+    pose.back = 0;
+    pose.waist = 0;
+    pose.nod = 0;
+    pose.rotateHead = 0;
+    pose.wristRt = 0;
+    pose.forearmRt = 0;
+    pose.shoulderAbadRt = 0;
+    pose.shoulderFeRt = 0;
+    pose.ankleRt = 0;
+    pose.hipAbadRt = 0.5;
+    pose.hipFeRt = 2.5;
+    if(preset === 'sitting') {
+      pose.elbowRt = 80;
+      pose.shoulderIeRt = 45;
+      pose.hipFeRt = 80;
+      pose.kneeRt = 80;
+    } else {
+      pose.elbowRt = 15;
+      pose.shoulderIeRt = 0;
+      pose.kneeRt = 0;
+    }
+    pose.wristLt = pose.wristRt;
+    pose.forearmLt = pose.forearmRt;
+    pose.elbowLt = pose.elbowRt;
+    pose.shoulderAbadLt = pose.shoulderAbadRt;
+    pose.shoulderFeLt = pose.shoulderFeRt;
+    pose.shoulderIeLt = pose.shoulderIeRt;
+    pose.hipAbadLt = pose.hipAbadRt;
+    pose.hipFeLt = pose.hipFeRt;
+    pose.kneeLt = pose.kneeRt;
+    pose.ankleLt = pose.ankleRt;
   }
-  pose.wristLt = pose.wristRt;
-  pose.forearmLt = pose.forearmRt;
-  pose.elbowLt = pose.elbowRt;
-  pose.shoulderAbadLt = pose.shoulderAbadRt;
-  pose.shoulderFeLt = pose.shoulderFeRt;
-  pose.shoulderIeLt = pose.shoulderIeRt;
-  pose.hipAbadLt = pose.hipAbadRt;
-  pose.hipFeLt = pose.hipFeRt;
-  pose.kneeLt = pose.kneeRt;
-  pose.ankleLt = pose.ankleRt;
-};
-
-/**
- * @param {AppState} state
- * @param {Geometry} geometry
- */
-export const createEditPanelPose = (state, geometry) => {
-  const presetSelect = document.getElementById('pose-preset');
-  const rlSymToggle = document.getElementById('pose-rlsym');
 
   /**
-   * @param {boolean} enabled
+   * Connects joint angle controls and posture presets to the active human model.
+   * @param {AppState} state
+   * @param {Geometry} geometry
+   * @returns {object}
    */
-  const setLeftEnabled = (enabled) => {
-    leftInputIds.forEach((id) => {
-      const input = document.getElementById(id);
-      if(input) {
-        input.disabled = !enabled;
-      }
-    });
-  };
+  static createEditPanelPose(state, geometry) {
+    const presetSelect = document.getElementById('pose-preset');
+    const rlSymToggle = document.getElementById('pose-rlsym');
 
-  /**
-   * @param {string | null} geomId
-   */
-  const applyPoseInputs = (geomId) => {
-    if(!geomId) {
-      return;
-    }
-    const pose = geometry.getHumanPoseParams(geomId);
-    if(!pose) {
-      return;
-    }
-    if(presetSelect) {
-      presetSelect.value = pose.presetPose;
-    }
-    if(rlSymToggle) {
-      rlSymToggle.checked = pose.rlSym;
-      setLeftEnabled(!pose.rlSym);
-    }
-    rightPairs.forEach((pair) => {
-      setRangePairValue(pair.rangeId, pair.inputId, pose[pair.key]);
-    });
-    leftPairs.forEach((pair) => {
-      setRangePairValue(pair.rangeId, pair.inputId, pose[pair.key]);
-    });
-    bodyPairs.forEach((pair) => {
-      setRangePairValue(pair.rangeId, pair.inputId, pose[pair.key]);
-    });
-  };
-
-  const attachPoseHandlers = () => {
-    const updateMesh = () => {
-      if(state.activeGeometryId) {
-        geometry.updateGeometryMesh(state.activeGeometryId);
-      }
+    /**
+     * @param {boolean} enabled
+     */
+    const setLeftEnabled = (enabled) => {
+      leftInputIds.forEach((id) => {
+        const input = document.getElementById(id);
+        if(input) {
+          input.disabled = !enabled;
+        }
+      });
     };
 
-    const applyPresetSelection = () => {
-      if(!state.activeGeometryId) {
+    /**
+     * @param {string | null} geomId
+     */
+    const applyPoseInputs = (geomId) => {
+      if(!geomId) {
         return;
       }
-      const pose = geometry.getHumanPoseParams(state.activeGeometryId);
-      if(!pose || !presetSelect) {
+      const pose = geometry.getHumanPoseParams(geomId);
+      if(!pose) {
         return;
       }
-      const preset = presetSelect.value;
-      pose.presetPose = preset;
-      applyPresetPose(pose, preset);
-      applyPoseInputs(state.activeGeometryId);
-      updateMesh();
+      if(presetSelect) {
+        presetSelect.value = pose.presetPose;
+      }
+      if(rlSymToggle) {
+        rlSymToggle.checked = pose.rlSym;
+        setLeftEnabled(!pose.rlSym);
+      }
+      rightPairs.forEach((pair) => {
+        setRangePairValue(pair.rangeId, pair.inputId, pose[pair.key]);
+      });
+      leftPairs.forEach((pair) => {
+        setRangePairValue(pair.rangeId, pair.inputId, pose[pair.key]);
+      });
+      bodyPairs.forEach((pair) => {
+        setRangePairValue(pair.rangeId, pair.inputId, pose[pair.key]);
+      });
     };
 
-    presetSelect?.addEventListener('change', applyPresetSelection);
+    const attachPoseHandlers = () => {
+      const updateMesh = () => {
+        if(state.activeGeometryId) {
+          geometry.updateGeometryMesh(state.activeGeometryId);
+        }
+      };
 
-    rlSymToggle?.addEventListener('change', () => {
-      if(!state.activeGeometryId) {
-        return;
-      }
-      const pose = geometry.getHumanPoseParams(state.activeGeometryId);
-      if(!pose || !rlSymToggle) {
-        return;
-      }
-      pose.rlSym = rlSymToggle.checked;
-      if(pose.rlSym) {
-        leftPairs.forEach((pair, idx) => {
-          const rightKey = rightPairs[idx]?.key;
-          if(rightKey) {
-            pose[pair.key] = pose[rightKey];
-          }
-        });
-      }
-      applyPoseInputs(state.activeGeometryId);
-      updateMesh();
-    });
+      const applyPresetSelection = () => {
+        if(!state.activeGeometryId) {
+          return;
+        }
+        const pose = geometry.getHumanPoseParams(state.activeGeometryId);
+        if(!pose || !presetSelect) {
+          return;
+        }
+        const preset = presetSelect.value;
+        pose.presetPose = preset;
+        applyPresetPose(pose, preset);
+        applyPoseInputs(state.activeGeometryId);
+        updateMesh();
+      };
 
-    rightPairs.forEach((pair, idx) => {
-      bindRangePair(
-        pair.rangeId,
-        pair.inputId,
-        (value) => {
-          if(!state.activeGeometryId) {
-            return;
-          }
-          const pose = geometry.getHumanPoseParams(state.activeGeometryId);
-          if(!pose) {
-            return;
-          }
-          pose[pair.key] = value;
-          if(pose.rlSym) {
-            const leftKey = leftPairs[idx]?.key;
-            if(leftKey) {
-              pose[leftKey] = value;
+      presetSelect?.addEventListener('change', applyPresetSelection);
+
+      rlSymToggle?.addEventListener('change', () => {
+        if(!state.activeGeometryId) {
+          return;
+        }
+        const pose = geometry.getHumanPoseParams(state.activeGeometryId);
+        if(!pose || !rlSymToggle) {
+          return;
+        }
+        pose.rlSym = rlSymToggle.checked;
+        if(pose.rlSym) {
+          leftPairs.forEach((pair, idx) => {
+            const rightKey = rightPairs[idx]?.key;
+            if(rightKey) {
+              pose[pair.key] = pose[rightKey];
             }
-            applyPoseInputs(state.activeGeometryId);
-          }
-          updateMesh();
-        },
-        { clamp: (value) => clampRange(value, pair.min, pair.max) }
-      );
-    });
+          });
+        }
+        applyPoseInputs(state.activeGeometryId);
+        updateMesh();
+      });
 
-    leftPairs.forEach((pair) => {
-      bindRangePair(
-        pair.rangeId,
-        pair.inputId,
-        (value) => {
-          if(!state.activeGeometryId) {
-            return;
-          }
-          const pose = geometry.getHumanPoseParams(state.activeGeometryId);
-          if(!pose) {
-            return;
-          }
-          if(pose.rlSym) {
-            return;
-          }
-          pose[pair.key] = value;
-          updateMesh();
-        },
-        { clamp: (value) => clampRange(value, pair.min, pair.max) }
-      );
-    });
+      rightPairs.forEach((pair, idx) => {
+        bindRangePair(
+          pair.rangeId,
+          pair.inputId,
+          (value) => {
+            if(!state.activeGeometryId) {
+              return;
+            }
+            const pose = geometry.getHumanPoseParams(state.activeGeometryId);
+            if(!pose) {
+              return;
+            }
+            pose[pair.key] = value;
+            if(pose.rlSym) {
+              const leftKey = leftPairs[idx]?.key;
+              if(leftKey) {
+                pose[leftKey] = value;
+              }
+              applyPoseInputs(state.activeGeometryId);
+            }
+            updateMesh();
+          },
+          { clamp: (value) => clampRange(value, pair.min, pair.max) }
+        );
+      });
 
-    bodyPairs.forEach((pair) => {
-      bindRangePair(
-        pair.rangeId,
-        pair.inputId,
-        (value) => {
-          if(!state.activeGeometryId) {
-            return;
-          }
-          const pose = geometry.getHumanPoseParams(state.activeGeometryId);
-          if(!pose) {
-            return;
-          }
-          pose[pair.key] = value;
-          updateMesh();
-        },
-        { clamp: (value) => clampRange(value, pair.min, pair.max) }
-      );
-    });
-  };
+      leftPairs.forEach((pair) => {
+        bindRangePair(
+          pair.rangeId,
+          pair.inputId,
+          (value) => {
+            if(!state.activeGeometryId) {
+              return;
+            }
+            const pose = geometry.getHumanPoseParams(state.activeGeometryId);
+            if(!pose) {
+              return;
+            }
+            if(pose.rlSym) {
+              return;
+            }
+            pose[pair.key] = value;
+            updateMesh();
+          },
+          { clamp: (value) => clampRange(value, pair.min, pair.max) }
+        );
+      });
 
-  return { applyPoseInputs, attachPoseHandlers };
-};
+      bodyPairs.forEach((pair) => {
+        bindRangePair(
+          pair.rangeId,
+          pair.inputId,
+          (value) => {
+            if(!state.activeGeometryId) {
+              return;
+            }
+            const pose = geometry.getHumanPoseParams(state.activeGeometryId);
+            if(!pose) {
+              return;
+            }
+            pose[pair.key] = value;
+            updateMesh();
+          },
+          { clamp: (value) => clampRange(value, pair.min, pair.max) }
+        );
+      });
+    };
+
+    return { applyPoseInputs, attachPoseHandlers };
+  }
+}
+
+const { applyPresetPose } = WEBVSP_EDIT_PANEL_POSE;
+
+export const { createEditPanelPose } = WEBVSP_EDIT_PANEL_POSE;

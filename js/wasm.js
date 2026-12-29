@@ -7,24 +7,36 @@
  */
 
 /** @typedef {import('./state.js').AppState} AppState */
+
 /** @typedef {import('./geometry/geometry.js').Geometry} Geometry */
+
 /** @typedef {import('./win-app.js').WEBVSP_APP} WEBVSP_APP */
 
 /**
- * @param {AppState} state
- * @param {Geometry} geometry
+ * Bootstraps the compiled geometry module for the active project.
  */
-export const initWasm = async (state, geometry) => {
-  try {
-    const { default: createGeometryModule } = await import('./wasm/webvsp_cpp.js');
-    state.wasmApi = await createGeometryModule();
+class WEBVSP_WASM_FACTORY {
 
-    const ids = Array.from(state.geometryById.keys());
-    ids.forEach((id) => geometry.updateGeometryMesh(id));
-  } catch(err) {
-    console.error(err);
+  /**
+   * Loads the compiled geometry kernel and updates meshes waiting for the native API.
+   * @param {AppState} state
+   * @param {Geometry} geometry
+   * @returns {Promise<void>}
+   */
+  static async initWasm(state, geometry) {
+    try {
+      const { default: createGeometryModule } = await import('./wasm/webvsp_cpp.js');
+      state.wasmApi = await createGeometryModule();
+
+      const ids = Array.from(state.geometryById.keys());
+      ids.forEach((id) => geometry.updateGeometryMesh(id));
+    } catch(err) {
+      console.error(err);
+    }
   }
-};
+}
+
+export const { initWasm } = WEBVSP_WASM_FACTORY;
 
 /**
  * WebAssembly lifecycle controller exposed through the application graph.
@@ -36,6 +48,7 @@ export class WEBVSP_WASM {
    * @type {WEBVSP_APP}
    */
   app;
+
   /**
    * Shared initialization promise, or null before startup.
    * @type {Promise<void> | null}

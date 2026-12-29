@@ -9,6 +9,7 @@
 import { WEBVSP_SCENE } from './scene.js';
 import { isEditableTarget } from '../helpers.js';
 import { createCrossSectionPanel } from '../ui/cross-section-panel.js';
+
 /** @typedef {import('../win-app.js').WEBVSP_APP} WEBVSP_APP */
 
 /**
@@ -29,6 +30,7 @@ export class WEBVSP_SCENE_MANAGER {
    * @type {WEBVSP_APP}
    */
   app;
+
   /**
    * Three.js scene facade and its camera, rendering, and picking operations.
    * @type {WEBVSP_SCENE}
@@ -49,10 +51,12 @@ export class WEBVSP_SCENE_MANAGER {
     });
     this.scene = scene;
     createCrossSectionPanel(scene);
+
     /**
      * @type {{ x: number; y: number } | null}
      */
     let pointerDownPos = null;
+
     /** @param {MouseEvent | KeyboardEvent} event */
     const fitView = (event) => {
       const selectedId = event.shiftKey ? app.state.activeGeometryId : null;

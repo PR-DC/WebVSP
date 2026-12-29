@@ -40,7 +40,13 @@ struct PosedRig {
   Mat4 waist;
 };
 
-/// Applies joint rotations about the model's rest-pose anatomy.
-PosedRig pose_rig(const Joints& rest, const Pose& pose);
+/**
+ * Transforms the reference joints into the requested body pose.
+ */
+struct SkeletonPose {
+
+  /// Applies joint rotations about the model's rest-pose anatomy.
+  static PosedRig pose_rig(const Joints& rest, const Pose& pose);
+};
 
 }  // namespace webvsp::human

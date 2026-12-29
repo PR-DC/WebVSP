@@ -41,10 +41,16 @@ struct HumanMesh {
   std::vector<std::uint32_t> skeleton_indices;
 };
 
-/// Installs the decoded source arrays once. Returns false when lengths or indices are invalid.
-bool init_human_data(Assets assets);
+/**
+ * Loads anthropometric data and generates the posed human surface and skeleton.
+ */
+struct HumanGenerator {
 
-/// Generates the surface and posed skeleton from the renderer's packed parameters.
-HumanMesh generate_human_mesh(std::span<const float> anthropometric, std::span<const float> pose);
+  /// Installs the decoded source arrays once. Returns false when lengths or indices are invalid.
+  static bool init_human_data(Assets assets);
+
+  /// Generates the surface and posed skeleton from the renderer's packed parameters.
+  static HumanMesh generate_human_mesh(std::span<const float> anthropometric, std::span<const float> pose);
+};
 
 }  // namespace webvsp::human

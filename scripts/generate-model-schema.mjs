@@ -8,13 +8,19 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { WEBVSP_CLI } from '../js/cli.js';
 import * as defaults from '../js/geometry/geometry-defaults.js';
 
-/** Converts the JSON-compatible model typedefs to a portable JSON Schema. */
+/**
+ * Converts the JSON-compatible model typedefs to a portable JSON Schema.
+ */
 class WEBVSP_MODEL_SCHEMA {
 
-  /** Names and source declarations for types reachable from the project root. */
+  /**
+   * Names and source declarations for types reachable from the project root.
+   */
   declarations = new Map();
 
-  /** Static editor defaults used in the property reference. */
+  /**
+   * Static editor defaults used in the property reference.
+   */
   defaultsByType = {
     AirfoilParams: defaults.airfoilDefaults,
     CrossSectionParams: defaults.crossSectionDefaults,
@@ -45,12 +51,15 @@ class WEBVSP_MODEL_SCHEMA {
     GeometryState: { selectedId: 'root' }
   };
 
-  /** Schema objects already visited while resolving references. */
+  /**
+   * Schema objects already visited while resolving references.
+   */
   definitions = {};
 
   /**
    * Builds or checks the checked-in schema used by the CLI and JSON editors.
    * @param {boolean} check Verify the existing file instead of writing it.
+   * @returns {Promise<void>}
    */
   async run(check) {
     for(const name of ['types.js', 'geometry/geometry-types.js', 'ui/geometry-browser-panel.js']) {
@@ -83,7 +92,7 @@ class WEBVSP_MODEL_SCHEMA {
     for(const [file, content] of files) {
       const destination = new URL(file, import.meta.url);
       if(check) {
-        if(await readFile(destination, 'utf8') !== content) {
+        if((await readFile(destination, 'utf8')).replace(/\r\n/g, '\n') !== content) {
           throw new Error(file + ' is out of date. Run npm run build:model-schema.');
         }
       } else {

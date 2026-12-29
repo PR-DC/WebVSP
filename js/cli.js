@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 /**
  * @file WebVSP terminal commands for validation, buildability, previews, analysis, and mesh export.
  * @author Milos Petrasinovic <mpetrasinovic@prdc.rs>
@@ -12,10 +13,14 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-/** Parses project commands and returns their exit status to the host. */
+/**
+ * Parses project commands and returns their exit status to the host.
+ */
 export class WEBVSP_CLI {
 
-  /** Terminal command help. */
+  /**
+   * Terminal command help.
+   */
   static help = [
     'Usage:',
     '  webvsp validate <model.wvsp> [--json] [--out <report.json>]',
@@ -29,7 +34,9 @@ export class WEBVSP_CLI {
     '                 [--scale <output-units-per-unit>] [--out <report.json>]'
   ].join('\n');
 
-  /** Camera axes in the model coordinate system, viewed from the named side. */
+  /**
+   * Camera axes in the model coordinate system, viewed from the named side.
+   */
   static views = Object.freeze({ iso: null, top: 'z', bottom: '-z', front: '-x', rear: 'x', left: 'y', right: '-y' });
 
   /**

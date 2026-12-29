@@ -41,6 +41,7 @@ class Transform {
   }
 
 public:
+
   /**
    * Translates in the local coordinate basis.
    * @param x Local X offset.
@@ -139,211 +140,217 @@ struct BladeSection {
 };
 
 /**
- * Returns a finite packed number or its default.
- * @param v Number to validate.
- * @param fallback Default for nonfinite input.
- * @return Supplied value if finite, otherwise the fallback.
+ * Decodes propeller stations and transforms each blade row into model coordinates.
  */
-float finite(float v, float fallback) {
-  return std::isfinite(v) ? v : fallback;
-}
+struct BladeSampling {
 
-/**
- * Rounds a positive subdivision count and saturates it to the counter's range.
- * @param value Requested subdivision count before rounding.
- * @return Positive bounded subdivision count.
- */
-std::size_t divisions(float value) {
-  const auto rounded = std::fmax(std::round(value), 1.0f);
-  return rounded >= static_cast<float>(std::numeric_limits<std::size_t>::max())
-    ? std::numeric_limits<std::size_t>::max() : static_cast<std::size_t>(rounded);
-}
-
-/**
- * Reads propeller parameter slots without depending on the UI editor.
- * @param values Packed propeller design slots.
- * @return Decoded propeller settings with numeric defaults.
- */
-Propeller read_prop(std::span<const float> values) {
-  const auto get = [&](std::size_t i, float fallback) { return i < values.size() ? values[i] : fallback; };
-  const auto number = [&](std::size_t i, float fallback) { return finite(get(i, fallback), fallback); };
-  const auto radius = get(0, 30) * 0.5f;
-  return {radius, number(2, 0), number(3, 20), number(4, 0), number(6, 0), number(7, 0.5f), number(8, 0.5f),
-    number(9, 0), number(11, 0), number(13, 0), number(17, 0), number(18, 0),
-    {number(15, 0) * radius, number(14, 0.2f) * radius, number(16, 0) * radius},
-    divisions(number(1, 3)), get(10, 0) != 0, get(5, 1) != 0, get(12, 0) != 0};
-}
-
-/**
- * Linearly interpolates a row's coordinates and control values.
- * @param a Value at the start of the row span.
- * @param b Value at the end of the row span.
- * @param t Fraction along the segment from 0 to 1.
- * @return Linear interpolation between the endpoints.
- */
-float mix(float a, float b, float t) { return a + (b - a) * t; }
-
-/**
- * Ensures a closed perimeter using the generator's original tolerance.
- * @param points Mutable section perimeter.
- */
-void close_perimeter(std::vector<Point>& points) {
-  if(std::abs(points.front()[0] - points.back()[0]) > section_epsilon ||
-    std::abs(points.front()[1] - points.back()[1]) > section_epsilon) {
-    points.push_back(points.front());
+  /**
+   * Returns a finite packed number or its default.
+   * @param v Number to validate.
+   * @param fallback Default for nonfinite input.
+   * @return Supplied value if finite, otherwise the fallback.
+   */
+  static float finite(float v, float fallback) {
+    return std::isfinite(v) ? v : fallback;
   }
-}
 
-/**
- * Reparameterizes the perimeter to shift its leading-edge sampling.
- * @param points Input blade section perimeter.
- * @param shift Requested leading-edge shift.
- * @return Perimeter reparameterized around the shifted leading edge.
- */
-std::vector<Point> shift_leading_edge(std::vector<Point> points, float shift) {
-  if(points.size() < 3 || std::abs(shift) < 1.0e-5f) {
-    return points;
+  /**
+   * Rounds a positive subdivision count and saturates it to the counter's range.
+   * @param value Requested subdivision count before rounding.
+   * @return Positive bounded subdivision count.
+   */
+  static std::size_t divisions(float value) {
+    const auto rounded = std::fmax(std::round(value), 1.0f);
+    return rounded >= static_cast<float>(std::numeric_limits<std::size_t>::max())
+      ? std::numeric_limits<std::size_t>::max() : static_cast<std::size_t>(rounded);
   }
-  close_perimeter(points);
-  const auto count = points.size() - 1;
-  shift = std::clamp(shift, -1.9f, 1.9f);
-  std::vector<float> distances(count + 1);
-  for(std::size_t i = 0; i < count; ++i) {
-    const auto& a = points[i];
-    const auto& b = points[(i + 1) % count];
-    const auto dx = b[0] - a[0];
-    const auto dz = b[1] - a[1];
-    distances[i + 1] = distances[i] + std::sqrt(dx * dx + dz * dz);
+
+  /**
+   * Reads propeller parameter slots without depending on the UI editor.
+   * @param values Packed propeller design slots.
+   * @return Decoded propeller settings with numeric defaults.
+   */
+  static Propeller read_prop(std::span<const float> values) {
+    const auto get = [&](std::size_t i, float fallback) { return i < values.size() ? values[i] : fallback; };
+    const auto number = [&](std::size_t i, float fallback) { return BladeSampling::finite(get(i, fallback), fallback); };
+    const auto radius = get(0, 30) * 0.5f;
+    return {radius, number(2, 0), number(3, 20), number(4, 0), number(6, 0), number(7, 0.5f), number(8, 0.5f),
+      number(9, 0), number(11, 0), number(13, 0), number(17, 0), number(18, 0),
+      {number(15, 0) * radius, number(14, 0.2f) * radius, number(16, 0) * radius},
+      BladeSampling::divisions(number(1, 3)), get(10, 0) != 0, get(5, 1) != 0, get(12, 0) != 0};
   }
-  const auto total = distances.back();
-  if(total <= vector_epsilon) {
-    return points;
-  }
-  std::vector<Point> result;
-  result.reserve(count + 1);
-  for(std::size_t i = 0; i < count; ++i) {
-    const auto t = 4.0f * static_cast<float>(i) / count;
-    const auto previous = t <= 2 ? t * (2.0f + shift) / 2 : (2.0f + shift) + (t - 2.0f) * (2.0f - shift) / 2;
-    const auto target = (previous / 4.0f) * total;
-    std::size_t j = 0;
-    while(j + 2 < distances.size() && distances[j + 1] < target) {
-      ++j;
+
+  /**
+   * Linearly interpolates a row's coordinates and control values.
+   * @param a Value at the start of the row span.
+   * @param b Value at the end of the row span.
+   * @param t Fraction along the segment from 0 to 1.
+   * @return Linear interpolation between the endpoints.
+   */
+  static float mix(float a, float b, float t) { return a + (b - a) * t; }
+
+  /**
+   * Ensures a closed perimeter using the generator's original tolerance.
+   * @param points Mutable section perimeter.
+   */
+  static void close_perimeter(std::vector<Point>& points) {
+    if(std::abs(points.front()[0] - points.back()[0]) > section_epsilon ||
+      std::abs(points.front()[1] - points.back()[1]) > section_epsilon) {
+      points.push_back(points.front());
     }
-    const auto fraction = std::clamp((target - distances[j]) / std::max(distances[j + 1] - distances[j], vector_epsilon), 0.0f, 1.0f);
-    const auto& a = points[j];
-    const auto& b = points[(j + 1) % count];
-    result.push_back({mix(a[0], b[0], fraction), mix(a[1], b[1], fraction)});
   }
-  result.push_back(result.front());
-  return result;
-}
 
-/**
- * Reads a blade's packed section and airfoil lists, then gives every perimeter the same point count.
- * @param types Packed profile types in station order.
- * @param controls Packed per-section blade controls.
- * @param shape Packed per-section profile settings.
- * @param files Flattened embedded airfoil points.
- * @param counts Point count for each embedded profile.
- * @param section_count Number of stations or panels described by the supplied arrays.
- * @param chord_divs Requested number of chordwise or perimeter subdivisions.
- * @return Blade stations with compatible normalized perimeters.
- */
-std::vector<BladeSection> read_blade(std::span<const std::uint32_t> types, std::span<const float> controls,
-  std::span<const float> shape, std::span<const float> files, std::span<const std::uint32_t> counts,
-  std::size_t section_count, std::uint32_t chord_divs) {
-  if(section_count > controls.size() / section_stride || section_count > shape.size() / shape_parameter_stride) {
-    return {};
+  /**
+   * Reparameterizes the perimeter to shift its leading-edge sampling.
+   * @param points Input blade section perimeter.
+   * @param shift Requested leading-edge shift.
+   * @return Perimeter reparameterized around the shifted leading edge.
+   */
+  static std::vector<Point> shift_leading_edge(std::vector<Point> points, float shift) {
+    if(points.size() < 3 || std::abs(shift) < 1.0e-5f) {
+      return points;
+    }
+    BladeSampling::close_perimeter(points);
+    const auto count = points.size() - 1;
+    shift = std::clamp(shift, -1.9f, 1.9f);
+    std::vector<float> distances(count + 1);
+    for(std::size_t i = 0; i < count; ++i) {
+      const auto& a = points[i];
+      const auto& b = points[(i + 1) % count];
+      const auto dx = b[0] - a[0];
+      const auto dz = b[1] - a[1];
+      distances[i + 1] = distances[i] + std::sqrt(dx * dx + dz * dz);
+    }
+    const auto total = distances.back();
+    if(total <= vector_epsilon) {
+      return points;
+    }
+    std::vector<Point> result;
+    result.reserve(count + 1);
+    for(std::size_t i = 0; i < count; ++i) {
+      const auto t = 4.0f * static_cast<float>(i) / count;
+      const auto previous = t <= 2 ? t * (2.0f + shift) / 2 : (2.0f + shift) + (t - 2.0f) * (2.0f - shift) / 2;
+      const auto target = (previous / 4.0f) * total;
+      std::size_t j = 0;
+      while(j + 2 < distances.size() && distances[j + 1] < target) {
+        ++j;
+      }
+      const auto fraction = std::clamp((target - distances[j]) / std::max(distances[j + 1] - distances[j], vector_epsilon), 0.0f, 1.0f);
+      const auto& a = points[j];
+      const auto& b = points[(j + 1) % count];
+      result.push_back({BladeSampling::mix(a[0], b[0], fraction), BladeSampling::mix(a[1], b[1], fraction)});
+    }
+    result.push_back(result.front());
+    return result;
   }
-  std::vector<BladeSection> stations;
-  stations.reserve(section_count);
-  std::size_t cursor = 0;
-  float reference = 0;
-  std::size_t samples = 4;
-  for(std::size_t i = 0; i < section_count; ++i) {
-    const auto type = i < types.size() ? types[i] : 0;
-    const auto count = i < counts.size() ? counts[i] : 0;
-    if(count > (files.size() - cursor) / 2) {
+
+  /**
+   * Reads a blade's packed section and airfoil lists, then gives every perimeter the same point count.
+   * @param types Packed profile types in station order.
+   * @param controls Packed per-section blade controls.
+   * @param shape Packed per-section profile settings.
+   * @param files Flattened embedded airfoil points.
+   * @param counts Point count for each embedded profile.
+   * @param section_count Number of stations or panels described by the supplied arrays.
+   * @param chord_divs Requested number of chordwise or perimeter subdivisions.
+   * @return Blade stations with compatible normalized perimeters.
+   */
+  static std::vector<BladeSection> read_blade(std::span<const std::uint32_t> types, std::span<const float> controls,
+    std::span<const float> shape, std::span<const float> files, std::span<const std::uint32_t> counts,
+    std::size_t section_count, std::uint32_t chord_divs) {
+    if(section_count > controls.size() / section_stride || section_count > shape.size() / shape_parameter_stride) {
       return {};
     }
-    auto points = read_section_profile(type, chord_divs, shape.subspan(i * shape_parameter_stride, shape_parameter_stride),
-      files.subspan(cursor, count * 2));
-    cursor += count * 2;
-    if(points.size() < 2) {
+    std::vector<BladeSection> stations;
+    stations.reserve(section_count);
+    std::size_t cursor = 0;
+    float reference = 0;
+    std::size_t samples = 4;
+    for(std::size_t i = 0; i < section_count; ++i) {
+      const auto type = i < types.size() ? types[i] : 0;
+      const auto count = i < counts.size() ? counts[i] : 0;
+      if(count > (files.size() - cursor) / 2) {
+        return {};
+      }
+      auto points = Sections::read_section_profile(type, chord_divs, shape.subspan(i * shape_parameter_stride, shape_parameter_stride),
+        files.subspan(cursor, count * 2));
+      cursor += count * 2;
+      if(points.size() < 2) {
+        return {};
+      }
+      if(i == 0) {
+        reference = Sections::section_area(points);
+      }
+      auto perimeter = Sections::align_chord(std::move(points), reference);
+      BladeSampling::close_perimeter(perimeter);
+      samples = std::max(samples, perimeter.size());
+      const auto p = controls.subspan(i * section_stride, section_stride);
+      if(!MeshDimensions::positive_dimension(p[5])) {
+        return {};
+      }
+      stations.push_back({std::clamp(p[0], 0.0f, 1.0f), BladeSampling::finite(p[2], 0), BladeSampling::finite(p[3], 0), BladeSampling::finite(p[4], 0),
+        p[5], BladeSampling::finite(p[6], 0), BladeSampling::divisions(p[1]), type == 1, std::move(perimeter), type});
+    }
+    if(cursor != files.size()) {
       return {};
     }
-    if(i == 0) {
-      reference = section_area(points);
+    std::stable_sort(stations.begin(), stations.end(), [](const BladeSection& a, const BladeSection& b) {
+      return !std::isnan(a.radius) && (std::isnan(b.radius) || a.radius < b.radius);
+    });
+    for(auto& station : stations) {
+      // Keep the established arc-length sampling for smooth blade profiles. The
+      // shared structural policy is required only for families whose corners or
+      // line/arc junctions are mandatory correspondence nodes.
+      const auto policy = Sections::section_node_policy(station.type);
+      const auto structural = policy == SectionNodePolicy::structural
+        || policy == SectionNodePolicy::symmetric_structural;
+      station.perimeter = Sections::resample_section(std::move(station.perimeter), samples,
+        structural ? policy : SectionNodePolicy::none);
     }
-    auto perimeter = align_chord(std::move(points), reference);
-    close_perimeter(perimeter);
-    samples = std::max(samples, perimeter.size());
-    const auto p = controls.subspan(i * section_stride, section_stride);
-    if(!positive_dimension(p[5])) {
-      return {};
-    }
-    stations.push_back({std::clamp(p[0], 0.0f, 1.0f), finite(p[2], 0), finite(p[3], 0), finite(p[4], 0),
-      p[5], finite(p[6], 0), divisions(p[1]), type == 1, std::move(perimeter), type});
+    return stations;
   }
-  if(cursor != files.size()) {
-    return {};
-  }
-  std::stable_sort(stations.begin(), stations.end(), [](const BladeSection& a, const BladeSection& b) {
-    return !std::isnan(a.radius) && (std::isnan(b.radius) || a.radius < b.radius);
-  });
-  for(auto& station : stations) {
-    // Keep the established arc-length sampling for smooth blade profiles. The
-    // shared structural policy is required only for families whose corners or
-    // line/arc junctions are mandatory correspondence nodes.
-    const auto policy = section_node_policy(station.type);
-    const auto structural = policy == SectionNodePolicy::structural
-      || policy == SectionNodePolicy::symmetric_structural;
-    station.perimeter = resample_section(std::move(station.perimeter), samples,
-      structural ? policy : SectionNodePolicy::none);
-  }
-  return stations;
-}
 
-/**
- * Samples a blade row with its section transform and thickness distribution.
- * @param a Inboard blade section.
- * @param b Outboard blade section.
- * @param t Fraction along the segment from 0 to 1.
- * @param thickness Thickness scale for the row.
- * @param circular Whether to treat the perimeter as circular.
- * @return Transformed perimeter points at the requested blade station.
- */
-std::vector<Point> blade_row(const BladeSection& a, const BladeSection& b, float t, float thickness, bool circular) {
-  std::vector<Point> row;
-  row.reserve(a.perimeter.size());
-  for(std::size_t i = 0; i < a.perimeter.size(); ++i) {
-    row.push_back({mix(a.perimeter[i][0], b.perimeter[i][0], t), mix(a.perimeter[i][1], b.perimeter[i][1], t)});
-  }
-  if(!circular) {
-    const auto [lo, hi] = std::minmax_element(row.begin(), row.end(), [](Point a, Point b) { return a[1] < b[1]; });
-    const auto current = std::abs((*hi)[1] - (*lo)[1]);
-    const auto factor = current > vector_epsilon ? thickness / current : 1.0f;
+  /**
+   * Samples a blade row with its section transform and thickness distribution.
+   * @param a Inboard blade section.
+   * @param b Outboard blade section.
+   * @param t Fraction along the segment from 0 to 1.
+   * @param thickness Thickness scale for the row.
+   * @param circular Whether to treat the perimeter as circular.
+   * @return Transformed perimeter points at the requested blade station.
+   */
+  static std::vector<Point> blade_row(const BladeSection& a, const BladeSection& b, float t, float thickness, bool circular) {
+    std::vector<Point> row;
+    row.reserve(a.perimeter.size());
+    for(std::size_t i = 0; i < a.perimeter.size(); ++i) {
+      row.push_back({BladeSampling::mix(a.perimeter[i][0], b.perimeter[i][0], t), BladeSampling::mix(a.perimeter[i][1], b.perimeter[i][1], t)});
+    }
+    if(!circular) {
+      const auto [lo, hi] = std::minmax_element(row.begin(), row.end(), [](Point a, Point b) { return a[1] < b[1]; });
+      const auto current = std::abs((*hi)[1] - (*lo)[1]);
+      const auto factor = current > vector_epsilon ? thickness / current : 1.0f;
+      for(auto& point : row) {
+        point[1] *= factor;
+      }
+    }
+    const auto dx = BladeSampling::mix(a.dx, b.dx, t);
+    const auto dy = BladeSampling::mix(a.dy, b.dy, t);
+    const auto theta = BladeSampling::mix(a.angle, b.angle, t) * radians_per_degree;
+    const auto scale = std::lerp(a.scale, b.scale, t);
+    const auto c = std::cos(theta);
+    const auto s = std::sin(theta);
     for(auto& point : row) {
-      point[1] *= factor;
+      const auto x = point[0] * scale;
+      const auto z = point[1] * scale;
+      point = {x * c - z * s + dx, x * s + z * c + dy};
     }
+    const auto shift = BladeSampling::mix(a.shift, b.shift, t);
+    if(std::abs(shift) > 1.0e-5f) {
+      return BladeSampling::shift_leading_edge(std::move(row), shift);
+    }
+    return row;
   }
-  const auto dx = mix(a.dx, b.dx, t);
-  const auto dy = mix(a.dy, b.dy, t);
-  const auto theta = mix(a.angle, b.angle, t) * radians_per_degree;
-  const auto scale = std::lerp(a.scale, b.scale, t);
-  const auto c = std::cos(theta);
-  const auto s = std::sin(theta);
-  for(auto& point : row) {
-    const auto x = point[0] * scale;
-    const auto z = point[1] * scale;
-    point = {x * c - z * s + dx, x * s + z * c + dy};
-  }
-  const auto shift = mix(a.shift, b.shift, t);
-  if(std::abs(shift) > 1.0e-5f) {
-    return shift_leading_edge(std::move(row), shift);
-  }
-  return row;
-}
+};
 
 }  // namespace
 
@@ -362,7 +369,7 @@ std::vector<Point> blade_row(const BladeSection& a, const BladeSection& b, float
  * @param parameters Packed propeller design controls.
  * @return Combined indexed propeller mesh.
  */
-Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const float> controls, std::span<const float> shape,
+Mesh Geometry::generate_propeller(std::span<const std::uint32_t> types, std::span<const float> controls, std::span<const float> shape,
   std::span<const float> files, std::span<const std::uint32_t> counts, std::uint32_t section_count, std::uint32_t chord_divs,
   std::span<const std::uint32_t> curve_types, std::span<const std::uint32_t> curve_counts,
   std::span<const float> curve_points, std::span<const float> parameters) {
@@ -389,14 +396,14 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
     return {};
   }
 
-  const auto prop = read_prop(parameters);
-  if(!positive_dimension(prop.radius)) {
+  const auto prop = BladeSampling::read_prop(parameters);
+  if(!MeshDimensions::positive_dimension(prop.radius)) {
     return {};
   }
   const auto rev = prop.reverse ? -1.0f : 1.0f;
   Mesh result;
   if(prop.mode <= 1.0f) {
-    const auto blade = read_blade(types, controls, shape, files, counts, std::max(section_count, 2u), chord_divs);
+    const auto blade = BladeSampling::read_blade(types, controls, shape, files, counts, std::max(section_count, 2u), chord_divs);
     if(blade.size() < 2) {
       return {};
     }
@@ -436,11 +443,11 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
     for(std::size_t i = 0; i + 1 < blade.size(); ++i) {
       const auto& a = blade[i];
       const auto& b = blade[i + 1];
-      const auto from = section_corners(a.type, a.perimeter);
-      const auto to = section_corners(b.type, b.perimeter);
+      const auto from = Sections::section_corners(a.type, a.perimeter);
+      const auto to = Sections::section_corners(b.type, b.perimeter);
       for(std::size_t step = i == 0 ? 0 : 1; step <= a.divisions; ++step) {
         const auto t = static_cast<float>(step) / a.divisions;
-        const auto r = std::clamp(mix(a.radius, b.radius, t), first, last);
+        const auto r = std::clamp(BladeSampling::mix(a.radius, b.radius, t), first, last);
         const auto chord = curves[0].evaluate(r) * prop.radius;
         const auto twist = curves[1].evaluate(r);
         const auto rake = curves[2].evaluate(r) * prop.radius;
@@ -464,11 +471,11 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
         position.translate(rake, 0, rev * skew);
         position.rotate(2, z_rotate);
         position.translate(0, 0, rev * chord * (0.5f - prop.construction));
-        const auto perimeter = blade_row(a, b, t, thickness, circular);
+        const auto perimeter = BladeSampling::blade_row(a, b, t, thickness, circular);
         const auto start = static_cast<std::uint32_t>(base.size());
-        if(std::abs(mix(a.shift, b.shift, t)) > 1.0e-5f) {
+        if(std::abs(BladeSampling::mix(a.shift, b.shift, t)) > 1.0e-5f) {
           // A leading-edge shift resamples the row, changing its corner indices.
-          creases.add_row(start, section_corners(t == 1 ? b.type : a.type, perimeter));
+          creases.add_row(start, Sections::section_corners(t == 1 ? b.type : a.type, perimeter));
         } else {
           creases.add_row(start, from, to, t);
         }
@@ -494,16 +501,16 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
       const auto offset = static_cast<std::uint32_t>(result.positions.size() / 3);
       for(const auto point : base) {
         const auto v = azimuth.point(rigid.point(point));
-        append(result.positions, {v.x, v.y, v.z});
+        Geometry::append(result.positions, {v.x, v.y, v.z});
       }
       for(std::uint32_t row = 1; row < rows; ++row) {
         for(std::uint32_t i = 0; i + 1 < columns; ++i) {
           const auto a = offset + (row - 1) * static_cast<std::uint32_t>(columns) + i;
           const auto b = a + static_cast<std::uint32_t>(columns);
           if(prop.reverse) {
-            append(result.indices, {a, b + 1, b, a, a + 1, b + 1});
+            Geometry::append(result.indices, {a, b + 1, b, a, a + 1, b + 1});
           } else {
-            append(result.indices, {a, b, b + 1, a, b + 1, a + 1});
+            Geometry::append(result.indices, {a, b, b + 1, a, b + 1, a + 1});
           }
         }
       }
@@ -512,7 +519,7 @@ Mesh generate_propeller(std::span<const std::uint32_t> types, std::span<const fl
     creases.split(result, static_cast<std::uint32_t>(columns), prop.blades);
   }
   if(prop.mode >= 1.0f) {
-    const auto disk = generate_disk_mesh(prop.radius * 2.0f);
+    const auto disk = Geometry::generate_disk_mesh(prop.radius * 2.0f);
     const auto offset = static_cast<std::uint32_t>(result.positions.size() / 3);
     result.positions.insert(result.positions.end(), disk.positions.begin(), disk.positions.end());
     for(const auto index : disk.indices) {

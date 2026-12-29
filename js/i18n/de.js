@@ -9,6 +9,17 @@
 
 export const de = {
   'app.title': 'WebVSP',
+  'solver.white': 'Weißer Ergebnishintergrund',
+  'solver.model': 'Geometrie',
+  'solver.results': 'Ergebnisse',
+  'solver.displacement': 'Verschiebung',
+  'solver.stress': 'Spannung',
+  'solver.strain': 'Dehnung',
+  'solver.component': 'Komponente',
+  'solver.scale': 'Verformungsfaktor',
+  'solver.edges': 'Elementkanten',
+  'solver.ply': 'Lage',
+  'solver.error': 'Ungültige, nicht unterstützte oder unpassende Daten',
   'button.crossSection': 'Querschnitt',
   'button.transformGizmo': 'Verschieben/Drehen-Gizmo',
   'button.flipSection': 'Verbleibende Seite spiegeln',

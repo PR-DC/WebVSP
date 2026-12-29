@@ -20,44 +20,51 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
  */
 
 /**
- * @param {OutlineOptions} options
+ * Configures selection highlighting in the postprocessing pipeline.
  */
-export const createSceneOutline = (options) => {
-  const { scene, renderer } = options;
+class WEBVSP_SCENE_OUTLINE {
 
-  // Section caps use stencil masking while the scene is rendered through both
-  // post-processing composers, so each off-screen target needs its own stencil buffer.
-  const createRenderTarget = () => new THREE.WebGLRenderTarget(1, 1, {
-    stencilBuffer: true
-  });
-  const composer = new EffectComposer(renderer, createRenderTarget());
-  const renderPass = new RenderPass(scene, options.getCamera());
-  composer.addPass(renderPass);
-  const outlinePass = new OutlinePass(new THREE.Vector2(1, 1), scene, options.getCamera());
-  outlinePass.visibleEdgeColor.set('#ffffff');
-  outlinePass.hiddenEdgeColor.set('#ffffff');
-  outlinePass.edgeStrength = 3;
-  outlinePass.edgeThickness = 1;
-  outlinePass.edgeGlow = 0;
-  outlinePass.selectedObjects = [];
-  outlinePass.enabled = false;
-  const edgeCompositeShader = {
-    uniforms: {
-      tDiffuse: { value: null },
-      tEdge1: { value: null },
-      tEdge2: { value: null },
-      edgeColor: { value: new THREE.Color(0xffffff) },
-      strength: { value: 1.0 },
-      glow: { value: 1.0 }
-    },
-    vertexShader: `
+  /**
+   * Creates the outline pass that highlights the selected geometry.
+   * @param {OutlineOptions} options
+   * @returns {object}
+   */
+  static createSceneOutline(options) {
+    const { scene, renderer } = options;
+
+    // Section caps use stencil masking while the scene is rendered through both
+    // post-processing composers, so each off-screen target needs its own stencil buffer.
+    const createRenderTarget = () => new THREE.WebGLRenderTarget(1, 1, {
+      stencilBuffer: true
+    });
+    const composer = new EffectComposer(renderer, createRenderTarget());
+    const renderPass = new RenderPass(scene, options.getCamera());
+    composer.addPass(renderPass);
+    const outlinePass = new OutlinePass(new THREE.Vector2(1, 1), scene, options.getCamera());
+    outlinePass.visibleEdgeColor.set('#ffffff');
+    outlinePass.hiddenEdgeColor.set('#ffffff');
+    outlinePass.edgeStrength = 3;
+    outlinePass.edgeThickness = 1;
+    outlinePass.edgeGlow = 0;
+    outlinePass.selectedObjects = [];
+    outlinePass.enabled = false;
+    const edgeCompositeShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+        tEdge1: { value: null },
+        tEdge2: { value: null },
+        edgeColor: { value: new THREE.Color(0xffffff) },
+        strength: { value: 1.0 },
+        glow: { value: 1.0 }
+      },
+      vertexShader: `
       varying vec2 vUv;
       void main() {
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
-    fragmentShader: `
+      fragmentShader: `
       uniform sampler2D tDiffuse;
       uniform sampler2D tEdge1;
       uniform sampler2D tEdge2;
@@ -76,31 +83,34 @@ export const createSceneOutline = (options) => {
         gl_FragColor = vec4(mixed, baseColor.a);
       }
     `
-  };
-  const edgeCompositePass = new ShaderPass(edgeCompositeShader);
-  composer.addPass(edgeCompositePass);
+    };
+    const edgeCompositePass = new ShaderPass(edgeCompositeShader);
+    composer.addPass(edgeCompositePass);
 
-  const outlineComposer = new EffectComposer(renderer, createRenderTarget());
-  const outlineRenderPass = new RenderPass(scene, options.getCamera());
-  outlineComposer.addPass(outlineRenderPass);
-  const outlinePassLight = new OutlinePass(new THREE.Vector2(1, 1), scene, options.getCamera());
-  outlinePassLight.visibleEdgeColor.set('#ffffff');
-  outlinePassLight.hiddenEdgeColor.set('#ffffff');
-  outlinePassLight.edgeStrength = 1;
-  outlinePassLight.edgeThickness = 1;
-  outlinePassLight.edgeGlow = 0;
-  outlinePassLight.selectedObjects = [];
-  outlineComposer.addPass(outlinePassLight);
-  const outlineLightData = outlinePassLight;
+    const outlineComposer = new EffectComposer(renderer, createRenderTarget());
+    const outlineRenderPass = new RenderPass(scene, options.getCamera());
+    outlineComposer.addPass(outlineRenderPass);
+    const outlinePassLight = new OutlinePass(new THREE.Vector2(1, 1), scene, options.getCamera());
+    outlinePassLight.visibleEdgeColor.set('#ffffff');
+    outlinePassLight.hiddenEdgeColor.set('#ffffff');
+    outlinePassLight.edgeStrength = 1;
+    outlinePassLight.edgeThickness = 1;
+    outlinePassLight.edgeGlow = 0;
+    outlinePassLight.selectedObjects = [];
+    outlineComposer.addPass(outlinePassLight);
+    const outlineLightData = outlinePassLight;
 
-  return {
-    composer,
-    renderPass,
-    outlineComposer,
-    outlineRenderPass,
-    outlinePass,
-    outlinePassLight,
-    outlineLightData,
-    edgeCompositePass
-  };
-};
+    return {
+      composer,
+      renderPass,
+      outlineComposer,
+      outlineRenderPass,
+      outlinePass,
+      outlinePassLight,
+      outlineLightData,
+      edgeCompositePass
+    };
+  }
+}
+
+export const { createSceneOutline } = WEBVSP_SCENE_OUTLINE;

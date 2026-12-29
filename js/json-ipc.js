@@ -8,8 +8,11 @@
 
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
+
 /** @typedef {import('node:net').Server} Server */
+
 /** @typedef {import('node:net').Socket} Socket */
+
 /** @typedef {import('electron').BrowserWindow} BrowserWindow */
 
 /**
@@ -57,41 +60,50 @@ export class WEBVSP_JSON_IPC_SERVER {
    * @type {JsonIpcApp}
    */
   app;
+
   /**
    * Per-process credential used to authorize local automation clients.
    */
   token = randomUUID();
+
   /**
    * Connected automation clients.
    */
   sockets = new Map();
+
   /**
    * Connected clients that completed authentication.
    */
   authenticated_sockets = new WeakSet();
+
   /**
    * Unprocessed message fragments keyed by client connection.
    */
   socket_buffers = new Map();
+
   /**
    * Requests waiting for results from the renderer.
    */
   pending_evaluations = new Map();
+
   /**
    * Loopback automation server, or null when stopped.
    * @type {Server | null}
    */
   server = null;
+
   /**
    * Active loopback server port, or null before listening.
    * @type {number | null}
    */
   port = null;
+
   /**
    * Shared initialization promise, or null before startup.
    * @type {Promise<number> | null}
    */
   ready = null;
+
   /**
    * Whether the desktop renderer can receive requests.
    */
@@ -124,6 +136,7 @@ export class WEBVSP_JSON_IPC_SERVER {
   listen(port) {
     return new Promise((resolve, reject) => {
       const server = createServer((socket) => this.onConnection(socket));
+
       /**
        * @param {NodeJS.ErrnoException} error
        */
@@ -150,6 +163,7 @@ export class WEBVSP_JSON_IPC_SERVER {
   /**
    * Registers handlers for one JSON IPC client socket.
    * @param {Socket} socket Connected TCP socket.
+   * @returns {void}
    */
   onConnection(socket) {
     this.socket_buffers.set(socket, '');
@@ -163,6 +177,7 @@ export class WEBVSP_JSON_IPC_SERVER {
    * Parses complete newline-delimited messages from a socket buffer.
    * @param {Socket} socket Source TCP socket.
    * @param {string | Buffer} data Incoming UTF-8 data.
+   * @returns {void}
    */
   onData(socket, data) {
     const buffered = `${this.socket_buffers.get(socket) ?? ''}${data.toString()}`;
@@ -184,6 +199,7 @@ export class WEBVSP_JSON_IPC_SERVER {
    * Routes authenticated registration and live-app evaluation messages.
    * @param {Socket} socket Source TCP socket.
    * @param {JsonIpcMessage} message Parsed JSON IPC message.
+   * @returns {void}
    */
   parseMessage(socket, message) {
     if(message.destination === 'ServerIPC' && message.action === 'register') {
@@ -205,6 +221,7 @@ export class WEBVSP_JSON_IPC_SERVER {
    * Authenticates and registers a named JSON IPC socket.
    * @param {Socket} socket Source TCP socket.
    * @param {unknown} data Registration payload containing name and token.
+   * @returns {void}
    */
   registerSocket(socket, data) {
     const registration = data;
@@ -224,6 +241,7 @@ export class WEBVSP_JSON_IPC_SERVER {
    * Validates and queues one renderer evaluation request.
    * @param {Socket} socket Requesting TCP socket.
    * @param {unknown} data Evaluation payload or source string.
+   * @returns {void}
    */
   queueEvaluation(socket, data) {
     const request = data;
@@ -249,6 +267,7 @@ export class WEBVSP_JSON_IPC_SERVER {
   /**
    * Marks the renderer as able to receive evaluation messages.
    * @param {boolean} ready Whether the renderer has completed loading.
+   * @returns {void}
    */
   setRendererReady(ready) {
     this.renderer_ready = ready;
@@ -263,6 +282,7 @@ export class WEBVSP_JSON_IPC_SERVER {
 
   /**
    * Sends unsent evaluations to the live renderer application.
+   * @returns {void}
    */
   flushEvaluations() {
     if(!this.renderer_ready || !this.app.win || this.app.win.isDestroyed()) {
@@ -279,6 +299,7 @@ export class WEBVSP_JSON_IPC_SERVER {
   /**
    * Returns one renderer evaluation result to its requesting socket.
    * @param {JsonIpcEvaluationResult} result Correlated renderer result.
+   * @returns {void}
    */
   completeEvaluation(result) {
     const pending = this.pending_evaluations.get(result.id);
@@ -319,6 +340,7 @@ export class WEBVSP_JSON_IPC_SERVER {
   /**
    * Returns public connection information and optionally its capability token.
    * @param includeToken Whether the result should include the secret token.
+   * @returns {object}
    */
   getInfo(includeToken = false) {
     return {
@@ -335,6 +357,7 @@ export class WEBVSP_JSON_IPC_SERVER {
    * @param {Socket} socket Destination socket.
    * @param {string} action Message action.
    * @param {unknown} [data] Message payload.
+   * @returns {void}
    */
   write(socket, action, data) {
     if(!socket.destroyed) {
@@ -345,6 +368,7 @@ export class WEBVSP_JSON_IPC_SERVER {
   /**
    * Removes socket registrations and pending requests after disconnect.
    * @param {Socket} socket Closed TCP socket.
+   * @returns {void}
    */
   onSocketClosed(socket) {
     this.socket_buffers.delete(socket);
@@ -363,6 +387,7 @@ export class WEBVSP_JSON_IPC_SERVER {
 
   /**
    * Closes all sockets and stops the JSON IPC server.
+   * @returns {void}
    */
   close() {
     this.pending_evaluations.forEach((pending) => clearTimeout(pending.timeout));

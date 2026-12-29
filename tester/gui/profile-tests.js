@@ -41,24 +41,46 @@ const configurations = [
   ['rocket-body', 'xsec', 'xsec', 'getRocketBodyXSecState', (section) => section.shape]
 ];
 
-const toggle = (gui, selector, readValue) => {
-  const initial = readValue();
-  gui.click(selector);
-  gui.equal(readValue(), !initial, selector + ' committed value');
-  gui.click(selector);
-  gui.equal(readValue(), initial, selector + ' restored value');
-};
+/**
+ * Exercises family-specific airfoil and cross-section controls.
+ */
+class WEBVSP_PROFILE_TESTS {
 
-const exerciseCst = async (gui, prefix, read) => {
-  for(const [side, key] of [['upper', 'Upper'], ['lower', 'Lower']]) {
-    const degree = read()['cstDegree' + key];
-    await gui.editPair(prefix + 'cst-degree-' + side, degree - 1, degree, () => read()['cstDegree' + key]);
-    gui.equal(read()['cst' + key].length, degree + 1, 'CST coefficient count');
-    for(let i = 0; i <= degree; i += 1) {
-      await gui.varyPair(prefix + 'cst-' + side + '-' + i, () => read()['cst' + key][i]);
+  /**
+   * Changes a rendered checkbox and verifies its resulting state.
+   * @param {import('./gui.js').WEBVSP_GUI} gui
+   * @param {string} selector
+   * @param {Function} readValue
+   * @returns {void}
+   */
+  static toggle(gui, selector, readValue) {
+    const initial = readValue();
+    gui.click(selector);
+    gui.equal(readValue(), !initial, selector + ' committed value');
+    gui.click(selector);
+    gui.equal(readValue(), initial, selector + ' restored value');
+  }
+
+  /**
+   * Exercises the CST coefficient controls through the airfoil editor.
+   * @param {import('./gui.js').WEBVSP_GUI} gui
+   * @param {string} prefix
+   * @param {Function} read
+   * @returns {Promise<void>}
+   */
+  static async exerciseCst(gui, prefix, read) {
+    for(const [side, key] of [['upper', 'Upper'], ['lower', 'Lower']]) {
+      const degree = read()['cstDegree' + key];
+      await gui.editPair(prefix + 'cst-degree-' + side, degree - 1, degree, () => read()['cstDegree' + key]);
+      gui.equal(read()['cst' + key].length, degree + 1, 'CST coefficient count');
+      for(let i = 0; i <= degree; i += 1) {
+        await gui.varyPair(prefix + 'cst-' + side + '-' + i, () => read()['cst' + key][i]);
+      }
     }
   }
-};
+}
+
+const { toggle, exerciseCst } = WEBVSP_PROFILE_TESTS;
 
 export const profileTests = configurations.map(([type, tab, control, stateReader, getProfile]) => [
   'Edit ' + type + ' profile controls for every offered family',

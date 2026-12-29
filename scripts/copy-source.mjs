@@ -7,12 +7,15 @@
 import { copyFile, mkdir, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-/** Stages the application modules in the appropriate distribution directory. */
+/**
+ * Stages the application modules in the appropriate distribution directory.
+ */
 class WEBVSP_SOURCE_BUILD {
 
   /**
    * Copies the requested application's JavaScript sources.
    * @param {string} target Distribution target.
+   * @returns {Promise<void>}
    */
   async run(target) {
     const mainFiles = ['cli.js', 'json-ipc.js', 'main.js', 'preload.js', 'preview.js', 'project-validation.js'];
@@ -33,6 +36,8 @@ class WEBVSP_SOURCE_BUILD {
    * Copies JavaScript modules recursively, preserving module-relative imports.
    * @param {string} source Source directory.
    * @param {string} destination Distribution directory.
+   * @param {Set<string>} [excludedFiles=new Set()]
+   * @returns {Promise<void>}
    */
   async copyModules(source, destination, excludedFiles = new Set()) {
     const entries = await readdir(source, { withFileTypes: true });

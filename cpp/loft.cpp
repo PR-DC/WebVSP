@@ -20,17 +20,23 @@ constexpr auto radians = std::numbers::pi_v<float> / 180.0f;
 constexpr std::uint32_t radial_segments = 32;
 
 /**
- * Connects two vertex rows into a triangle strip with consistent winding.
- * @param mesh Mesh receiving the triangle indices.
- * @param a Vertex index of the first row.
- * @param b Vertex index of the second row.
- * @param columns Number of vertices per row.
+ * Connects successive vertex rings using the loft winding convention.
  */
-void connect_rows(Mesh& mesh, std::uint32_t a, std::uint32_t b, std::uint32_t columns) {
-  for(std::uint32_t i = 0; i + 1 < columns; ++i) {
-    append(mesh.indices, {a + i, b + i, b + i + 1, a + i, b + i + 1, a + i + 1});
+struct LoftTopology {
+
+  /**
+   * Connects two vertex rows into a triangle strip with consistent winding.
+   * @param mesh Mesh receiving the triangle indices.
+   * @param a Vertex index of the first row.
+   * @param b Vertex index of the second row.
+   * @param columns Number of vertices per row.
+   */
+  static void connect_rows(Mesh& mesh, std::uint32_t a, std::uint32_t b, std::uint32_t columns) {
+    for(std::uint32_t i = 0; i + 1 < columns; ++i) {
+      Geometry::append(mesh.indices, {a + i, b + i, b + i + 1, a + i, b + i + 1, a + i + 1});
+    }
   }
-}
+};
 
 }  // namespace
 
@@ -48,7 +54,7 @@ void connect_rows(Mesh& mesh, std::uint32_t a, std::uint32_t b, std::uint32_t co
  * @param solid Whether to close the root and tip profiles.
  * @return Indexed wing mesh with connected spanwise rows.
  */
-Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const float> shape,
+Mesh Sections::generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const float> shape,
   std::span<const float> file_points, std::span<const std::uint32_t> file_counts,
   std::uint32_t airfoil_count, std::uint32_t chord_divs, std::span<const float> sections,
   std::uint32_t section_count, std::span<const std::uint32_t> span_divs, bool solid) {
@@ -69,7 +75,7 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
     }
     const auto parameters = i < shape.size() / shape_parameter_stride
       ? shape.subspan(i * shape_parameter_stride, shape_parameter_stride) : std::span<const float>{};
-    auto profile = read_section_profile(type, chord_divs, parameters, file_points.subspan(cursor, count * 2));
+    auto profile = Sections::read_section_profile(type, chord_divs, parameters, file_points.subspan(cursor, count * 2));
     if(profile.size() < 2) {
       return Mesh{};
     }
@@ -80,19 +86,19 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
     return Mesh{};
   }
 
-  const auto reference = section_area(profiles.front());
+  const auto reference = Sections::section_area(profiles.front());
   std::size_t columns = 4;
   for(auto& profile : profiles) {
-    profile = align_chord(std::move(profile), reference);
+    profile = Sections::align_chord(std::move(profile), reference);
     columns = std::max(columns, profile.size());
   }
   std::vector<SectionCorners> corners;
   LoftCreases creases;
   for(std::size_t i = 0; i < profiles.size(); ++i) {
     const auto type = i < types.size() ? types[i] : 0;
-    profiles[i] = resample_section(std::move(profiles[i]), columns,
-      section_node_policy(type));
-    corners.push_back(section_corners(type, profiles[i]));
+    profiles[i] = Sections::resample_section(std::move(profiles[i]), columns,
+      Sections::section_node_policy(type));
+    corners.push_back(Sections::section_corners(type, profiles[i]));
   }
   std::vector<std::uint32_t> subdivisions;
   subdivisions.reserve(panel_count);
@@ -137,7 +143,7 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
         const auto z = root_z + (tz * tip_chord - root_z) * t;
         const auto rotated_x = x * twist_cos + z * twist_sin;
         const auto rotated_z = -x * twist_sin + z * twist_cos;
-        append(mesh.positions, {rotated_x + pivot + sweep * y + x_offset, y_offset + y, rotated_z + dihedral * y + z_offset});
+        Geometry::append(mesh.positions, {rotated_x + pivot + sweep * y + x_offset, y_offset + y, rotated_z + dihedral * y + z_offset});
       }
     }
     x_offset += sweep * span;
@@ -146,7 +152,7 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
   }
   const auto count = static_cast<std::uint32_t>(columns);
   for(std::uint32_t row = 1; row < rows; ++row) {
-    connect_rows(mesh, (row - 1) * count, row * count, count);
+    LoftTopology::connect_rows(mesh, (row - 1) * count, row * count, count);
   }
   mesh.loft_vertex_count = static_cast<std::uint32_t>(mesh.positions.size() / 3);
   creases.split(mesh, count);
@@ -155,10 +161,10 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
     // traversal needs the opposite winding for the skin and both caps.
     const bool reverse_root = reference < 0;
     if(reverse_root) {
-      reverse_winding(mesh);
+      Geometry::reverse_winding(mesh);
     }
-    append_planar_cap(mesh, 0, count, reverse_root);
-    append_planar_cap(mesh, static_cast<std::uint32_t>((rows - 1) * columns), count, !reverse_root);
+    Geometry::append_planar_cap(mesh, 0, count, reverse_root);
+    Geometry::append_planar_cap(mesh, static_cast<std::uint32_t>((rows - 1) * columns), count, !reverse_root);
   }
   return mesh;
 }
@@ -176,17 +182,17 @@ Mesh generate_wing_mesh(std::span<const std::uint32_t> types, std::span<const fl
  * @param angle Rotation of the input profile in its plane before the revolution, in degrees.
  * @return Indexed surface of the full revolution.
  */
-Mesh generate_body_of_revolution(std::uint32_t type, std::span<const float> shape,
+Mesh Sections::generate_body_of_revolution(std::uint32_t type, std::span<const float> shape,
   std::span<const float> file_points, std::uint32_t file_count, std::uint32_t chord_divs,
   float width, float height, float diameter, float angle) {
   if(!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(diameter) || !std::isfinite(angle)
     || file_points.size() % 2 != 0 || file_points.size() / 2 != file_count) {
     return Mesh{};
   }
-  auto points = read_section_profile(type, chord_divs, shape, file_points);
-  auto profile = align_anisotropic(std::move(points));
-  const auto closed = profile.size() > 2 && same_point(profile.front(), profile.back());
-  const auto corners = section_corners(type, profile, closed);
+  auto points = Sections::read_section_profile(type, chord_divs, shape, file_points);
+  auto profile = Sections::align_anisotropic(std::move(points));
+  const auto closed = profile.size() > 2 && Sections::same_point(profile.front(), profile.back());
+  const auto corners = Sections::section_corners(type, profile, closed);
   if(closed) {
     profile.pop_back();
   }
@@ -215,15 +221,15 @@ Mesh generate_body_of_revolution(std::uint32_t type, std::span<const float> shap
     const auto radial = x * sine + y * cosine + radius;
     for(std::uint32_t i = 0; i <= radial_segments; ++i) {
       const auto theta = (std::numbers::pi_v<float> * 2.0f) * (static_cast<float>(i) / radial_segments);
-      append(mesh.positions, {axial, radial * std::cos(theta), radial * std::sin(theta)});
+      Geometry::append(mesh.positions, {axial, radial * std::cos(theta), radial * std::sin(theta)});
     }
   }
   for(std::uint32_t i = 0; i < segments; ++i) {
     const auto next = static_cast<std::uint32_t>((i + 1) % profile.size());
     // Each profile corner sweeps out an entire crease circle.
     const auto start = std::binary_search(corners.begin(), corners.end(), i)
-      ? copy_vertices(mesh, i * columns, columns) : i * columns;
-    connect_rows(mesh, start, next * columns, columns);
+      ? Sections::copy_vertices(mesh, i * columns, columns) : i * columns;
+    LoftTopology::connect_rows(mesh, start, next * columns, columns);
   }
   return mesh;
 }

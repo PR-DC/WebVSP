@@ -7,16 +7,20 @@
  */
 
 /** @typedef {typeof import('three')} THREE */
+
 /** @typedef {import('./ui/geometry-browser-panel.js').GeometryState} GeometryState */
+
 /** @typedef {import('./geometry/geometry-types.js').GeometryType} GeometryType */
 
 /**
  * Geometry display style. Solid draws filled surfaces, wireframe draws tessellation edges, and shaded-wire draws both.
  * @typedef {'solid' | 'wireframe' | 'shaded-wire'} DisplayMode
  */
+
 /**
  * @typedef {'perspective' | 'orthographic'} CameraMode
  */
+
 /**
  * @typedef {'dark' | 'light'} ThemeName
  */
@@ -491,14 +495,17 @@
  * Display units for stature and other lengths in the human editor.
  * @typedef {'mm' | 'cm' | 'm' | 'in' | 'ft' | 'yd'} HumanLengthUnit
  */
+
 /**
  * Display units for mass in the human editor.
  * @typedef {'g' | 'kg' | 'tonne' | 'lbm' | 'slug' | 'lbfsec2in'} HumanMassUnit
  */
+
 /**
  * Anthropometric reference dataset used to generate the Human component.
  * @typedef {'male' | 'female'} HumanGender
  */
+
 /**
  * Pose preset identifier tracked by the editor. The joint fields supply the saved geometry.
  * @typedef {'standing' | 'sitting'} HumanPresetPose
@@ -588,10 +595,12 @@
  * Propeller representation. Blades shows individual blades, disk shows the actuator disk, and both shows both forms.
  * @typedef {'blades' | 'both' | 'disk'} PropMode
  */
+
 /**
  * Curve representation. Linear interpolates segments, pchip uses shape-preserving cubic interpolation, cedit uses editable cubic Bézier controls, and approx_cedit represents an approximated editable cubic curve.
  * @typedef {'linear' | 'pchip' | 'cedit' | 'approx_cedit'} CurveType
  */
+
 /**
  * A radial coordinate and its corresponding blade-curve value.
  * @typedef {object} CurvePoint
@@ -599,6 +608,7 @@
  * @jsonConstraint r {"minimum":0,"maximum":1}
  * @property {number} value Curve ordinate in the units of the particular radial distribution.
  */
+
 /**
  * Radial distribution used by the propeller mesh generator.
  * @typedef {object} Curve
@@ -696,6 +706,7 @@
  * @jsonConstraint azimuthFoldDir {"minimum":-90,"maximum":90}
  * @jsonConstraint elevationFoldDir {"minimum":-90,"maximum":90}
  */
+
 /**
  * Tangent and curvature controls on one longitudinal side of a fuselage station.
  * @typedef {object} SkinControl

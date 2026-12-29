@@ -7,6 +7,7 @@
  */
 
 import { app as electronApp, BrowserWindow, ipcMain, dialog, shell } from 'electron';
+
 /** @typedef {import('electron').IpcMainInvokeEvent} IpcMainInvokeEvent */
 import Store from 'electron-store';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -14,6 +15,7 @@ import path from 'node:path';
 import { WEBVSP_CLI } from './cli.js';
 import { WEBVSP_PREVIEW_HOST } from './preview.js';
 import { WEBVSP_JSON_IPC_SERVER } from './json-ipc.js';
+
 /** @typedef {import('./json-ipc.js').JsonIpcEvaluationResult} JsonIpcEvaluationResult */
 
 /**
@@ -39,57 +41,69 @@ export class WEBVSP_MAIN {
    * Electron application lifecycle and platform services.
    */
   electron = electronApp;
+
   /**
    * Whether to start with the GUI regression harness enabled.
    */
   test_mode = process.argv.includes('--test-app');
+
   /**
    * Persistent desktop window placement settings.
    * @type {Store<{ windowState: WindowState }>}
    */
   store;
+
   /**
    * JSON IPC automation controller.
    * @type {WEBVSP_JSON_IPC_SERVER}
    */
   json_ipc;
+
   /**
    * Primary Electron browser window, or null before creation.
    * @type {BrowserWindow | null}
    */
   win = null;
+
   /**
    * Shared initialization promise, or null before startup.
    * @type {Promise<WEBVSP_MAIN> | null}
    */
   ready = null;
+
   /**
    * Watchdog timer for the GUI regression harness.
    * @type {NodeJS.Timeout | null}
    */
   test_timeout = null;
+
   /**
    * Renderer errors recorded across reloads during the current GUI test run.
    * @type {Set<string>}
    */
   test_renderer_errors = new Set();
+
   /**
    * Test summary held until the GUI Close button has closed the native window.
    * @type {{ passed: number, failed: number, tests?: Array<{name: string, passed: boolean, error?: string}> } | null}
    */
   test_close_result = null;
+
   /**
    * Whether the renderer's real window:close event initiated closing during the test.
    */
   test_close_requested = false;
+
   /**
    * Native file picker. The GUI harness supplies deterministic picker results in its isolated profile.
    */
   file_dialog = dialog;
+
   /**
    * Writes project saves and mesh exports to their selected paths.
    */
   write_project_file = writeFile;
+
   /**
    * Platform service for opening web links outside the application.
    */
@@ -174,7 +188,7 @@ export class WEBVSP_MAIN {
             void this.completeTest({ passed: 0, failed: 1, tests: [
               { name: 'Desktop GUI watchdog', passed: false, error: 'WebVSP GUI tester timed out.' }
             ] });
-          }, 120000);
+          }, 600000);
         }
         this.electron.on('activate', () => {
           if(BrowserWindow.getAllWindows().length === 0) {
@@ -271,6 +285,7 @@ export class WEBVSP_MAIN {
 
   /**
    * Registers window, file, automation, and test IPC handlers.
+   * @returns {void}
    */
   registerIpc() {
     ipcMain.on('window:minimize', () => this.win?.minimize());
@@ -316,6 +331,7 @@ export class WEBVSP_MAIN {
   /**
    * Persists the GUI-test result and exits with its matching status code.
    * @param {{ passed: number, failed: number, tests?: Array<{name: string, passed: boolean, error?: string}> }} result GUI-test completion summary.
+   * @returns {Promise<void>}
    */
   async completeTest(result) {
     if(!this.test_timeout) {
@@ -351,6 +367,7 @@ export class WEBVSP_MAIN {
   /**
    * Saves the current main-window bounds and maximized state.
    * @param {BrowserWindow} win Main window to persist.
+   * @returns {void}
    */
   saveWindowState(win) {
     this.store.set('windowState', {

@@ -7,10 +7,15 @@
  */
 
 import * as THREE from 'three';
+
 /** @typedef {import('../win-app.js').WEBVSP_APP} WEBVSP_APP */
+
 /** @typedef {import('../types.js').CameraMode} CameraMode */
+
 /** @typedef {import('../types.js').GeometryAppearance} GeometryAppearance */
+
 /** @typedef {import('../types.js').GeometryMaterial} GeometryMaterial */
+
 /** @typedef {import('../types.js').GeometryRender} GeometryRender */
 import { createSceneStats } from './scene-stats.js';
 import { createSceneExporters } from './scene-exporters.js';
@@ -41,403 +46,415 @@ import { createSceneCrossSection } from './scene-cross-section.js';
  */
 
 /**
- * @param {SceneOptions} options
+ * Connects rendering, picking, camera movement, model analysis and export.
  */
-export const createScene = (options) => {
-  const { viewport, statsEl, onPickGeometry } = options;
-  const core = createSceneCore({ viewport });
-  const { scene, renderer, perspectiveCamera, orthoCamera, defaultCameraPosition, defaultCameraTarget, controls } =
-    core;
-  const renderByNode = new Map();
-
-  const getViewportSize = () => {
-    if(viewport) {
-      const rect = viewport.getBoundingClientRect();
-      return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
-    }
-    const size = renderer.getSize(new THREE.Vector2());
-    return { width: Math.max(1, size.x), height: Math.max(1, size.y) };
-  };
-
-  const grid = createSceneGrid({ scene });
-
-  const visibility = createSceneVisibility({
-    renderByNode,
-    getGridObject: grid.getGridObject,
-    getOriginObject: grid.getOriginObject
-  });
-  const { getVisibleMeshes, getVisibleBounds } = visibility;
-
-  const camera = createSceneCamera({
-    perspectiveCamera,
-    orthoCamera,
-    defaultCameraTarget,
-    getCameraTarget: () => controls.target,
-    getViewportSize,
-    getVisibleBounds,
-    controls
-  });
-  /**
-   * @type {THREE.Camera}
-   */
-  let activeCamera = camera.getCamera();
-  const getActiveCamera = () => activeCamera;
-
-  const outline = createSceneOutline({
-    scene,
-    renderer,
-    getCamera: () => activeCamera
-  });
-  const {
-    composer,
-    renderPass,
-    outlineComposer,
-    outlineRenderPass,
-    outlinePass,
-    outlinePassLight,
-    outlineLightData,
-    edgeCompositePass
-  } = outline;
-  const ambient = new THREE.AmbientLight(0xffffff, 0.7);
-  scene.add(ambient);
-
-  const directional = new THREE.DirectionalLight(0xffffff, 0.7);
-  directional.position.set(-6, -4, 8);
-  scene.add(directional);
-
-  const geomGroup = new THREE.Group();
-  scene.add(geomGroup);
-
-  const activeSection = createSceneActiveSection();
-  const crossSection = createSceneCrossSection({
-    scene,
-    renderer,
-    geomGroup,
-    getVisibleMeshes
-  });
+class WEBVSP_SCENE_FACTORY {
 
   /**
-   * @type {GeometryMaterial}
+   * Constructs the scene facade used by the renderer and project output commands.
+   * @param {SceneOptions} options
+   * @returns {object}
    */
-  const fallbackMaterial = {
-    name: 'Default',
-    ambient: { r: 0.2, g: 0.2, b: 0.2 },
-    diffuse: { r: 0.8, g: 0.8, b: 0.8 },
-    specular: { r: 0.0, g: 0.0, b: 0.0 },
-    emissive: { r: 0.0, g: 0.0, b: 0.0 },
-    alpha: 1.0,
-    shininess: 128.0
-  };
-  /**
-   * @type {GeometryAppearance}
-   */
-  const fallbackAppearance = {
-    wireColor: '#4f9dff',
-    material: fallbackMaterial
-  };
+  static createScene(options) {
+    const { viewport, statsEl, onPickGeometry } = options;
+    const core = createSceneCore({ viewport });
+    const { scene, renderer, perspectiveCamera, orthoCamera, defaultCameraPosition, defaultCameraTarget, controls } =
+      core;
+    const renderByNode = new Map();
 
-  const selection = createSceneSelection({
-    renderByNode,
-    outlinePassLight,
-    edgeCompositePass
-  });
-
-  const materials = createSceneMaterials({
-    renderByNode,
-    fallbackAppearance
-  });
-
-  const geometry = createSceneGeometry({
-    geomGroup,
-    renderByNode,
-    activeSection,
-    fallbackAppearance,
-    updateCameraClippingForVisible: camera.updateCameraClippingForVisible,
-    updateOutlineSelection: selection.updateOutlineSelection,
-    updateOutlineSelectionById: selection.updateOutlineSelectionById,
-    getDefaultDisplayMode: materials.getDefaultDisplayMode,
-    createBaseMaterial: materials.createBaseMaterial,
-    ensureBaseMaterial: materials.ensureBaseMaterial,
-    updateWireframe: materials.updateWireframe,
-    applyAppearance: materials.applyAppearance,
-    applyDisplayMode: materials.applyDisplayMode
-  });
-
-  const view = createSceneViewControls({
-    viewport,
-    controls,
-    camera,
-    getActiveCamera,
-    getViewportSize,
-    getVisibleBounds,
-    getVisibleMeshes,
-    defaultCameraPosition,
-    defaultCameraTarget
-  });
-
-  const viewHelper = createSceneViewHelper({
-    renderer,
-    target: controls.target,
-    getCamera: () => activeCamera
-  });
-  camera.setAfterMoveCallback(() => viewHelper.setCamera());
-
-  const theme = createSceneTheme({
-    renderer,
-    outlinePassLight,
-    edgeCompositePass,
-    outlineLightData,
-    ambient,
-    directional,
-    grid,
-    viewHelper,
-    activeSection,
-    updateOutlineSelection: selection.updateOutlineSelection
-  });
-
-  const picking = createScenePicking({
-    viewport,
-    getVisibleMeshes,
-    getCamera: () => activeCamera,
-    getRenderByNode: () => renderByNode,
-    onPickGeometry
-  });
-  const { pickNodeId } = picking;
-
-  const sceneStats = createSceneStats({
-    element: statsEl,
-    getGridSpacing: grid.getSpacing,
-    getViewHeight: camera.getViewHeight,
-    controls,
-    getCamera: () => activeCamera,
-    getRenderByNode: () => renderByNode
-  });
-
-  let geometryGizmoEnabled = false;
-  const geometryGizmoTarget = () => {
-    if(!geometryGizmoEnabled || crossSection.getState().active) {
-      return null;
-    }
-    const id = app.state.activeGeometryId;
-    const render = id ? renderByNode.get(id) : null;
-    const params = id ? app.geometry?.getXform(id) : null;
-    if(!id || !render || !params || !render.mesh.visible) {
-      return null;
-    }
-    render.pivot.updateMatrixWorld(true);
-    const position = render.pivot.getWorldPosition(new THREE.Vector3());
-    const orientation = render.pivot.getWorldQuaternion(new THREE.Quaternion());
-    const bounds = new THREE.Box3().setFromObject(render.mesh);
-    return {
-      mode: 'geometry',
-      matrix: new THREE.Matrix4().compose(position, orientation, new THREE.Vector3(1, 1, 1)),
-      radius: bounds.getSize(new THREE.Vector3()).length() * 0.5,
-      onChange: (nextMatrix) => {
-        const nextPosition = new THREE.Vector3();
-        const nextRotation = new THREE.Quaternion();
-        nextMatrix.decompose(nextPosition, nextRotation, new THREE.Vector3());
-        const nextEuler = new THREE.Euler().setFromQuaternion(nextRotation, 'XYZ');
-        params.xLoc = nextPosition.x - params.rotOriginX;
-        params.yLoc = nextPosition.y;
-        params.zLoc = nextPosition.z;
-        params.xRot = THREE.MathUtils.radToDeg(nextEuler.x);
-        params.yRot = THREE.MathUtils.radToDeg(nextEuler.y);
-        params.zRot = THREE.MathUtils.radToDeg(nextEuler.z);
-        app.edit_panel?.xformUi?.applyXformToInputs(params);
-        applyXformToRender(id, params);
+    const getViewportSize = () => {
+      if(viewport) {
+        const rect = viewport.getBoundingClientRect();
+        return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
       }
+      const size = renderer.getSize(new THREE.Vector2());
+      return { width: Math.max(1, size.x), height: Math.max(1, size.y) };
     };
-  };
 
-  const transformGizmo = createSceneTransformGizmo({
-    scene,
-    renderer,
-    getCamera: () => activeCamera,
-    getTarget: () => {
-      if(crossSection.getState().active) {
-        const bounds = getVisibleBounds();
-        return {
-          mode: 'section',
-          matrix: crossSection.getMatrix(),
-          radius: bounds ? bounds.getSize(new THREE.Vector3()).length() * 0.08 : 0,
-          onChange: (nextMatrix) => crossSection.setMatrix(nextMatrix)
-        };
+    const grid = createSceneGrid({ scene });
+
+    const visibility = createSceneVisibility({
+      renderByNode,
+      getGridObject: grid.getGridObject,
+      getOriginObject: grid.getOriginObject
+    });
+    const { getVisibleMeshes, getVisibleBounds } = visibility;
+
+    const camera = createSceneCamera({
+      perspectiveCamera,
+      orthoCamera,
+      defaultCameraTarget,
+      getCameraTarget: () => controls.target,
+      getViewportSize,
+      getVisibleBounds,
+      controls
+    });
+
+    /**
+     * @type {THREE.Camera}
+     */
+    let activeCamera = camera.getCamera();
+    const getActiveCamera = () => activeCamera;
+
+    const outline = createSceneOutline({
+      scene,
+      renderer,
+      getCamera: () => activeCamera
+    });
+    const {
+      composer,
+      renderPass,
+      outlineComposer,
+      outlineRenderPass,
+      outlinePass,
+      outlinePassLight,
+      outlineLightData,
+      edgeCompositePass
+    } = outline;
+    const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambient);
+
+    const directional = new THREE.DirectionalLight(0xffffff, 0.7);
+    directional.position.set(-6, -4, 8);
+    scene.add(directional);
+
+    const geomGroup = new THREE.Group();
+    scene.add(geomGroup);
+
+    const activeSection = createSceneActiveSection();
+    const crossSection = createSceneCrossSection({
+      scene,
+      renderer,
+      geomGroup,
+      getVisibleMeshes
+    });
+
+    /**
+     * @type {GeometryMaterial}
+     */
+    const fallbackMaterial = {
+      name: 'Default',
+      ambient: { r: 0.2, g: 0.2, b: 0.2 },
+      diffuse: { r: 0.8, g: 0.8, b: 0.8 },
+      specular: { r: 0.0, g: 0.0, b: 0.0 },
+      emissive: { r: 0.0, g: 0.0, b: 0.0 },
+      alpha: 1.0,
+      shininess: 128.0
+    };
+
+    /**
+     * @type {GeometryAppearance}
+     */
+    const fallbackAppearance = {
+      wireColor: '#4f9dff',
+      material: fallbackMaterial
+    };
+
+    const selection = createSceneSelection({
+      renderByNode,
+      outlinePassLight,
+      edgeCompositePass
+    });
+
+    const materials = createSceneMaterials({
+      renderByNode,
+      fallbackAppearance
+    });
+
+    const geometry = createSceneGeometry({
+      geomGroup,
+      renderByNode,
+      activeSection,
+      fallbackAppearance,
+      updateCameraClippingForVisible: camera.updateCameraClippingForVisible,
+      updateOutlineSelection: selection.updateOutlineSelection,
+      updateOutlineSelectionById: selection.updateOutlineSelectionById,
+      getDefaultDisplayMode: materials.getDefaultDisplayMode,
+      createBaseMaterial: materials.createBaseMaterial,
+      ensureBaseMaterial: materials.ensureBaseMaterial,
+      updateWireframe: materials.updateWireframe,
+      applyAppearance: materials.applyAppearance,
+      applyDisplayMode: materials.applyDisplayMode
+    });
+
+    const view = createSceneViewControls({
+      viewport,
+      controls,
+      camera,
+      getActiveCamera,
+      getViewportSize,
+      getVisibleBounds,
+      getVisibleMeshes,
+      defaultCameraPosition,
+      defaultCameraTarget
+    });
+
+    const viewHelper = createSceneViewHelper({
+      renderer,
+      target: controls.target,
+      getCamera: () => activeCamera
+    });
+    camera.setAfterMoveCallback(() => viewHelper.setCamera());
+
+    const theme = createSceneTheme({
+      renderer,
+      outlinePassLight,
+      edgeCompositePass,
+      outlineLightData,
+      ambient,
+      directional,
+      grid,
+      viewHelper,
+      activeSection,
+      updateOutlineSelection: selection.updateOutlineSelection
+    });
+
+    const picking = createScenePicking({
+      viewport,
+      getVisibleMeshes,
+      getCamera: () => activeCamera,
+      getRenderByNode: () => renderByNode,
+      onPickGeometry
+    });
+    const { pickNodeId } = picking;
+
+    const sceneStats = createSceneStats({
+      element: statsEl,
+      getGridSpacing: grid.getSpacing,
+      getViewHeight: camera.getViewHeight,
+      controls,
+      getCamera: () => activeCamera,
+      getRenderByNode: () => renderByNode
+    });
+
+    let geometryGizmoEnabled = false;
+    const geometryGizmoTarget = () => {
+      if(!geometryGizmoEnabled || crossSection.getState().active) {
+        return null;
       }
-      return geometryGizmoTarget();
-    }
-  });
-  const setGeometryGizmoEnabled = (enabled) => {
-    geometryGizmoEnabled = Boolean(enabled);
-    transformGizmo.sync();
-  };
+      const id = app.state.activeGeometryId;
+      const render = id ? renderByNode.get(id) : null;
+      const params = id ? app.geometry?.getXform(id) : null;
+      if(!id || !render || !params || !render.mesh.visible) {
+        return null;
+      }
+      render.pivot.updateMatrixWorld(true);
+      const position = render.pivot.getWorldPosition(new THREE.Vector3());
+      const orientation = render.pivot.getWorldQuaternion(new THREE.Quaternion());
+      const bounds = new THREE.Box3().setFromObject(render.mesh);
+      return {
+        mode: 'geometry',
+        matrix: new THREE.Matrix4().compose(position, orientation, new THREE.Vector3(1, 1, 1)),
+        radius: bounds.getSize(new THREE.Vector3()).length() * 0.5,
+        onChange: (nextMatrix) => {
+          const nextPosition = new THREE.Vector3();
+          const nextRotation = new THREE.Quaternion();
+          nextMatrix.decompose(nextPosition, nextRotation, new THREE.Vector3());
+          const nextEuler = new THREE.Euler().setFromQuaternion(nextRotation, 'XYZ');
+          params.xLoc = nextPosition.x - params.rotOriginX;
+          params.yLoc = nextPosition.y;
+          params.zLoc = nextPosition.z;
+          params.xRot = THREE.MathUtils.radToDeg(nextEuler.x);
+          params.yRot = THREE.MathUtils.radToDeg(nextEuler.y);
+          params.zRot = THREE.MathUtils.radToDeg(nextEuler.z);
+          app.edit_panel?.xformUi?.applyXformToInputs(params);
+          applyXformToRender(id, params);
+        }
+      };
+    };
 
-  const frame = createSceneFrame({
-    viewport,
-    renderer,
-    composer,
-    outlineComposer,
-    outlinePassLight,
-    getActiveCamera,
-    camera,
-    grid,
-    controls,
-    viewHelper,
-    sceneStats,
-    outlineLightData,
-    edgeCompositePass,
-    getViewportSize,
-    activeSection,
-    transformGizmo
-  });
-
-  /**
-   * @param {CameraMode} mode
-   */
-  const applyCameraMode = (mode) => {
-    camera.applyCameraMode(mode, {
-      viewport: getViewportSize(),
-      onCameraChanged: (nextCamera) => {
-        activeCamera = nextCamera;
-        renderPass.camera = activeCamera;
-        outlineRenderPass.camera = activeCamera;
-        (outlinePass).renderCamera = activeCamera;
-        (outlinePass).camera = activeCamera;
-        (outlinePassLight).renderCamera =
-          activeCamera;
-        (outlinePassLight).camera = activeCamera;
-        (controls).object = activeCamera;
-        controls.update();
-        viewHelper.setCamera();
-        frame.resize();
-        camera.updateCameraClippingForVisible();
+    const transformGizmo = createSceneTransformGizmo({
+      scene,
+      renderer,
+      getCamera: () => activeCamera,
+      getTarget: () => {
+        if(crossSection.getState().active) {
+          const bounds = getVisibleBounds();
+          return {
+            mode: 'section',
+            matrix: crossSection.getMatrix(),
+            radius: bounds ? bounds.getSize(new THREE.Vector3()).length() * 0.08 : 0,
+            onChange: (nextMatrix) => crossSection.setMatrix(nextMatrix)
+          };
+        }
+        return geometryGizmoTarget();
       }
     });
-  };
-
-  const exporters = createSceneExporters({
-    geomGroup,
-    renderByNode
-  });
-  const { buildExportGroup, exportStlBinary, exportGlb } = exporters;
-  const analyzeMassProperties = (analysisOptions) =>
-    analyzeSceneMassProperties(renderByNode, analysisOptions);
-  const checkBuildability = (buildabilityOptions) =>
-    checkSceneBuildability(renderByNode, buildabilityOptions);
-
-  const updateStatsMesh = () => {
-    sceneStats.updateMeshStats();
-  };
-
-  const updateStatsText = () => {
-    sceneStats.updateText();
-  };
-
-  const updateGeometryMesh = (...args) => {
-    geometry.updateGeometryMesh(...args);
-    crossSection.refresh();
-  };
-  const updateGeometryParts = (...args) => {
-    geometry.updateGeometryParts(...args);
-    crossSection.refresh();
-  };
-  const applyXformToRender = (...args) => {
-    geometry.applyXformToRender(...args);
-    crossSection.refresh();
-  };
-  const setGeometryVisible = (...args) => {
-    geometry.setGeometryVisible(...args);
-    crossSection.refresh();
-  };
-  const setGeometryAppearance = (...args) => {
-    materials.setGeometryAppearance(...args);
-    crossSection.refresh();
-  };
-  const setGeometryDisplayMode = (...args) => {
-    materials.setGeometryDisplayMode(...args);
-    crossSection.refresh();
-  };
-  const setGeometryTexture = (...args) => {
-    materials.setGeometryTexture(...args);
-    crossSection.refresh();
-  };
-  const removeGeometry = (...args) => {
-    geometry.removeGeometry(...args);
-    crossSection.refresh();
-  };
-
-  viewHelper.registerInteraction();
-  const initialSize = getViewportSize();
-  activeSection.setResolution(initialSize.width, initialSize.height);
-
-  return {
-    modules: {
-      core,
-      grid,
-      visibility,
-      camera,
-      outline,
-      viewHelper,
-      transformGizmo,
-      activeSection,
-      crossSection,
-      selection,
-      materials,
-      geometry,
-      view,
-      theme,
-      picking,
-      sceneStats,
-      frame,
-      exporters
-    },
-    scene,
-    renderer,
-    controls,
-    setDisplayMode: materials.setDisplayMode,
-    setTheme: theme.setOutlineTheme,
-    setCameraMode: applyCameraMode,
-    resetView: view.resetView,
-    fitToVisible: view.fitToVisible,
-    centerToVisible: view.centerToVisible,
-    setViewAxis: view.setViewAxis,
-    pickRotationCenter: view.pickRotationCenter,
-    setRotationCenter: view.setRotationCenter,
-    resize: frame.resize,
-    renderFrame: frame.renderFrame,
-    pickNodeId,
-    updateGeometryMesh,
-    updateGeometryParts,
-    updateSectionWires: geometry.updateSectionWires,
-    applyXformToRender,
-    setGeometryVisible,
-    setGeometryDisplayMode,
-    setGeometryAppearance,
-    updateOutlineSelectionById: selection.updateOutlineSelectionById,
-    removeGeometry,
-    setGeometryLabel: geometry.setGeometryLabel,
-    setGeometryTexture,
-    setGridVisible: visibility.setGridVisible,
-    setOriginVisible: visibility.setOriginVisible,
-    exportStlBinary,
-    exportGlb,
-    buildExportGroup,
-    analyzeMassProperties,
-    checkBuildability,
-    updateStatsMesh,
-    updateStatsText,
-    setSelection: (id) => {
-      selection.setSelection(id);
+    const setGeometryGizmoEnabled = (enabled) => {
+      geometryGizmoEnabled = Boolean(enabled);
       transformGizmo.sync();
-    },
-    setSectionHighlight: geometry.setSectionHighlight,
-    setSectionBoxHighlight: geometry.setSectionBoxHighlight,
-    updateSkinningGuides: geometry.updateSkinningGuides,
-    setSkinningGuidesVisible: geometry.setSkinningGuidesVisible,
-    setGeometryGizmoEnabled,
-    isGeometryGizmoEnabled: () => geometryGizmoEnabled,
-    crossSection
-  };
-};
+    };
+
+    const frame = createSceneFrame({
+      viewport,
+      renderer,
+      composer,
+      outlineComposer,
+      outlinePassLight,
+      getActiveCamera,
+      camera,
+      grid,
+      controls,
+      viewHelper,
+      sceneStats,
+      outlineLightData,
+      edgeCompositePass,
+      getViewportSize,
+      activeSection,
+      transformGizmo
+    });
+
+    /**
+     * @param {CameraMode} mode
+     */
+    const applyCameraMode = (mode) => {
+      camera.applyCameraMode(mode, {
+        viewport: getViewportSize(),
+        onCameraChanged: (nextCamera) => {
+          activeCamera = nextCamera;
+          renderPass.camera = activeCamera;
+          outlineRenderPass.camera = activeCamera;
+          (outlinePass).renderCamera = activeCamera;
+          (outlinePass).camera = activeCamera;
+          (outlinePassLight).renderCamera =
+            activeCamera;
+          (outlinePassLight).camera = activeCamera;
+          (controls).object = activeCamera;
+          controls.update();
+          viewHelper.setCamera();
+          frame.resize();
+          camera.updateCameraClippingForVisible();
+        }
+      });
+    };
+
+    const exporters = createSceneExporters({
+      geomGroup,
+      renderByNode
+    });
+    const { buildExportGroup, exportStlBinary, exportGlb } = exporters;
+    const analyzeMassProperties = (analysisOptions) =>
+      analyzeSceneMassProperties(renderByNode, analysisOptions);
+    const checkBuildability = (buildabilityOptions) =>
+      checkSceneBuildability(renderByNode, buildabilityOptions);
+
+    const updateStatsMesh = () => {
+      sceneStats.updateMeshStats();
+    };
+
+    const updateStatsText = () => {
+      sceneStats.updateText();
+    };
+
+    const updateGeometryMesh = (...args) => {
+      geometry.updateGeometryMesh(...args);
+      crossSection.refresh();
+    };
+    const updateGeometryParts = (...args) => {
+      geometry.updateGeometryParts(...args);
+      crossSection.refresh();
+    };
+    const applyXformToRender = (...args) => {
+      geometry.applyXformToRender(...args);
+      crossSection.refresh();
+    };
+    const setGeometryVisible = (...args) => {
+      geometry.setGeometryVisible(...args);
+      crossSection.refresh();
+    };
+    const setGeometryAppearance = (...args) => {
+      materials.setGeometryAppearance(...args);
+      crossSection.refresh();
+    };
+    const setGeometryDisplayMode = (...args) => {
+      materials.setGeometryDisplayMode(...args);
+      crossSection.refresh();
+    };
+    const setGeometryTexture = (...args) => {
+      materials.setGeometryTexture(...args);
+      crossSection.refresh();
+    };
+    const removeGeometry = (...args) => {
+      geometry.removeGeometry(...args);
+      crossSection.refresh();
+    };
+
+    viewHelper.registerInteraction();
+    const initialSize = getViewportSize();
+    activeSection.setResolution(initialSize.width, initialSize.height);
+
+    return {
+      modules: {
+        core,
+        grid,
+        visibility,
+        camera,
+        outline,
+        viewHelper,
+        transformGizmo,
+        activeSection,
+        crossSection,
+        selection,
+        materials,
+        geometry,
+        view,
+        theme,
+        picking,
+        sceneStats,
+        frame,
+        exporters
+      },
+      scene,
+      renderer,
+      controls,
+      setDisplayMode: materials.setDisplayMode,
+      setTheme: theme.setOutlineTheme,
+      setCameraMode: applyCameraMode,
+      resetView: view.resetView,
+      fitToVisible: view.fitToVisible,
+      centerToVisible: view.centerToVisible,
+      setViewAxis: view.setViewAxis,
+      pickRotationCenter: view.pickRotationCenter,
+      setRotationCenter: view.setRotationCenter,
+      resize: frame.resize,
+      renderFrame: frame.renderFrame,
+      pickNodeId,
+      updateGeometryMesh,
+      updateGeometryParts,
+      updateSectionWires: geometry.updateSectionWires,
+      applyXformToRender,
+      setGeometryVisible,
+      setGeometryDisplayMode,
+      setGeometryAppearance,
+      updateOutlineSelectionById: selection.updateOutlineSelectionById,
+      removeGeometry,
+      setGeometryLabel: geometry.setGeometryLabel,
+      setGeometryTexture,
+      setGridVisible: visibility.setGridVisible,
+      setOriginVisible: visibility.setOriginVisible,
+      exportStlBinary,
+      exportGlb,
+      buildExportGroup,
+      analyzeMassProperties,
+      checkBuildability,
+      updateStatsMesh,
+      updateStatsText,
+      setSelection: (id) => {
+        selection.setSelection(id);
+        transformGizmo.sync();
+      },
+      setSectionHighlight: geometry.setSectionHighlight,
+      setSectionBoxHighlight: geometry.setSectionBoxHighlight,
+      updateSkinningGuides: geometry.updateSkinningGuides,
+      setSkinningGuidesVisible: geometry.setSkinningGuidesVisible,
+      setGeometryGizmoEnabled,
+      isGeometryGizmoEnabled: () => geometryGizmoEnabled,
+      crossSection
+    };
+  }
+}
+
+export const { createScene } = WEBVSP_SCENE_FACTORY;
 
 /**
  * @typedef {ReturnType<typeof createScene>} Scene

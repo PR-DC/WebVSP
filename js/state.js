@@ -7,9 +7,13 @@
  */
 
 /** @typedef {import('./types.js').CameraMode} CameraMode */
+
 /** @typedef {import('./types.js').DisplayMode} DisplayMode */
+
 /** @typedef {import('./types.js').WasmApi} WasmApi */
+
 /** @typedef {import('./types.js').WvspGeometryData} WvspGeometryData */
+
 /** @typedef {import('./win-app.js').WEBVSP_APP} WEBVSP_APP */
 
 /**
@@ -31,6 +35,7 @@ export const storageKeys = {
   camera: 'webvsp.camera',
   language: 'webvsp.language',
   grid: 'webvsp.showGrid',
+  solverWhite: 'webvsp.solverWhite',
   origin: 'webvsp.showOrigin'
 };
 
@@ -44,41 +49,52 @@ export class WEBVSP_APP_STATE {
    * @type {WEBVSP_APP}
    */
   app;
+
   /**
    * Component parameters keyed by geometry tree node ID.
    */
   geometryById = new Map();
+
   /**
    * ID of the active component, or null when no component is active.
    * @type {string | null}
    */
   activeGeometryId = null;
+
   /**
    * Selected tree-node ID, including the vehicle root.
    * @type {string | null}
    */
   activeNodeId = null;
+
   /**
    * Initialized mesh and profile generation exports.
    * @type {WasmApi | null}
    */
   wasmApi = null;
+
   /**
    * Global surface and wireframe display setting.
    * @type {DisplayMode}
    */
   displayMode = 'solid';
+
   /**
    * Current perspective or orthographic projection.
    * @type {CameraMode}
    */
   cameraMode = 'perspective';
-  /** Output coordinate units represented by one model length unit in mesh exports and reports. */
+
+  /**
+   * Output coordinate units represented by one model length unit in mesh exports and reports.
+   */
   exportScale = 1;
+
   /**
    * Most recently selected editor tab for each geometry ID.
    */
   lastTabByNode = new Map();
+
   /**
    * Last visited section index tracked by the editor.
    * @type {number | null}

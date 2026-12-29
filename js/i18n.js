@@ -8,6 +8,7 @@
 
 import { storageKeys } from './state.js';
 import { en } from './i18n/en.js';
+
 /** @typedef {import('./win-app.js').WEBVSP_APP} WEBVSP_APP */
 
 /**
@@ -59,111 +60,173 @@ const languageLabels = {
 let currentLanguage = 'en';
 
 /**
- * @param {LanguageCode} lang
- * @param {string} key
+ * Loads dictionaries and applies the selected language to the rendered controls.
  */
-const getTranslation = (lang, key) => translations[lang]?.[key] ?? translations.en?.[key] ?? key;
+class WEBVSP_I18N_FACTORY {
 
-/**
- * @param {string} key
- */
-export const t = (key) => getTranslation(currentLanguage, key);
+  /**
+   * Looks up a translation by its dictionary key.
+   * @param {LanguageCode} lang
+   * @param {string} key
+   * @returns {string}
+   */
+  static getTranslation(lang, key) {
+    return translations[lang]?.[key] ?? translations.en?.[key] ?? key;
+  }
 
-/**
- * @param {'data-i18n' | 'data-i18n-title' | 'data-i18n-aria-label' | 'data-i18n-placeholder'} attribute
- */
-const applyAttributes = (
-  attribute
-) => {
-  const selector = `[${attribute}]`;
-  document.querySelectorAll(selector).forEach((el) => {
-    const key = el.getAttribute(attribute);
-    if(!key) {
-      return;
+  /**
+   * Resolves an editor string in the active language with the default language as fallback.
+   * @param {string} key
+   * @returns {string}
+   */
+  static t(key) {
+    return getTranslation(currentLanguage, key);
+  }
+
+  /**
+   * Translates text or accessibility attributes on matching elements.
+   * @param {'data-i18n' | 'data-i18n-title' | 'data-i18n-aria-label' | 'data-i18n-placeholder'} attribute
+   * @returns {void}
+   */
+  static applyAttributes(
+    attribute
+  ) {
+    const selector = `[${attribute}]`;
+    document.querySelectorAll(selector).forEach((el) => {
+      const key = el.getAttribute(attribute);
+      if(!key) {
+        return;
+      }
+      const value = t(key);
+      if(attribute === 'data-i18n') {
+        el.textContent = value;
+      } else if(attribute === 'data-i18n-title') {
+        el.setAttribute('title', value);
+      } else if(attribute === 'data-i18n-aria-label') {
+        el.setAttribute('aria-label', value);
+      } else if(attribute === 'data-i18n-placeholder') {
+        (el).placeholder = value;
+      }
+    });
+  }
+
+  /**
+   * Applies the translations.
+   * @returns {void}
+   */
+  static applyTranslations() {
+    applyAttributes('data-i18n');
+    applyAttributes('data-i18n-title');
+    applyAttributes('data-i18n-aria-label');
+    applyAttributes('data-i18n-placeholder');
+  }
+
+  /**
+   * Applies the language to select.
+   * @param {LanguageCode} language
+   * @returns {void}
+   */
+  static applyLanguageToSelect(language) {
+    const select = document.getElementById('language-select');
+    if(select) {
+      select.value = language;
     }
-    const value = t(key);
-    if(attribute === 'data-i18n') {
-      el.textContent = value;
-    } else if(attribute === 'data-i18n-title') {
-      el.setAttribute('title', value);
-    } else if(attribute === 'data-i18n-aria-label') {
-      el.setAttribute('aria-label', value);
-    } else if(attribute === 'data-i18n-placeholder') {
-      (el).placeholder = value;
+  }
+
+  /**
+   * Loads the language.
+   * @param {LanguageCode} language
+   * @returns {Promise<Dictionary | undefined>}
+   */
+  static async loadLanguage(language) {
+    if(translations[language]) {
+      return translations[language];
     }
-  });
-};
-
-const applyTranslations = () => {
-  applyAttributes('data-i18n');
-  applyAttributes('data-i18n-title');
-  applyAttributes('data-i18n-aria-label');
-  applyAttributes('data-i18n-placeholder');
-};
-
-/**
- * @param {LanguageCode} language
- */
-const applyLanguageToSelect = (language) => {
-  const select = document.getElementById('language-select');
-  if(select) {
-    select.value = language;
+    const loader = languageLoaders[language];
+    if(!loader) {
+      return translations.en;
+    }
+    try {
+      const dict = await loader();
+      translations[language] = dict;
+      return dict;
+    } catch(error) {
+      console.error(`Failed to load language ${language}`, error);
+      return translations.en;
+    }
   }
-};
 
-/**
- * @param {LanguageCode} language
- */
-const loadLanguage = async (language) => {
-  if(translations[language]) {
-    return translations[language];
+  /**
+   * Applies the language.
+   * @param {LanguageCode} language
+   * @param {boolean} [persist=true]
+   * @returns {Promise<void>}
+   */
+  static async applyLanguage(language, persist = true) {
+    const targetLanguage = languageLoaders[language] ? language : 'en';
+    await loadLanguage(targetLanguage);
+    currentLanguage = translations[targetLanguage] ? targetLanguage : 'en';
+    document.documentElement.lang = currentLanguage;
+    applyTranslations();
+    applyLanguageToSelect(currentLanguage);
+    window.dispatchEvent(new CustomEvent('webvsp:language-change', { detail: currentLanguage }));
+    if(persist) {
+      localStorage.setItem(storageKeys.language, currentLanguage);
+    }
   }
-  const loader = languageLoaders[language];
-  if(!loader) {
-    return translations.en;
+
+  /**
+   * Returns the language label.
+   * @param {LanguageCode} language
+   * @returns {string}
+   */
+  static getLanguageLabel(language) {
+    return languageLabels[language] ?? languageLabels.en;
   }
-  try {
-    const dict = await loader();
-    translations[language] = dict;
-    return dict;
-  } catch(error) {
-    console.error(`Failed to load language ${language}`, error);
-    return translations.en;
+
+  /**
+   * Returns the language options.
+   * @returns {object}
+   */
+  static getLanguageOptions() {
+    return Object.entries(languageLabels).map(([value, label]) => ({ value, label }));
   }
-};
 
-/**
- * @param {LanguageCode} language
- */
-export const applyLanguage = async (language, persist = true) => {
-  const targetLanguage = languageLoaders[language] ? language : 'en';
-  await loadLanguage(targetLanguage);
-  currentLanguage = translations[targetLanguage] ? targetLanguage : 'en';
-  document.documentElement.lang = currentLanguage;
-  applyTranslations();
-  applyLanguageToSelect(currentLanguage);
-  window.dispatchEvent(new CustomEvent('webvsp:language-change', { detail: currentLanguage }));
-  if(persist) {
-    localStorage.setItem(storageKeys.language, currentLanguage);
+  /**
+   * Restores the language.
+   * @returns {Promise<void>}
+   */
+  static async restoreLanguage() {
+    const stored = localStorage.getItem(storageKeys.language);
+    const candidate = stored && languageLoaders[stored] ? stored : 'en';
+    await applyLanguage(candidate, false);
   }
-};
 
-/**
- * @param {LanguageCode} language
- */
-export const getLanguageLabel = (language) => languageLabels[language] ?? languageLabels.en;
+  /**
+   * Restores the preferred language and translates the rendered editor.
+   * @returns {Promise<void>}
+   */
+  static async initI18n() {
+    await restoreLanguage();
+  }
+}
 
-export const getLanguageOptions = () => Object.entries(languageLabels).map(([value, label]) => ({ value, label }));
+const {
+  getTranslation,
+  applyAttributes,
+  applyTranslations,
+  applyLanguageToSelect,
+  loadLanguage
+} = WEBVSP_I18N_FACTORY;
 
-export const restoreLanguage = async () => {
-  const stored = localStorage.getItem(storageKeys.language);
-  const candidate = stored && languageLoaders[stored] ? stored : 'en';
-  await applyLanguage(candidate, false);
-};
-
-export const initI18n = async () => {
-  await restoreLanguage();
-};
+export const {
+  t,
+  applyLanguage,
+  getLanguageLabel,
+  getLanguageOptions,
+  restoreLanguage,
+  initI18n
+} = WEBVSP_I18N_FACTORY;
 
 /**
  * Internationalization controller exposed through the application graph.

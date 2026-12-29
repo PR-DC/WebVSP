@@ -14,56 +14,71 @@ const closedTipIndices = {
   'pod/default': { length: 5952, sha256: 'ee87cc191758f7425cace89089cd01c6cb01c1c5e9cbbf2cdf9ab7bcd9d066a3' }
 };
 
-const compare = async (gui, id, name) => {
-  baseline ??= fetch(new URL('../fixtures/shape-baseline.json', import.meta.url)).then((response) => {
-    if(!response.ok) {
-      throw new Error('Could not read shape baseline');
-    }
-    return response.json();
-  });
-  const expected = (await baseline).cases[name];
-  gui.ok(expected, 'Missing frozen shape ' + name);
-  const mesh = await gui.validMesh(id);
-  const position = mesh.getAttribute('position');
-  let coordinates = position.array;
-  let indices = mesh.getIndex().array;
-  if(name.startsWith('duct/')) {
-    // The frozen duct wraps each row through a single trailing-edge vertex.
-    // Verify both sides of the split, then compare the original geometry and winding.
-    const columns = gui.app.geometry.getDuctDesignParams(id).chordDivs * 2;
-    const stride = columns + 1;
-    const normal = mesh.getAttribute('normal');
-    for(let i = 0; i < position.count; i += stride) {
-      const end = i + columns;
-      for(const axis of ['getX', 'getY', 'getZ']) {
-        gui.equal(position[axis](i), position[axis](end), 'Duct trailing edge stays closed');
+/**
+ * Compares rendered components against the frozen geometry baselines.
+ */
+class WEBVSP_SHAPE_TESTS {
+
+  /**
+   * Compares the measured shape against the frozen reference data.
+   * @param {import('./gui.js').WEBVSP_GUI} gui
+   * @param {string} id
+   * @param {string} name
+   * @returns {Promise<void>}
+   */
+  static async compare(gui, id, name) {
+    baseline ??= fetch(new URL('../fixtures/shape-baseline.json', import.meta.url)).then((response) => {
+      if(!response.ok) {
+        throw new Error('Could not read shape baseline');
       }
-      const dot = normal.getX(i) * normal.getX(end) + normal.getY(i) * normal.getY(end)
-        + normal.getZ(i) * normal.getZ(end);
-      gui.ok(dot < 0, 'Duct trailing edge has independent inner and outer normals');
-    }
-    coordinates = coordinates.filter((_, i) => Math.floor(i / 3) % stride !== columns);
-    indices = indices.map((i) => Math.floor(i / stride) * columns + (i % stride) % columns);
-  }
-  const points = measureCoordinates(coordinates, 3);
-  gui.equal(points.count, expected.positions.count, name + ' vertex count');
-  for(const metric of ['min', 'max', 'mean', 'rms', 'samples']) {
-    gui.equal(points[metric].length, expected.positions[metric].length, name + ' ' + metric + ' length');
-    points[metric].forEach((value, index) => {
-      const reference = expected.positions[metric][index];
-      gui.closeTo(value, reference, name + ' ' + metric + '[' + index + ']', 2e-5 + 1e-5 * Math.abs(reference));
+      return response.json();
     });
+    const expected = (await baseline).cases[name];
+    gui.ok(expected, 'Missing frozen shape ' + name);
+    const mesh = await gui.validMesh(id);
+    const position = mesh.getAttribute('position');
+    let coordinates = position.array;
+    let indices = mesh.getIndex().array;
+    if(name.startsWith('duct/')) {
+      // The frozen duct wraps each row through a single trailing-edge vertex.
+      // Verify both sides of the split, then compare the original geometry and winding.
+      const columns = gui.app.geometry.getDuctDesignParams(id).chordDivs * 2;
+      const stride = columns + 1;
+      const normal = mesh.getAttribute('normal');
+      for(let i = 0; i < position.count; i += stride) {
+        const end = i + columns;
+        for(const axis of ['getX', 'getY', 'getZ']) {
+          gui.equal(position[axis](i), position[axis](end), 'Duct trailing edge stays closed');
+        }
+        const dot = normal.getX(i) * normal.getX(end) + normal.getY(i) * normal.getY(end)
+          + normal.getZ(i) * normal.getZ(end);
+        gui.ok(dot < 0, 'Duct trailing edge has independent inner and outer normals');
+      }
+      coordinates = coordinates.filter((_, i) => Math.floor(i / 3) % stride !== columns);
+      indices = indices.map((i) => Math.floor(i / stride) * columns + (i % stride) % columns);
+    }
+    const points = measureCoordinates(coordinates, 3);
+    gui.equal(points.count, expected.positions.count, name + ' vertex count');
+    for(const metric of ['min', 'max', 'mean', 'rms', 'samples']) {
+      gui.equal(points[metric].length, expected.positions[metric].length, name + ' ' + metric + ' length');
+      points[metric].forEach((value, index) => {
+        const reference = expected.positions[metric][index];
+        gui.closeTo(value, reference, name + ' ' + metric + '[' + index + ']', 2e-5 + 1e-5 * Math.abs(reference));
+      });
+    }
+    const topology = closedTipIndices[name] ?? expected.indices;
+    gui.equal(indices.length, topology.length, name + ' index count');
+    const digest = await crypto.subtle.digest('SHA-256', topologyBytes(indices));
+    const hex = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
+    gui.equal(hex, topology.sha256, name + ' ordered triangle connectivity');
+    if(expected.volume !== undefined) {
+      const actual = gui.app.geometry.getHumanAnthropometricParams(id).volume;
+      gui.closeTo(actual, expected.volume, name + ' volume', 2e-5 + 1e-5 * Math.abs(expected.volume));
+    }
   }
-  const topology = closedTipIndices[name] ?? expected.indices;
-  gui.equal(indices.length, topology.length, name + ' index count');
-  const digest = await crypto.subtle.digest('SHA-256', topologyBytes(indices));
-  const hex = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
-  gui.equal(hex, topology.sha256, name + ' ordered triangle connectivity');
-  if(expected.volume !== undefined) {
-    const actual = gui.app.geometry.getHumanAnthropometricParams(id).volume;
-    gui.closeTo(actual, expected.volume, name + ' volume', 2e-5 + 1e-5 * Math.abs(expected.volume));
-  }
-};
+}
+
+const { compare } = WEBVSP_SHAPE_TESTS;
 
 export const shapeTests = [
   ...['box', 'cone', 'disk', 'ellipsoid', 'pod', 'bor', 'duct', 'fuselage'].map((type) =>

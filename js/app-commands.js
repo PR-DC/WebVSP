@@ -7,10 +7,15 @@
  */
 
 /** @typedef {import('./types.js').CameraMode} CameraMode */
+
 /** @typedef {import('./types.js').DisplayMode} DisplayMode */
+
 /** @typedef {import('./types.js').ThemeName} ThemeName */
+
 /** @typedef {import('./types.js').WvspFile} WvspFile */
+
 /** @typedef {import('./geometry/geometry-types.js').GeometryType} GeometryType */
+
 /** @typedef {import('./win-app.js').WEBVSP_APP} WEBVSP_APP */
 
 /**
@@ -44,6 +49,7 @@ export class WEBVSP_APP_COMMANDS {
   /**
    * Applies a serialized project snapshot to the user interface.
    * @param {WvspFile} snapshot WebVSP project snapshot to apply.
+   * @returns {void}
    */
   applySnapshot(snapshot) {
     this.requireUi().applySession(snapshot);
@@ -129,6 +135,7 @@ export class WEBVSP_APP_COMMANDS {
   /**
    * Applies the requested geometry display mode.
    * @param {DisplayMode} mode Display mode to apply.
+   * @returns {void}
    */
   setDisplayMode(mode) {
     this.requireReady();
@@ -138,6 +145,7 @@ export class WEBVSP_APP_COMMANDS {
   /**
    * Applies the requested interface theme.
    * @param {ThemeName} theme Theme to apply.
+   * @returns {void}
    */
   setTheme(theme) {
     this.requireUi().settings.themeUi.applyTheme(theme);
@@ -146,6 +154,7 @@ export class WEBVSP_APP_COMMANDS {
   /**
    * Applies the requested scene camera mode.
    * @param {CameraMode} mode Camera mode to apply.
+   * @returns {void}
    */
   setCameraMode(mode) {
     this.requireUi().settings.themeUi.applyCameraMode(mode);
@@ -154,6 +163,7 @@ export class WEBVSP_APP_COMMANDS {
   /**
    * Shows or hides the scene grid.
    * @param {boolean} visible Requested grid visibility.
+   * @returns {void}
    */
   setGridVisible(visible) {
     this.requireUi().settings.setGridVisible(visible);
@@ -162,6 +172,7 @@ export class WEBVSP_APP_COMMANDS {
   /**
    * Shows or hides the scene origin.
    * @param {boolean} visible Requested origin visibility.
+   * @returns {void}
    */
   setOriginVisible(visible) {
     this.requireUi().settings.setOriginVisible(visible);
@@ -178,6 +189,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Starts the interactive application tutorial.
+   * @returns {void}
    */
   startTutorial() {
     this.requireReady();
@@ -186,6 +198,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Resets the scene camera to its default view.
+   * @returns {void}
    */
   resetView() {
     this.requireReady();
@@ -195,6 +208,7 @@ export class WEBVSP_APP_COMMANDS {
   /**
    * Fits the camera to all visible geometry or to a single component.
    * @param {string} [id] Visible component identifier, including its symmetry copies.
+   * @returns {void}
    */
   fitToVisible(id) {
     this.requireReady();
@@ -203,6 +217,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Centers the camera rotation point on visible geometry.
+   * @returns {void}
    */
   centerToVisible() {
     this.requireReady();
@@ -212,6 +227,7 @@ export class WEBVSP_APP_COMMANDS {
   /**
    * Aligns the camera with a principal axis.
    * @param {'x' | 'y' | 'z' | '-x' | '-y' | '-z'} axis Principal view axis.
+   * @returns {void}
    */
   setViewAxis(axis) {
     this.requireReady();
@@ -220,6 +236,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Restores the previous history state.
+   * @returns {void}
    */
   undo() {
     this.requireUi().history?.undo();
@@ -227,6 +244,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Reapplies the next history state.
+   * @returns {void}
    */
   redo() {
     this.requireUi().history?.redo();
@@ -324,6 +342,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Immediately commits pending project changes to history.
+   * @returns {void}
    */
   commitHistory() {
     this.requireUi().history?.commitNow();
@@ -331,6 +350,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Schedules pending project changes for a history commit.
+   * @returns {void}
    */
   scheduleHistoryCommit() {
     this.requireUi().history?.scheduleCommit();
@@ -338,6 +358,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Exports visible geometry as binary STL data.
+   * @param {number} [scale=this.app.state.exportScale]
    * @returns File-export result or raw data when no bridge is available.
    */
   exportStl(scale = this.app.state.exportScale) {
@@ -351,6 +372,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Exports visible geometry as GLB data.
+   * @param {number} [scale=this.app.state.exportScale]
    * @returns File-export result or raw data when no bridge is available.
    */
   async exportGlb(scale = this.app.state.exportScale) {
@@ -471,6 +493,7 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Verifies that the scene and geometry controllers are initialized.
+   * @returns {void}
    */
   requireReady() {
     if(!this.app.scene || !this.app.geometry) {

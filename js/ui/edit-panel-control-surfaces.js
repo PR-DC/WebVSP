@@ -7,21 +7,35 @@
  */
 
 /** @typedef {import('../state.js').AppState} AppState */
+
 /** @typedef {import('../geometry/geometry.js').Geometry} Geometry */
+
 /** @typedef {import('../types.js').WingControlSurface} WingControlSurface */
+
 /** @typedef {import('../types.js').WingControlSurfaceState} WingControlSurfaceState */
 import { bindRangePair, setRangePairValue } from '../helpers.js';
 import { emitHistoryCommit, emitHistorySchedule } from '../history.js';
 import { t } from '../i18n.js';
 
-/** Binds the wing panel to the same editing operations exposed to automation. */
+/**
+ * Binds the wing panel to the same editing operations exposed to automation.
+ */
 export class WEBVSP_CONTROL_SURFACE_PANEL {
-  /** @type {AppState} Current geometry selection. */
+
+  /**
+   * Current geometry selection.
+   * @type {AppState}
+   */
   state;
-  /** @type {Geometry['controlSurfaces']} Public editing controller. */
+
+  /**
+   * Public editing controller.
+   * @type {Geometry['controlSurfaces']}
+   */
   controls;
 
   /**
+   * Connects the control-surface panel to the selected wing and its editor.
    * @param {AppState} state Live editor state.
    * @param {Geometry} geometry Application geometry controller.
    */
@@ -40,7 +54,11 @@ export class WEBVSP_CONTROL_SURFACE_PANEL {
     };
   }
 
-  /** @param {WingControlSurfaceState} controlState */
+  /**
+   * Refreshes the control-surface status and overlap diagnostics for the selected wing.
+   * @param {WingControlSurfaceState} controlState
+   * @returns {void}
+   */
   updateStatus(controlState) {
     const status = document.getElementById('control-surface-status');
     if(!status) {
@@ -57,8 +75,10 @@ export class WEBVSP_CONTROL_SURFACE_PANEL {
         String(controlState.surfaces.filter((surface) => surface.enabled).length));
   }
 
-  /** Synchronizes the selected wing editor.
+  /**
+   * Synchronizes the selected wing editor.
    * @param {WingControlSurfaceState} controlState Wing records and selection.
+   * @returns {void}
    */
   applyControlSurfaceInputs(controlState) {
     const select = document.getElementById('control-surface-select');
@@ -108,7 +128,10 @@ export class WEBVSP_CONTROL_SURFACE_PANEL {
     this.updateStatus(controlState);
   }
 
-  /** Attaches listeners once during editor initialization. */
+  /**
+   * Attaches listeners once during editor initialization.
+   * @returns {void}
+   */
   attachControlSurfaceHandlers() {
     const controls = this.controls;
     const select = document.getElementById('control-surface-select');

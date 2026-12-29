@@ -7,38 +7,54 @@
  */
 
 /** @typedef {import('../types.js').GeometryAppearance} GeometryAppearance */
+
 /** @typedef {import('../types.js').GeometryMaterial} GeometryMaterial */
 import { normalizeHex } from '../helpers.js';
 import { DEFAULT_MATERIAL, cloneMaterial, normalizeMaterial } from './geometry-materials.js';
 
 /**
- * @returns {GeometryAppearance}
+ * Constructs and normalizes the stored appearance of individual components.
  */
-export const createDefaultAppearance = () => ({
-  wireColor: '#4f9dff',
-  material: cloneMaterial(DEFAULT_MATERIAL)
-});
+class WEBVSP_GEOMETRY_APPEARANCE {
 
-/**
- * @param {GeometryAppearance} appearance
- * @returns {GeometryAppearance}
- */
-export const cloneAppearance = (appearance) => ({
-  wireColor: appearance.wireColor,
-  material: cloneMaterial(appearance.material)
-});
-
-/**
- * @param {Partial<GeometryAppearance> | null} [incoming]
- * @returns {GeometryAppearance}
- */
-export const normalizeAppearance = (incoming) => {
-  if(!incoming) {
-    return createDefaultAppearance();
+  /**
+   * Creates the default appearance.
+   * @returns {GeometryAppearance}
+   */
+  static createDefaultAppearance() {
+    return {
+      wireColor: '#4f9dff',
+      material: cloneMaterial(DEFAULT_MATERIAL)
+    };
   }
-  const material = normalizeMaterial(incoming.material);
-  return {
-    wireColor: normalizeHex(incoming.wireColor, '#4f9dff'),
-    material
-  };
-};
+
+  /**
+   * Creates an independent copy of the appearance.
+   * @param {GeometryAppearance} appearance
+   * @returns {GeometryAppearance}
+   */
+  static cloneAppearance(appearance) {
+    return {
+      wireColor: appearance.wireColor,
+      material: cloneMaterial(appearance.material)
+    };
+  }
+
+  /**
+   * Normalizes the appearance.
+   * @param {Partial<GeometryAppearance> | null} [incoming]
+   * @returns {GeometryAppearance}
+   */
+  static normalizeAppearance(incoming) {
+    if(!incoming) {
+      return createDefaultAppearance();
+    }
+    const material = normalizeMaterial(incoming.material);
+    return {
+      wireColor: normalizeHex(incoming.wireColor, '#4f9dff'),
+      material
+    };
+  }
+}
+
+export const { createDefaultAppearance, cloneAppearance, normalizeAppearance } = WEBVSP_GEOMETRY_APPEARANCE;

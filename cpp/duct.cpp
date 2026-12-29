@@ -18,57 +18,62 @@ namespace {
 constexpr float epsilon = 1.0e-6f;
 
 /**
- * Removes the duplicate closing point before building an indexed periodic grid.
- * @param points Closed perimeter to modify in place.
+ * Samples the closed path along which the duct section is swept.
  */
-void remove_closing_point(std::vector<Point>& points) {
-  if(points.size() > 2 && std::abs(points.front()[0] - points.back()[0]) <= epsilon
-    && std::abs(points.front()[1] - points.back()[1]) <= epsilon) {
-    points.pop_back();
-  }
-}
+struct DuctSpine {
 
-/**
- * Samples the four cubic spine segments, starting at the widest positive Y station.
- * @param shape Position of the spine shoulders.
- * @param width Full lateral dimension in model units.
- * @param height Full vertical dimension in model units.
- * @param divisions Requested number of spine subdivisions.
- * @return Closed planar spine samples in traversal order.
- */
-std::vector<Point> sample_spine(float shape, float width, float height, std::uint32_t divisions) {
-  constexpr float strength = 0.83f;
-  constexpr float tangent = 90.0f * (std::numbers::pi_v<float> / 180.0f);
-  const auto w = 0.5f * width;
-  const auto h = 0.5f * height;
-  const auto mid = shape * h;
-  const auto horizontal = strength * width / 3.0f;
-  const auto vertical_x = strength * height * std::cos(tangent) / 3.0f;
-  const auto vertical_y = strength * height * std::sin(tangent) / 3.0f;
-
-  const Point control[] = {
-    {w, mid}, {w - vertical_x, mid - vertical_y}, {horizontal, -h}, {0, -h},
-    {-horizontal, -h}, {-w + vertical_x, mid - vertical_y}, {-w, mid},
-    {-w + vertical_x, mid + vertical_y}, {-horizontal, h}, {0, h},
-    {horizontal, h}, {w - vertical_x, mid + vertical_y}, {w, mid}
-  };
-  std::vector<Point> spine;
-  spine.reserve(divisions + 1);
-  for(std::uint32_t segment = 0; segment < 4; ++segment) {
-    const auto steps = divisions / 4 + (segment < divisions % 4 ? 1 : 0);
-    const auto* p = control + segment * 3;
-    for(std::uint32_t i = segment == 0 ? 0 : 1; i <= steps; ++i) {
-      const auto t = static_cast<float>(i) / steps;
-      spine.push_back({
-        bezier(p[0][0], p[1][0], p[2][0], p[3][0], t),
-        bezier(p[0][1], p[1][1], p[2][1], p[3][1], t)
-      });
+  /**
+   * Removes the duplicate closing point before building an indexed periodic grid.
+   * @param points Closed perimeter to modify in place.
+   */
+  static void remove_closing_point(std::vector<Point>& points) {
+    if(points.size() > 2 && std::abs(points.front()[0] - points.back()[0]) <= epsilon
+      && std::abs(points.front()[1] - points.back()[1]) <= epsilon) {
+      points.pop_back();
     }
   }
-  remove_closing_point(spine);
-  return spine;
-}
 
+  /**
+   * Samples the four cubic spine segments, starting at the widest positive Y station.
+   * @param shape Position of the spine shoulders.
+   * @param width Full lateral dimension in model units.
+   * @param height Full vertical dimension in model units.
+   * @param divisions Requested number of spine subdivisions.
+   * @return Closed planar spine samples in traversal order.
+   */
+  static std::vector<Point> sample_spine(float shape, float width, float height, std::uint32_t divisions) {
+    constexpr float strength = 0.83f;
+    constexpr float tangent = 90.0f * (std::numbers::pi_v<float> / 180.0f);
+    const auto w = 0.5f * width;
+    const auto h = 0.5f * height;
+    const auto mid = shape * h;
+    const auto horizontal = strength * width / 3.0f;
+    const auto vertical_x = strength * height * std::cos(tangent) / 3.0f;
+    const auto vertical_y = strength * height * std::sin(tangent) / 3.0f;
+
+    const Point control[] = {
+      {w, mid}, {w - vertical_x, mid - vertical_y}, {horizontal, -h}, {0, -h},
+      {-horizontal, -h}, {-w + vertical_x, mid - vertical_y}, {-w, mid},
+      {-w + vertical_x, mid + vertical_y}, {-horizontal, h}, {0, h},
+      {horizontal, h}, {w - vertical_x, mid + vertical_y}, {w, mid}
+    };
+    std::vector<Point> spine;
+    spine.reserve(divisions + 1);
+    for(std::uint32_t segment = 0; segment < 4; ++segment) {
+      const auto steps = divisions / 4 + (segment < divisions % 4 ? 1 : 0);
+      const auto* p = control + segment * 3;
+      for(std::uint32_t i = segment == 0 ? 0 : 1; i <= steps; ++i) {
+        const auto t = static_cast<float>(i) / steps;
+        spine.push_back({
+          Geometry::bezier(p[0][0], p[1][0], p[2][0], p[3][0], t),
+          Geometry::bezier(p[0][1], p[1][1], p[2][1], p[3][1], t)
+        });
+      }
+    }
+    DuctSpine::remove_closing_point(spine);
+    return spine;
+  }
+};
 
 }  // namespace
 
@@ -85,15 +90,15 @@ std::vector<Point> sample_spine(float shape, float width, float height, std::uin
  * @param chord_divs Requested number of chordwise or perimeter subdivisions.
  * @return Indexed duct surface mesh.
  */
-Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height, float chord,
+Mesh Geometry::generate_duct_mesh(float spine_shape, float spine_width, float spine_height, float chord,
   float thickness, float camber, float camber_loc, bool invert, std::uint32_t chord_divs) {
-  if(!positive_dimension(spine_width) || !positive_dimension(spine_height) || !positive_dimension(chord)) {
+  if(!MeshDimensions::positive_dimension(spine_width) || !MeshDimensions::positive_dimension(spine_height) || !MeshDimensions::positive_dimension(chord)) {
     return {};
   }
   chord_divs = std::max(chord_divs, std::uint32_t{4});
-  const auto spine = sample_spine(std::clamp(spine_shape, -1.0f, 1.0f), spine_width,
+  const auto spine = DuctSpine::sample_spine(std::clamp(spine_shape, -1.0f, 1.0f), spine_width,
     spine_height, std::max(chord_divs * 2, std::uint32_t{24}));
-  auto profile = sample_naca_four(chord_divs, std::fmax(thickness, 0), camber, camber_loc, true);
+  auto profile = Geometry::sample_naca_four(chord_divs, std::fmax(thickness, 0), camber, camber_loc, true);
   // The sharp trailing edge has two distinct surface normals. Keep the
   // closing sample at exactly the same point, with its own vertex index.
   profile.back() = profile.front();
@@ -155,7 +160,7 @@ Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height
       nz = -nz;
     }
     for(const auto& [x, z] : profile) {
-      append(mesh.positions, {x, current[0] + ny * z, current[1] + nz * z});
+      Geometry::append(mesh.positions, {x, current[0] + ny * z, current[1] + nz * z});
     }
 
     const auto next_row = (i + 1) % rows;
@@ -165,7 +170,7 @@ Mesh generate_duct_mesh(float spine_shape, float spine_width, float spine_height
       const auto b = next_row * columns + j;
       const auto c = next_row * columns + next_col;
       const auto d = i * columns + next_col;
-      append(mesh.indices, {a, b, c, a, c, d});
+      Geometry::append(mesh.indices, {a, b, c, a, c, d});
     }
   }
   return mesh;

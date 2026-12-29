@@ -14,19 +14,39 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
 
-const readJson = (filePath) => JSON.parse(fs.readFileSync(filePath, 'utf8'));
+/**
+ * Collects application and dependency metadata for the information panel.
+ */
+class WEBVSP_GENERATE_INFO {
 
-const uniqueByName = (items) => {
-  const seen = new Set();
-  return items.filter((item) => {
-    const key = item.name.toLowerCase();
-    if(seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-    return true;
-  });
-};
+  /**
+   * Reads and decodes a UTF-8 project metadata file.
+   * @param {string} filePath
+   * @returns {object}
+   */
+  static readJson(filePath) {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  }
+
+  /**
+   * Keeps the first project for each case-insensitive dependency name.
+   * @param {object[]} items
+   * @returns {object[]}
+   */
+  static uniqueByName(items) {
+    const seen = new Set();
+    return items.filter((item) => {
+      const key = item.name.toLowerCase();
+      if(seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+  }
+}
+
+const { readJson, uniqueByName } = WEBVSP_GENERATE_INFO;
 
 const packageJson = readJson(path.join(repoRoot, 'package.json'));
 

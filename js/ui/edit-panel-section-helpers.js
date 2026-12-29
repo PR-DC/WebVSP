@@ -14,23 +14,33 @@
  */
 
 /**
- * @param {AppState} state
- * @param {(geomId: string) => SectionState | null} getState
- * @param {(geomId: string, activeIndex: number, enabled: boolean) => void} setHighlight
- * @param {boolean} enabled
+ * Updates the highlighted loft station when the active section changes.
  */
-export const updateActiveSectionHighlight = (
-  state,
-  getState,
-  setHighlight,
-  enabled
-) => {
-  if(!state.activeGeometryId) {
-    return;
+class WEBVSP_EDIT_PANEL_SECTION_HELPERS {
+
+  /**
+   * Updates the active section highlight.
+   * @param {AppState} state
+   * @param {(geomId: string) => SectionState | null} getState
+   * @param {(geomId: string, activeIndex: number, enabled: boolean) => void} setHighlight
+   * @param {boolean} enabled
+   * @returns {void}
+   */
+  static updateActiveSectionHighlight(
+    state,
+    getState,
+    setHighlight,
+    enabled
+  ) {
+    if(!state.activeGeometryId) {
+      return;
+    }
+    const sectionState = getState(state.activeGeometryId);
+    if(!sectionState) {
+      return;
+    }
+    setHighlight(state.activeGeometryId, sectionState.activeIndex, enabled);
   }
-  const sectionState = getState(state.activeGeometryId);
-  if(!sectionState) {
-    return;
-  }
-  setHighlight(state.activeGeometryId, sectionState.activeIndex, enabled);
-};
+}
+
+export const { updateActiveSectionHighlight } = WEBVSP_EDIT_PANEL_SECTION_HELPERS;

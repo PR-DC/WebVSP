@@ -7,19 +7,30 @@
  */
 
 /** @typedef {import('../state.js').AppState} AppState */
+
 /** @typedef {import('../geometry/geometry.js').Geometry} Geometry */
 
 /**
- * @param {AppState} state
- * @param {Geometry} geometry
+ * Routes active wing changes through the mesh update path.
  */
-export const updateActiveWingMesh = (state, geometry) => {
-  if(!state.activeGeometryId) {
-    return;
+class WEBVSP_EDIT_PANEL_WING_HELPERS {
+
+  /**
+   * Updates the active wing mesh.
+   * @param {AppState} state
+   * @param {Geometry} geometry
+   * @returns {void}
+   */
+  static updateActiveWingMesh(state, geometry) {
+    if(!state.activeGeometryId) {
+      return;
+    }
+    const plan = geometry.getGeometryEntry(state.activeGeometryId)?.wing?.plan;
+    if(!plan) {
+      return;
+    }
+    geometry.updateGeometryMesh(state.activeGeometryId);
   }
-  const plan = geometry.getGeometryEntry(state.activeGeometryId)?.wing?.plan;
-  if(!plan) {
-    return;
-  }
-  geometry.updateGeometryMesh(state.activeGeometryId);
-};
+}
+
+export const { updateActiveWingMesh } = WEBVSP_EDIT_PANEL_WING_HELPERS;

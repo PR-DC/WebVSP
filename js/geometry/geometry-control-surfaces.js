@@ -7,29 +7,55 @@
  */
 
 /** @typedef {import('../types.js').WingControlSurface} WingControlSurface */
+
 /** @typedef {import('../types.js').WingControlSurfaceState} WingControlSurfaceState */
+
 /** @typedef {import('../types.js').WingSectionState} WingSectionState */
 import { clampRange } from '../helpers.js';
 
 const EPSILON = 1.0e-7;
 
 /** @typedef {{ x: number; y: number; z: number; eta: number; u: number; s: number }} ParamVertex */
+
 /** @typedef {{ positions: Float32Array; indices: Uint32Array }} MeshData */
 
 /** @typedef {{x:number, y:number, z:number}} Point */
+
 /** @typedef {{first:number, second:number, firstVertex:ParamVertex, secondVertex:ParamVertex}} BoundaryEdge */
 
-/** Collects one skin and its sharp cut faces in model coordinates. */
+/**
+ * Collects one skin and its sharp cut faces in model coordinates.
+ */
 class WEBVSP_CONTROL_SURFACE_ACCUMULATOR {
-  /** @type {number[]} XYZ coordinates in model units. */
+
+  /**
+   * XYZ coordinates in model units.
+   * @type {number[]}
+   */
   positions = [];
-  /** @type {number[]} Triangle indices in winding order. */
+
+  /**
+   * Triangle indices in winding order.
+   * @type {number[]}
+   */
   indices = [];
-  /** @type {Map<string, number>} Skin vertex indices keyed by loft parameters. */
+
+  /**
+   * Skin vertex indices keyed by loft parameters.
+   * @type {Map<string, number>}
+   */
   surfaceVertices = new Map();
-  /** @type {ParamVertex[]} Parametric skin vertices in insertion order. */
+
+  /**
+   * Parametric skin vertices in insertion order.
+   * @type {ParamVertex[]}
+   */
   surfaceRecords = [];
-  /** @type {Map<string, number>} Triangle incidence by undirected edge. */
+
+  /**
+   * Triangle incidence by undirected edge.
+   * @type {Map<string, number>}
+   */
   surfaceEdges = new Map();
 
   /**
@@ -54,6 +80,7 @@ class WEBVSP_CONTROL_SURFACE_ACCUMULATOR {
    * Records one edge of the triangulated skin.
    * @param {number} first
    * @param {number} second
+   * @returns {void}
    */
   addSurfaceEdge(first, second) {
     const key = first < second ? `${first}:${second}` : `${second}:${first}`;
@@ -95,6 +122,7 @@ class WEBVSP_CONTROL_SURFACE_ACCUMULATOR {
   /**
    * Triangulates one clipped, convex skin polygon.
    * @param {ParamVertex[]} polygon
+   * @returns {void}
    */
   addSurfacePolygon(polygon) {
     if(polygon.length < 3) {
@@ -114,6 +142,7 @@ class WEBVSP_CONTROL_SURFACE_ACCUMULATOR {
    * Adds a planar cut face as a center fan with a requested outward normal.
    * @param {Point[]} points
    * @param {Point} targetNormal
+   * @returns {void}
    */
   addSharpCap(points, targetNormal) {
     const polygon = WEBVSP_CONTROL_SURFACE_MESH.removeConsecutiveDuplicates(points);
@@ -138,7 +167,10 @@ class WEBVSP_CONTROL_SURFACE_ACCUMULATOR {
     }
   }
 
-  /** @returns {MeshData} Typed indexed geometry owned by the caller. */
+  /**
+   * Packs the accumulated coordinates and triangle indices into typed mesh buffers.
+   * @returns {MeshData} Typed indexed geometry owned by the caller.
+   */
   toMeshData() {
     return {
       positions: new Float32Array(this.positions),
@@ -147,8 +179,11 @@ class WEBVSP_CONTROL_SURFACE_ACCUMULATOR {
   }
 }
 
-/** Partitions regular wing lofts using semispan (eta), chord (u) and profile (s) fractions. */
+/**
+ * Partitions regular wing lofts using semispan (eta), chord (u) and profile (s) fractions.
+ */
 export class WEBVSP_CONTROL_SURFACE_MESH {
+
   /**
    * Joins independent indexed meshes for component-level mass accounting.
    * Render and export ownership remain separate.
@@ -201,8 +236,10 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
    * @returns {{inside: ParamVertex[], outside: ParamVertex[]}} Fragments sharing the cut vertices.
    */
   static splitPolygon(polygon, constraint) {
+
     /** @type {ParamVertex[]} */
     const inside = [];
+
     /** @type {ParamVertex[]} */
     const outside = [];
     if(!polygon.length) {
@@ -255,6 +292,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
   static subtractConvex(polygon, constraints) {
     let candidates = [{ polygon, inside: true }];
     for(const constraint of constraints) {
+
       /** @type {Array<{ polygon: ParamVertex[]; inside: boolean }>} */
       const next = [];
       candidates.forEach((candidate) => {
@@ -280,6 +318,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
   static vectorBetween(a, b) {
     return ({ x: b.x - a.x, y: b.y - a.y, z: b.z - a.z });
   }
+
   /**
    * Scalar product of two vectors.
    * @param {Point} a
@@ -289,6 +328,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
   static dot(a, b) {
     return a.x * b.x + a.y * b.y + a.z * b.z;
   }
+
   /**
    * Right-handed vector product.
    * @param {Point} a
@@ -302,6 +342,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
       z: a.x * b.y - a.y * b.x
     });
   }
+
   /**
    * Returns a unit direction or the zero vector.
    * @param {Point} value
@@ -435,6 +476,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
    * @returns {ParamVertex[][]}
    */
   static buildSkinTriangles(grid) {
+
     /** @type {ParamVertex[][]} */
     const triangles = [];
     for(let row = 0; row + 1 < grid.length; row += 1) {
@@ -576,6 +618,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
    * @param {number} eta
    * @param {number} hinge
    * @param {Point} targetNormal
+   * @returns {void}
    */
   static addSpanCap(mesh, eta, hinge, targetNormal) {
     const edges = mesh.getSurfaceBoundaryEdges((first, second) =>
@@ -595,6 +638,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
    * @param {number} end
    * @param {(eta: number) => number} hingeAt
    * @param {number} outwardSign
+   * @returns {void}
    */
   static addHingeWall(mesh, grid, start, end, hingeAt, outwardSign) {
     const onHinge = (vertex) => vertex.eta >= start - 1.0e-6 && vertex.eta <= end + 1.0e-6
@@ -696,6 +740,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
    * @param {number} end
    * @param {(eta: number) => number} hingeAt
    * @param {number} degrees
+   * @returns {void}
    */
   static deflectMesh(mesh, grid, start, end, hingeAt, degrees) {
     if(Math.abs(degrees) < EPSILON || mesh.positions.length === 0) {
@@ -757,7 +802,7 @@ export class WEBVSP_CONTROL_SURFACE_MESH {
     const bounds = controlState.surfaces.filter((surface) => surface.enabled)
       .map((surface) => this.buildBounds(surface, sections, totalSpan));
     const triangles = this.buildSkinTriangles(grid);
-    const mainMesh = new WEBVSP_CONTROL_SURFACE_ACCUMULATOR()
+    const mainMesh = new WEBVSP_CONTROL_SURFACE_ACCUMULATOR();
 
     triangles.forEach((triangle) => {
       let fragments = [triangle];

@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+
 /** @typedef {import('../types.js').GeometryRender} GeometryRender */
 
 /**
@@ -19,36 +20,46 @@ import * as THREE from 'three';
  */
 
 /**
- * @param {PickingOptions} options
+ * Identifies the component or orbit target under a viewport pointer.
  */
-export const createScenePicking = (options) => {
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
+class WEBVSP_SCENE_PICKING {
 
   /**
-   * @param {PointerEvent} event
+   * Resolves pointer positions to visible model components.
+   * @param {PickingOptions} options
+   * @returns {object}
    */
-  const pickNodeId = (event) => {
-    if(!options.viewport) {
-      return;
-    }
-    const rect = options.viewport.getBoundingClientRect();
-    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(pointer, options.getCamera());
-    const hits = raycaster.intersectObjects(options.getVisibleMeshes(), false);
-    if(hits.length === 0) {
-      return;
-    }
-    const hitMesh = hits[0].object;
-    const hitId = hitMesh.userData.nodeId;
-    if(!hitId) {
-      return;
-    }
-    const render = options.getRenderByNode().get(hitId);
-    const label = render?.mesh.userData.label;
-    options.onPickGeometry?.(hitId, label);
-  };
+  static createScenePicking(options) {
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
 
-  return { pickNodeId };
-};
+    /**
+     * @param {PointerEvent} event
+     */
+    const pickNodeId = (event) => {
+      if(!options.viewport) {
+        return;
+      }
+      const rect = options.viewport.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, options.getCamera());
+      const hits = raycaster.intersectObjects(options.getVisibleMeshes(), false);
+      if(hits.length === 0) {
+        return;
+      }
+      const hitMesh = hits[0].object;
+      const hitId = hitMesh.userData.nodeId;
+      if(!hitId) {
+        return;
+      }
+      const render = options.getRenderByNode().get(hitId);
+      const label = render?.mesh.userData.label;
+      options.onPickGeometry?.(hitId, label);
+    };
+
+    return { pickNodeId };
+  }
+}
+
+export const { createScenePicking } = WEBVSP_SCENE_PICKING;

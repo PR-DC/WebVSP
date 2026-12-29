@@ -17,41 +17,47 @@ using emscripten::val;
 using namespace webvsp;
 
 /**
- * Creates a typed array owned by JavaScript so it survives WASM memory growth.
- * @tparam T Element type of the native buffer.
- * @param buffer Native data to copy in its original order.
- * @return JavaScript-owned typed array with the copied elements.
+ * Converts native mesh and curve buffers to JavaScript values at the WASM boundary.
  */
-template<class T>
-val copy_buffer(const std::vector<T>& buffer) {
-  return val(emscripten::typed_memory_view(buffer.size(), buffer.data())).template call<val>("slice");
-}
+struct BindingBuffers {
 
-/**
- * Converts native mesh buffers to the shape expected by the renderer.
- * @param mesh Native mesh whose buffers are copied.
- * @return Object containing typed position and triangle index arrays.
- */
-val mesh_object(Mesh mesh) {
-  auto result = val::object();
-  result.set("positions", copy_buffer(mesh.positions));
-  result.set("indices", copy_buffer(mesh.indices));
-  result.set("loftVertexCount", mesh.loft_vertex_count);
-  return result;
-}
+  /**
+   * Creates a typed array owned by JavaScript so it survives WASM memory growth.
+   * @tparam T Element type of the native buffer.
+   * @param buffer Native data to copy in its original order.
+   * @return JavaScript-owned typed array with the copied elements.
+   */
+  template<class T>
+  static val copy_buffer(const std::vector<T>& buffer) {
+    return val(emscripten::typed_memory_view(buffer.size(), buffer.data())).template call<val>("slice");
+  }
 
-/**
- * Converts XY pairs and calls the corresponding curve operation.
- * @param type Packed shape or interpolation identifier.
- * @param points JavaScript array of flattened X and Y control coordinates.
- * @param x Query coordinate on the X axis.
- * @param derivative Whether to evaluate the derivative instead of the ordinate.
- * @return Requested curve ordinate or slope at X.
- */
-float sample_curve(std::uint32_t type, const val& points, float x, bool derivative) {
-  const auto coordinates = emscripten::convertJSArrayToNumberVector<float>(points);
-  return evaluate_curve(type, coordinates, x, derivative);
-}
+  /**
+   * Converts native mesh buffers to the shape expected by the renderer.
+   * @param mesh Native mesh whose buffers are copied.
+   * @return Object containing typed position and triangle index arrays.
+   */
+  static val mesh_object(Mesh mesh) {
+    auto result = val::object();
+    result.set("positions", BindingBuffers::copy_buffer(mesh.positions));
+    result.set("indices", BindingBuffers::copy_buffer(mesh.indices));
+    result.set("loftVertexCount", mesh.loft_vertex_count);
+    return result;
+  }
+
+  /**
+   * Converts XY pairs and calls the corresponding curve operation.
+   * @param type Packed shape or interpolation identifier.
+   * @param points JavaScript array of flattened X and Y control coordinates.
+   * @param x Query coordinate on the X axis.
+   * @param derivative Whether to evaluate the derivative instead of the ordinate.
+   * @return Requested curve ordinate or slope at X.
+   */
+  static float sample_curve(std::uint32_t type, const val& points, float x, bool derivative) {
+    const auto coordinates = emscripten::convertJSArrayToNumberVector<float>(points);
+    return CurveSampling::evaluate_curve(type, coordinates, x, derivative);
+  }
+};
 
 }  // namespace
 
@@ -59,6 +65,7 @@ float sample_curve(std::uint32_t type, const val& points, float x, bool derivati
  * Registers the geometry, rig and curve functions on the WebAssembly module.
  */
 EMSCRIPTEN_BINDINGS(webvsp_geometry) {
+
   /**
    * Copies and validates the anthropometric model assets used for lazy reference setup.
    * @param male_coefficients Measurement-to-component coefficients for the male reference population.
@@ -81,7 +88,7 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
     const val& male_surface_components, const val& female_surface_components,
     const val& joint_indices, const val& half_triangles) {
     using emscripten::convertJSArrayToNumberVector;
-    return human::init_human_data({
+    return human::HumanGenerator::init_human_data({
       {convertJSArrayToNumberVector<float>(male_coefficients),
         convertJSArrayToNumberVector<float>(male_joint_mean),
         convertJSArrayToNumberVector<float>(male_joint_components),
@@ -96,6 +103,7 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
       convertJSArrayToNumberVector<std::int32_t>(half_triangles)
     });
   });
+
   /**
    * Builds the fitted and posed human model for the renderer.
    * @param anthropometric Packed population, stature, BMI, body proportions, age, and output scale.
@@ -105,13 +113,14 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
   emscripten::function("generate_human_mesh", +[](const val& anthropometric, const val& pose) {
     const auto inputs = emscripten::convertJSArrayToNumberVector<float>(anthropometric);
     const auto angles = emscripten::convertJSArrayToNumberVector<float>(pose);
-    auto mesh = human::generate_human_mesh(inputs, angles);
-    auto result = mesh_object(std::move(mesh.surface));
+    auto mesh = human::HumanGenerator::generate_human_mesh(inputs, angles);
+    auto result = BindingBuffers::mesh_object(std::move(mesh.surface));
     result.set("volume", mesh.volume);
-    result.set("skeletonPositions", copy_buffer(mesh.skeleton_positions));
-    result.set("skeletonIndices", copy_buffer(mesh.skeleton_indices));
+    result.set("skeletonPositions", BindingBuffers::copy_buffer(mesh.skeleton_positions));
+    result.set("skeletonIndices", BindingBuffers::copy_buffer(mesh.skeleton_indices));
     return result;
   });
+
   /**
    * Exposes the box surface generator to JavaScript.
    * @param length Extent along X.
@@ -120,16 +129,18 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @return Object with copied position and triangle index buffers.
    */
   emscripten::function("generate_box_mesh", +[](float length, float breadth, float height) {
-    return mesh_object(generate_box_mesh(length, breadth, height));
+    return BindingBuffers::mesh_object(Geometry::generate_box_mesh(length, breadth, height));
   });
+
   /**
    * Exposes a sphere using the equal-axis ellipsoid kernel.
    * @param radius Positive radius in model units.
    * @return Object with copied position and triangle index buffers.
    */
   emscripten::function("generate_sphere_mesh", +[](float radius) {
-    return mesh_object(generate_ellipsoid_mesh(radius, radius, radius));
+    return BindingBuffers::mesh_object(Geometry::generate_ellipsoid_mesh(radius, radius, radius));
   });
+
   /**
    * Exposes the closed solid-cylinder generator to JavaScript.
    * @param length Extent along X.
@@ -137,8 +148,9 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @return Object with copied position and triangle index buffers.
    */
   emscripten::function("generate_cylinder_mesh", +[](float length, float diameter) {
-    return mesh_object(generate_cylinder_mesh(length, diameter));
+    return BindingBuffers::mesh_object(Geometry::generate_cylinder_mesh(length, diameter));
   });
+
   /**
    * Exposes the cone surface generator to JavaScript.
    * @param height Distance from base to tip along X.
@@ -146,16 +158,18 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @return Object with copied position and triangle index buffers.
    */
   emscripten::function("generate_cone_mesh", +[](float height, float diameter) {
-    return mesh_object(generate_cone_mesh(height, diameter));
+    return BindingBuffers::mesh_object(Geometry::generate_cone_mesh(height, diameter));
   });
+
   /**
    * Exposes the disk surface generator to JavaScript.
    * @param diameter Full diameter in model units.
    * @return Object with copied position and triangle index buffers.
    */
   emscripten::function("generate_disk_mesh", +[](float diameter) {
-    return mesh_object(generate_disk_mesh(diameter));
+    return BindingBuffers::mesh_object(Geometry::generate_disk_mesh(diameter));
   });
+
   /**
    * Exposes the ellipsoid surface generator to JavaScript.
    * @param a Longitudinal semiaxis.
@@ -164,8 +178,9 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @return Object with copied position and triangle index buffers.
    */
   emscripten::function("generate_ellipsoid_mesh", +[](float a, float b, float c) {
-    return mesh_object(generate_ellipsoid_mesh(a, b, c));
+    return BindingBuffers::mesh_object(Geometry::generate_ellipsoid_mesh(a, b, c));
   });
+
   /**
    * Exposes the streamlined pod generator to JavaScript.
    * @param length Overall longitudinal length in model units.
@@ -173,8 +188,9 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @return Object with copied position and triangle index buffers.
    */
   emscripten::function("generate_pod_mesh", +[](float length, float fineness) {
-    return mesh_object(generate_pod_mesh(length, fineness));
+    return BindingBuffers::mesh_object(Geometry::generate_pod_mesh(length, fineness));
   });
+
   /**
    * Exposes the closed duct generator to JavaScript.
    * @param shape Spine shoulder position.
@@ -190,8 +206,9 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    */
   emscripten::function("generate_duct_mesh", +[](float shape, float width, float height, float chord,
     float thickness, float camber, float camber_loc, bool invert, std::uint32_t divisions) {
-    return mesh_object(generate_duct_mesh(shape, width, height, chord, thickness, camber, camber_loc, invert, divisions));
+    return BindingBuffers::mesh_object(Geometry::generate_duct_mesh(shape, width, height, chord, thickness, camber, camber_loc, invert, divisions));
   });
+
   /**
    * Samples a named profile using the supplied renderer controls.
    * @param name Profile identifier used by the model format.
@@ -218,14 +235,15 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
       }
     }
     const std::array<float, 6> params{camber, camber_loc, thickness, sharp ? 1.0f : 0.0f, exponent, radius};
-    auto profile = build_profile(name, divisions, read_profile_params(params), file);
+    auto profile = Profiles::build_profile(name, divisions, Profiles::read_profile_params(params), file);
     std::vector<float> coordinates;
     coordinates.reserve(profile.size() * 2);
     for(const auto& [x, z] : profile) {
-      append(coordinates, {x, z});
+      Geometry::append(coordinates, {x, z});
     }
-    return copy_buffer(coordinates);
+    return BindingBuffers::copy_buffer(coordinates);
   });
+
   /**
    * Samples a named profile using the complete packed cross-section controls.
    * @param name Profile identifier used by the model format.
@@ -245,18 +263,19 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
         file.push_back({coordinates[i - 1], coordinates[i]});
       }
     }
-    auto profile = align_anisotropic(build_profile(name, divisions, read_profile_params(parameters), file));
-    const auto policy = section_node_policy(name);
+    auto profile = Sections::align_anisotropic(Profiles::build_profile(name, divisions, Profiles::read_profile_params(parameters), file));
+    const auto policy = Sections::section_node_policy(name);
     const auto count = std::max(static_cast<std::size_t>(divisions) + 1,
-      section_required_count(profile, policy));
-    profile = resample_section(std::move(profile), count, policy);
+      Sections::section_required_count(profile, policy));
+    profile = Sections::resample_section(std::move(profile), count, policy);
     std::vector<float> result;
     result.reserve(profile.size() * 2);
     for(const auto& [x, z] : profile) {
-      append(result, {x, z});
+      Geometry::append(result, {x, z});
     }
-    return copy_buffer(result);
+    return BindingBuffers::copy_buffer(result);
   });
+
   /**
    * Copies the packed wing definition and lofts the wing in WebAssembly.
    * @param types Packed profile types in station order.
@@ -274,13 +293,14 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
   emscripten::function("generate_wing_mesh_with_sections", +[](const val& types, const val& shape,
     const val& file, const val& counts, std::uint32_t profiles, std::uint32_t chord,
     const val& sections, std::uint32_t section_count, const val& subdivisions, bool solid) {
-    auto mesh = generate_wing_mesh(emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
+    auto mesh = Sections::generate_wing_mesh(emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
       emscripten::convertJSArrayToNumberVector<float>(shape), emscripten::convertJSArrayToNumberVector<float>(file),
       emscripten::convertJSArrayToNumberVector<std::uint32_t>(counts), profiles, chord,
       emscripten::convertJSArrayToNumberVector<float>(sections), section_count,
       emscripten::convertJSArrayToNumberVector<std::uint32_t>(subdivisions), solid);
-    return mesh_object(std::move(mesh));
+    return BindingBuffers::mesh_object(std::move(mesh));
   });
+
   /**
    * Copies a planar profile and revolves it about the X axis.
    * @param type Packed shape or interpolation identifier.
@@ -296,10 +316,11 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    */
   emscripten::function("generate_bor_mesh", +[](std::uint32_t type, const val& shape, const val& points,
     std::uint32_t count, std::uint32_t chord, float width, float height, float diameter, float angle) {
-    auto mesh = generate_body_of_revolution(type, emscripten::convertJSArrayToNumberVector<float>(shape),
+    auto mesh = Sections::generate_body_of_revolution(type, emscripten::convertJSArrayToNumberVector<float>(shape),
       emscripten::convertJSArrayToNumberVector<float>(points), count, chord, width, height, diameter, angle);
-    return mesh_object(std::move(mesh));
+    return BindingBuffers::mesh_object(std::move(mesh));
   });
+
   /**
    * Copies the packed station and skinning inputs and lofts the fuselage.
    * @param types Packed profile types in station order.
@@ -318,19 +339,20 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
   emscripten::function("generate_fuselage_mesh_with_sections", +[](const val& types, const val& shape,
     const val& file, const val& counts, std::uint32_t sections, std::uint32_t chord, const val& dimensions,
     const val& subdivisions, const val& values, const val& flags, bool solid) {
-    auto mesh = generate_fuselage(emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
+    auto mesh = Sections::generate_fuselage(emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
       emscripten::convertJSArrayToNumberVector<float>(shape), emscripten::convertJSArrayToNumberVector<float>(file),
       emscripten::convertJSArrayToNumberVector<std::uint32_t>(counts), sections, chord,
       emscripten::convertJSArrayToNumberVector<float>(dimensions), emscripten::convertJSArrayToNumberVector<std::uint32_t>(subdivisions),
       emscripten::convertJSArrayToNumberVector<float>(values), emscripten::convertJSArrayToNumberVector<std::uint32_t>(flags),
       solid);
-    auto result = mesh_object(std::move(mesh));
+    auto result = BindingBuffers::mesh_object(std::move(mesh));
     if(!mesh.defaults.empty()) {
-      result.set("skinDefaults", copy_buffer(mesh.defaults));
-      result.set("skinGuides", copy_buffer(mesh.guides));
+      result.set("skinDefaults", BindingBuffers::copy_buffer(mesh.defaults));
+      result.set("skinGuides", BindingBuffers::copy_buffer(mesh.guides));
     }
     return result;
   });
+
   /**
    * Generates a true axisymmetric rocket body from longitudinal station triples.
    * @param stations Packed X/outer-radius/inner-radius station triples.
@@ -340,8 +362,9 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @return Indexed rocket mesh buffers.
    */
   emscripten::function("generate_rocket_body", +[](const val& stations, std::uint32_t count, std::uint32_t chord, bool closed) {
-    return mesh_object(generate_rocket_body(emscripten::convertJSArrayToNumberVector<float>(stations), count, chord, closed));
+    return BindingBuffers::mesh_object(Sections::generate_rocket_body(emscripten::convertJSArrayToNumberVector<float>(stations), count, chord, closed));
   });
+
   /**
    * Generates a Rocket Body using the shared cross-section profile kernel.
    * @param types Cross-section type IDs.
@@ -359,7 +382,7 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
   emscripten::function("generate_rocket_body_sections", +[](const val& types, const val& shape,
     const val& stations, std::uint32_t count, std::uint32_t chord, bool closed,
     const val& file, const val& counts, const val& profiles, const val& profile_counts) {
-    return mesh_object(generate_rocket_body_sections(
+    return BindingBuffers::mesh_object(Sections::generate_rocket_body_sections(
       emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
       emscripten::convertJSArrayToNumberVector<float>(shape),
       emscripten::convertJSArrayToNumberVector<float>(stations), count, chord, closed,
@@ -368,6 +391,7 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
       emscripten::convertJSArrayToNumberVector<float>(profiles),
       emscripten::convertJSArrayToNumberVector<std::uint32_t>(profile_counts)));
   });
+
   /**
    * Copies the packed blade sections, design settings and curves, then builds the propeller.
    * @param types Packed profile types in station order.
@@ -386,13 +410,14 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
   emscripten::function("generate_prop_mesh", +[](const val& types, const val& controls, const val& shape,
     const val& points, const val& counts, std::uint32_t section_count, std::uint32_t chord_divs,
     const val& curve_types, const val& curve_counts, const val& curve_points, const val& parameters) {
-    return mesh_object(generate_propeller(emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
+    return BindingBuffers::mesh_object(Geometry::generate_propeller(emscripten::convertJSArrayToNumberVector<std::uint32_t>(types),
       emscripten::convertJSArrayToNumberVector<float>(controls), emscripten::convertJSArrayToNumberVector<float>(shape),
       emscripten::convertJSArrayToNumberVector<float>(points), emscripten::convertJSArrayToNumberVector<std::uint32_t>(counts),
       section_count, chord_divs, emscripten::convertJSArrayToNumberVector<std::uint32_t>(curve_types),
       emscripten::convertJSArrayToNumberVector<std::uint32_t>(curve_counts),
       emscripten::convertJSArrayToNumberVector<float>(curve_points), emscripten::convertJSArrayToNumberVector<float>(parameters)));
   });
+
   /**
    * Evaluates a design curve exposed to JavaScript.
    * @param type Packed interpolation mode.
@@ -401,8 +426,9 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @return Curve ordinate at X.
    */
   emscripten::function("evaluate_curve_value", +[](std::uint32_t type, const val& points, float x) {
-    return sample_curve(type, points, x, false);
+    return BindingBuffers::sample_curve(type, points, x, false);
   });
+
   /**
    * Evaluates the slope of a design curve exposed to JavaScript.
    * @param type Packed interpolation mode.
@@ -411,6 +437,6 @@ EMSCRIPTEN_BINDINGS(webvsp_geometry) {
    * @return Derivative with respect to X.
    */
   emscripten::function("evaluate_curve_deriv", +[](std::uint32_t type, const val& points, float x) {
-    return sample_curve(type, points, x, true);
+    return BindingBuffers::sample_curve(type, points, x, true);
   });
 }

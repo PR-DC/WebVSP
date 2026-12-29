@@ -7,36 +7,62 @@ import { Color, Vector3 } from 'three';
 
 const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]];
 
-const settleCamera = async (gui, controls) => {
-  const previousTarget = controls.target.clone();
-  const previousEye = controls.object.position.clone();
-  let stableSamples = 0;
-  await gui.wait(() => {
-    const movement = previousTarget.distanceTo(controls.target) + previousEye.distanceTo(controls.object.position);
-    previousTarget.copy(controls.target);
-    previousEye.copy(controls.object.position);
-    stableSamples = movement < 1e-6 ? stableSamples + 1 : 0;
-    return stableSamples >= 3;
-  }, 'camera settles after viewport movement');
-};
+/**
+ * Measures camera motion and screen-space clearance for appearance workflows.
+ */
+class WEBVSP_APPEARANCE_TESTS {
 
-const projectScenePoint = (gui, point) => {
-  const renderer = gui.app.scene.renderer;
-  const rect = renderer.domElement.getBoundingClientRect();
-  const projected = point.clone().project(gui.app.scene.controls.object);
-  return {
-    x: rect.left + (projected.x + 1) * rect.width * 0.5,
-    y: rect.top + (1 - projected.y) * rect.height * 0.5
-  };
-};
+  /**
+   * Waits for the camera to settle before testing projected coordinates.
+   * @param {import('./gui.js').WEBVSP_GUI} gui
+   * @param {object} controls
+   * @returns {Promise<void>}
+   */
+  static async settleCamera(gui, controls) {
+    const previousTarget = controls.target.clone();
+    const previousEye = controls.object.position.clone();
+    let stableSamples = 0;
+    await gui.wait(() => {
+      const movement = previousTarget.distanceTo(controls.target) + previousEye.distanceTo(controls.object.position);
+      previousTarget.copy(controls.target);
+      previousEye.copy(controls.object.position);
+      stableSamples = movement < 1e-6 ? stableSamples + 1 : 0;
+      return stableSamples >= 3;
+    }, 'camera settles after viewport movement');
+  }
 
-const assertRightDialogClearance = (gui, label) => {
-  const toolbar = document.querySelector('.viewport-toolbar').getBoundingClientRect();
-  document.querySelectorAll('.geom-editor:not(.hidden), .cross-section-panel:not(.hidden)').forEach((dialog) => {
-    gui.ok(dialog.getBoundingClientRect().bottom <= toolbar.top + 0.5,
-      label + ' overlaps the viewport navigation toolbar');
-  });
-};
+  /**
+   * Projects the scene point.
+   * @param {import('./gui.js').WEBVSP_GUI} gui
+   * @param {object} point
+   * @returns {object}
+   */
+  static projectScenePoint(gui, point) {
+    const renderer = gui.app.scene.renderer;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const projected = point.clone().project(gui.app.scene.controls.object);
+    return {
+      x: rect.left + (projected.x + 1) * rect.width * 0.5,
+      y: rect.top + (1 - projected.y) * rect.height * 0.5
+    };
+  }
+
+  /**
+   * Checks that the fitted geometry remains clear of the right-hand dialog.
+   * @param {import('./gui.js').WEBVSP_GUI} gui
+   * @param {string} label
+   * @returns {void}
+   */
+  static assertRightDialogClearance(gui, label) {
+    const toolbar = document.querySelector('.viewport-toolbar').getBoundingClientRect();
+    document.querySelectorAll('.geom-editor:not(.hidden), .cross-section-panel:not(.hidden)').forEach((dialog) => {
+      gui.ok(dialog.getBoundingClientRect().bottom <= toolbar.top + 0.5,
+        label + ' overlaps the viewport navigation toolbar');
+    });
+  }
+}
+
+const { settleCamera, projectScenePoint, assertRightDialogClearance } = WEBVSP_APPEARANCE_TESTS;
 
 export const appearanceTests = [
   ['Small part zoom follows the pointer and the grid adapts in both projections', async (gui) => {
@@ -316,6 +342,12 @@ export const appearanceTests = [
     await gui.panel('settings');
     const original = gui.find('#camera-select').value;
     const { controls, modules } = gui.app.scene;
+    const white = gui.control('#solver-white');
+    const originalWhite = white.checked;
+    gui.click('#solver-white');
+    gui.equal(getComputedStyle(document.querySelector('#solver section')).backgroundColor,
+      originalWhite ? 'rgb(17, 28, 41)' : 'rgb(255, 255, 255)', 'Solver presentation background');
+    gui.click('#solver-white');
     const canvas = gui.control('#viewport canvas');
     try {
       for(const projection of ['perspective', 'orthographic']) {

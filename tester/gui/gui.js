@@ -3,8 +3,15 @@
  * @license LGPL-3.0-or-later
  */
 
+/**
+ * Drives visible controls and records actions, available options and disabled states.
+ */
 export class WEBVSP_GUI {
-  /** Connects observations to the renderer that owns the GUI. */
+
+  /**
+   * Connects observations to the renderer that owns the GUI.
+   * @param {object} app
+   */
   constructor(app) {
     this.app = app;
     this.actions = new Set();
@@ -13,7 +20,10 @@ export class WEBVSP_GUI {
     this.observeControls();
   }
 
-  /** Inventories static controls and choice values, including tabs that are initially hidden. */
+  /**
+   * Inventories static controls and choice values, including tabs that are initially hidden.
+   * @returns {void}
+   */
   observeControls() {
     const parents = 'button[id], select[id], input[id]:not([readonly], [type="hidden"]), textarea[id]:not([readonly])';
     for(const element of document.querySelectorAll(parents)) {
@@ -63,7 +73,11 @@ export class WEBVSP_GUI {
     }
   }
 
-  /** Records selectable values before a choice can rebuild a dynamic menu. */
+  /**
+   * Records selectable values before a choice can rebuild a dynamic menu.
+   * @param {HTMLSelectElement} select
+   * @returns {string[]}
+   */
   observeOptions(select) {
     const options = [...select.options].filter((option) => !option.matches(':disabled'));
     for(const option of options) {
@@ -72,13 +86,21 @@ export class WEBVSP_GUI {
     return options.map(({ value }) => value);
   }
 
-  /** Finds the first visible element that matches the selector. */
+  /**
+   * Finds the first visible element that matches the selector.
+   * @param {string} selector
+   * @returns {HTMLElement | undefined}
+   */
   find(selector) {
     return [...document.querySelectorAll(selector)].find((element) =>
       element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible');
   }
 
-  /** Requires a visible and, for an action, enabled control. */
+  /**
+   * Requires a visible and, for an action, enabled control.
+   * @param {string} selector
+   * @returns {HTMLElement}
+   */
   control(selector) {
     const element = this.find(selector);
     this.ok(element && !element.matches(':disabled, [aria-disabled="true"]'), 'Unavailable control ' + selector);
@@ -86,12 +108,21 @@ export class WEBVSP_GUI {
     return element;
   }
 
-  /** Activates a rendered button, checkbox, tree entry, or tab. */
+  /**
+   * Activates a rendered button, checkbox, tree entry, or tab.
+   * @param {string} selector
+   * @returns {void}
+   */
   click(selector) {
     this.control(selector).click();
   }
 
-  /** Changes a select through its renderer event and verifies the option exists. */
+  /**
+   * Changes a select through its renderer event and verifies the option exists.
+   * @param {string} selector
+   * @param {unknown} value
+   * @returns {void}
+   */
   choose(selector, value) {
     const select = this.control(selector);
     this.ok(this.observeOptions(select).includes(value), selector + ' has no enabled option ' + value);
@@ -101,7 +132,12 @@ export class WEBVSP_GUI {
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  /** Types into an input and commits via the same Enter and focus events as editing. */
+  /**
+   * Types into an input and commits via the same Enter and focus events as editing.
+   * @param {string} selector
+   * @param {unknown} value
+   * @returns {void}
+   */
   enter(selector, value) {
     const input = this.control(selector);
     let focused = false;
@@ -121,7 +157,12 @@ export class WEBVSP_GUI {
     }
   }
 
-  /** Moves a range control to a new value and emits its input and change events. */
+  /**
+   * Moves a range control to a new value and emits its input and change events.
+   * @param {string} selector
+   * @param {unknown} value
+   * @returns {void}
+   */
   slide(selector, value) {
     const range = this.control(selector);
     range.focus();
@@ -132,7 +173,15 @@ export class WEBVSP_GUI {
     range.blur();
   }
 
-  /** Commits a number input and its slider, checking both the paired display and the resulting value. */
+  /**
+   * Commits a number input and its slider, checking both the paired display and the resulting value.
+   * @param {string} selector
+   * @param {number} typed
+   * @param {number} slid
+   * @param {Function} readValue
+   * @param {Function} changed
+   * @returns {Promise<void>}
+   */
   async editPair(selector, typed, slid, readValue, changed) {
     const range = selector + '-range';
     for(const [control, value, action] of [[selector, typed, 'enter'], [range, slid, 'slide']]) {
@@ -147,12 +196,22 @@ export class WEBVSP_GUI {
     await this.exerciseSteppers(range, readValue);
   }
 
-  /** Identifies the generated stepper button beside a specific range. */
+  /**
+   * Identifies the generated stepper button beside a specific range.
+   * @param {string} range
+   * @param {number} direction
+   * @returns {string}
+   */
   stepperSelector(range, direction) {
     return '.slider-controls:has(' + range + ') .slider-stepper-button[data-step="' + direction + '"]';
   }
 
-  /** Activates both generated stepper buttons by keyboard and checks both committed values. */
+  /**
+   * Activates both generated stepper buttons by keyboard and checks both committed values.
+   * @param {string} range
+   * @param {Function} readValue
+   * @returns {Promise<void>}
+   */
   async exerciseSteppers(range, readValue) {
     const increase = this.stepperSelector(range, 1);
     if(!this.find(increase)) {
@@ -173,7 +232,13 @@ export class WEBVSP_GUI {
     }
   }
 
-  /** Chooses legal stepped values inside the current slider bounds. */
+  /**
+   * Chooses legal stepped values inside the current slider bounds.
+   * @param {string} selector
+   * @param {Function} readValue
+   * @param {Function} changed
+   * @returns {Promise<void>}
+   */
   async varyPair(selector, readValue, changed) {
     const range = this.find(selector + '-range');
     this.ok(range && !range.disabled, 'Unavailable range ' + selector);
@@ -189,14 +254,23 @@ export class WEBVSP_GUI {
     await this.editPair(selector, typed, slid, readValue, changed);
   }
 
-  /** Reads option values for a select in the visible editor. */
+  /**
+   * Reads option values for a select in the visible editor.
+   * @param {string} selector
+   * @returns {string[]}
+   */
   options(selector) {
     const select = this.find(selector);
     this.ok(select?.options, 'Unavailable select ' + selector);
     return this.observeOptions(select);
   }
 
-  /** Checks controls whose presentation is intentionally read-only in this editor. */
+  /**
+   * Checks controls whose presentation is intentionally read-only in this editor.
+   * @param {string} selector
+   * @param {boolean} [record=false]
+   * @returns {void}
+   */
   assertDisabled(selector, record = false) {
     const element = this.find(selector);
     this.ok(element?.disabled, selector + ' should be visible and disabled');
@@ -210,7 +284,11 @@ export class WEBVSP_GUI {
     }
   }
 
-  /** Verifies a mode has deliberately hidden a control present in the markup. */
+  /**
+   * Verifies a mode has deliberately hidden a control present in the markup.
+   * @param {string} selector
+   * @returns {void}
+   */
   assertHidden(selector) {
     this.ok(document.querySelector(selector) && !this.find(selector), selector + ' should be present and hidden');
     this.disabledControls.add(selector);
@@ -225,7 +303,13 @@ export class WEBVSP_GUI {
     }
   }
 
-  /** Activates the visible picker and supplies a fixture at the browser file-selection boundary. */
+  /**
+   * Activates the visible picker and supplies a fixture at the browser file-selection boundary.
+   * @param {string} trigger
+   * @param {string} selector
+   * @param {string} file
+   * @returns {void}
+   */
   upload(trigger, selector, file) {
     const input = document.querySelector(selector);
     this.ok(input instanceof HTMLInputElement && input.type === 'file', 'Missing file input ' + selector);
@@ -249,7 +333,11 @@ export class WEBVSP_GUI {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  /** Opens a visible row context menu through the browser event handler. */
+  /**
+   * Opens a visible row context menu through the browser event handler.
+   * @param {string} selector
+   * @returns {void}
+   */
   contextMenu(selector) {
     const row = this.control(selector);
     const bounds = row.getBoundingClientRect();
@@ -258,12 +346,23 @@ export class WEBVSP_GUI {
     }));
   }
 
-  /** Sends the requested key to the same target as normal keyboard handling. */
+  /**
+   * Sends the requested key to the same target as normal keyboard handling.
+   * @param {string} key
+   * @param {object} [options={}]
+   * @returns {void}
+   */
   key(key, options = {}) {
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...options }));
   }
 
-  /** Sends trusted pointer events to the Electron window, allowing canvas pointer capture. */
+  /**
+   * Sends trusted pointer events to the Electron window, allowing canvas pointer capture.
+   * @param {string} type
+   * @param {object} position
+   * @param {object} [options={}]
+   * @returns {Promise<void>}
+   */
   async pointer(type, position, options = {}) {
     const pressed = type === 'mouseDown' && options.button ? { modifiers: [options.button + 'ButtonDown'] } : {};
     await this.app.bridge.test.pointer({
@@ -275,14 +374,24 @@ export class WEBVSP_GUI {
     await new Promise((resolve) => requestAnimationFrame(() => resolve()));
   }
 
-  /** Checks that a window-coordinate pointer can reach the given element. */
+  /**
+   * Checks that a window-coordinate pointer can reach the given element.
+   * @param {HTMLElement} element
+   * @param {object} point
+   * @returns {void}
+   */
   checkPointerTarget(element, point) {
     const hit = document.elementFromPoint(Math.round(point.x), Math.round(point.y));
     this.ok(element.contains(hit), 'Pointer cannot reach ' + (element.id || element.className)
       + ' at ' + Math.round(point.x) + ',' + Math.round(point.y) + ' (hit ' + (hit?.id || hit?.className || hit?.tagName) + ')');
   }
 
-  /** Clicks a reachable target using trusted window pointer events. */
+  /**
+   * Clicks a reachable target using trusted window pointer events.
+   * @param {HTMLElement} element
+   * @param {object} point
+   * @returns {Promise<void>}
+   */
   async clickAt(element, point) {
     this.checkPointerTarget(element, point);
     await this.pointer('mouseMove', point);
@@ -290,7 +399,11 @@ export class WEBVSP_GUI {
     await this.pointer('mouseUp', point, { button: 'left', clickCount: 1 });
   }
 
-  /** Grabs a native range thumb, checks the live value during movement, and releases it. */
+  /**
+   * Grabs a native range thumb, checks the live value during movement, and releases it.
+   * @param {string} selector
+   * @returns {Promise<number>}
+   */
   async dragSlider(selector) {
     const slider = this.control(selector);
     slider.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -329,7 +442,13 @@ export class WEBVSP_GUI {
     return Number(slider.value);
   }
 
-  /** Drags a rendered target through window coordinates and releases the captured pointer. */
+  /**
+   * Drags a rendered target through window coordinates and releases the captured pointer.
+   * @param {object} from
+   * @param {object} to
+   * @param {string} [button='left']
+   * @returns {Promise<void>}
+   */
   async drag(from, to, button = 'left') {
     await this.pointer('mouseMove', from);
     await this.pointer('mouseDown', from, { button, clickCount: 1 });
@@ -337,7 +456,13 @@ export class WEBVSP_GUI {
     await this.pointer('mouseUp', to, { button, clickCount: 1 });
   }
 
-  /** Waits for state exposed by the GUI or the resulting application output. */
+  /**
+   * Waits for state exposed by the GUI or the resulting application output.
+   * @param {Function} predicate
+   * @param {string} description
+   * @param {number} [timeout=4000]
+   * @returns {Promise<unknown>}
+   */
   async wait(predicate, description, timeout = 4000) {
     const started = performance.now();
     for(;;) {
@@ -352,29 +477,55 @@ export class WEBVSP_GUI {
     }
   }
 
-  /** Waits until Electron persists the requested output from its Save or Export workflow. */
+  /**
+   * Waits until Electron persists the requested output from its Save or Export workflow.
+   * @param {string} kind
+   * @returns {Promise<unknown>}
+   */
   async artifact(kind) {
     return this.wait(() => this.app.bridge.test.readArtifact(kind), kind + ' file', 10000);
   }
 
-  /** Asserts an expected condition for the currently running case. */
+  /**
+   * Asserts an expected condition for the currently running case.
+   * @param {unknown} value
+   * @param {string} message
+   * @returns {void}
+   */
   ok(value, message) {
     if(!value) {
       throw new Error(message);
     }
   }
 
-  /** Asserts an exact value. */
+  /**
+   * Asserts an exact value.
+   * @param {unknown} actual
+   * @param {unknown} expected
+   * @param {string} message
+   * @returns {void}
+   */
   equal(actual, expected, message) {
     this.ok(Object.is(actual, expected), message + '. Expected ' + String(expected) + ', received ' + String(actual));
   }
 
-  /** Asserts a numerical result with an absolute tolerance. */
+  /**
+   * Asserts a numerical result with an absolute tolerance.
+   * @param {unknown} actual
+   * @param {unknown} expected
+   * @param {string} message
+   * @param {number} [tolerance=1e-5]
+   * @returns {void}
+   */
   closeTo(actual, expected, message, tolerance = 1e-5) {
     this.ok(Math.abs(actual - expected) <= tolerance, message + '. Expected ' + expected + ', received ' + actual);
   }
 
-  /** Opens a sidebar panel using its visible toggle. */
+  /**
+   * Opens a sidebar panel using its visible toggle.
+   * @param {string} name
+   * @returns {Promise<unknown>}
+   */
   async panel(name) {
     const panel = '.panel-window[data-panel="' + name + '"]';
     if(!this.find(panel)) {
@@ -383,12 +534,19 @@ export class WEBVSP_GUI {
     return this.wait(() => this.find(panel), name + ' panel');
   }
 
-  /** Reads the geometry tree after a GUI action. */
+  /**
+   * Reads the geometry tree after a GUI action.
+   * @returns {object[]}
+   */
   children() {
     return this.app.geometry_browser.getState().root.children;
   }
 
-  /** Adds a geometry using the editor selector and button. */
+  /**
+   * Adds a geometry using the editor selector and button.
+   * @param {string} type
+   * @returns {Promise<unknown>}
+   */
   async add(type) {
     await this.panel('geom');
     const ids = new Set(this.children().map(({ id }) => id));
@@ -401,12 +559,19 @@ export class WEBVSP_GUI {
     return this.wait(() => this.children().find(({ id }) => !ids.has(id)), type + ' geometry');
   }
 
-  /** Selects a geometry through its rendered tree row. */
+  /**
+   * Selects a geometry through its rendered tree row.
+   * @param {string} id
+   * @returns {string}
+   */
   row(id) {
     return '.tree-item[data-id="' + CSS.escape(id) + '"]';
   }
 
-  /** Deletes all root components through their GUI context menus. */
+  /**
+   * Deletes all root components through their GUI context menus.
+   * @returns {Promise<void>}
+   */
   async clear() {
     if(!this.children().length) {
       return;
@@ -419,12 +584,20 @@ export class WEBVSP_GUI {
     }
   }
 
-  /** Opens a geometry editor tab using its button. */
+  /**
+   * Opens a geometry editor tab using its button.
+   * @param {string} name
+   * @returns {void}
+   */
   tab(name) {
     this.click('.editor-tab[data-tab="' + name + '"]');
   }
 
-  /** Reads the real Three.js geometry created by the renderer. */
+  /**
+   * Reads the real Three.js geometry created by the renderer.
+   * @param {string} id
+   * @returns {Promise<unknown>}
+   */
   async mesh(id) {
     return this.wait(() => {
       const mesh = this.app.scene.modules.visibility.getVisibleMeshes()
@@ -463,7 +636,12 @@ export class WEBVSP_GUI {
     }).map(([key]) => key);
   }
 
-  /** Confirms a rendered indexed mesh contains finite coordinates and in-bounds triangles. */
+  /**
+   * Confirms a rendered indexed mesh contains finite coordinates and in-bounds triangles.
+   * @param {string} id
+   * @param {string} [label=id]
+   * @returns {Promise<unknown>}
+   */
   async validMesh(id, label = id) {
     const mesh = await this.mesh(id);
     const vertex = mesh.getAttribute('position');

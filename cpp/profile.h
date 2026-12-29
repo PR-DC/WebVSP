@@ -46,21 +46,30 @@ struct ProfileParams {
   int cockpit_side = 1;
 };
 
-/// Resolves the JavaScript shape-parameter buffer, defaulting missing and non-finite values.
-ProfileParams read_profile_params(std::span<const float> values);
+/**
+ * Builds normalized perimeters from packed profile parameters and optional file coordinates.
+ */
+struct Profiles {
 
-/// Returns section points for the requested cross-section family.
-std::vector<Point> build_profile(std::string_view name, std::uint32_t chord_divs,
-  const ProfileParams& params, std::span<const Point> file = {});
+  /// Resolves the JavaScript shape-parameter buffer, defaulting missing and non-finite values.
+  static ProfileParams read_profile_params(std::span<const float> values);
 
-/// Samples the four general fuselage quadrants and their optional rounded joints.
-std::vector<Point> sample_general_fuse(std::size_t divisions, const ProfileParams& params);
-/// Resamples an imported fuselage profile with shape-preserving interpolation.
-std::optional<std::vector<Point>> sample_file_fuse(std::span<const Point> file, std::size_t divisions);
-/// Samples an editable perimeter's linear, PCHIP, or cubic segments.
-std::optional<std::vector<Point>> sample_edit_curve(std::span<const Point> file, std::size_t divisions, int mode);
-/// Builds one of the cambered airfoil profile families.
-std::optional<std::vector<Point>> build_airfoil_profile(std::string_view name, std::size_t divisions,
-  const ProfileParams& params, std::span<const Point> file);
+  /// Returns section points for the requested cross-section family.
+  static std::vector<Point> build_profile(std::string_view name, std::uint32_t chord_divs,
+    const ProfileParams& params, std::span<const Point> file = {});
+
+  /// Samples the four general fuselage quadrants and their optional rounded joints.
+  static std::vector<Point> sample_general_fuse(std::size_t divisions, const ProfileParams& params);
+
+  /// Resamples an imported fuselage profile with shape-preserving interpolation.
+  static std::optional<std::vector<Point>> sample_file_fuse(std::span<const Point> file, std::size_t divisions);
+
+  /// Samples an editable perimeter's linear, PCHIP, or cubic segments.
+  static std::optional<std::vector<Point>> sample_edit_curve(std::span<const Point> file, std::size_t divisions, int mode);
+
+  /// Builds one of the cambered airfoil profile families.
+  static std::optional<std::vector<Point>> build_airfoil_profile(std::string_view name, std::size_t divisions,
+    const ProfileParams& params, std::span<const Point> file);
+};
 
 }  // namespace webvsp

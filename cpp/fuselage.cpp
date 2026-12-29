@@ -29,6 +29,7 @@ class PeriodicSpline {
   std::array<float, 4> second_{};
 
 public:
+
   /**
    * Solves the four-knot periodic spline by eliminating the augmented matrix.
    * @param values Four cardinal values in top, right, bottom, left order.
@@ -126,182 +127,188 @@ struct SpanSkin {
 };
 
 /**
- * Returns the distance between stations, accounting for their largest radius change.
- * @param a Upstream station.
- * @param b Downstream station.
- * @return Station spacing used for skin derivatives, zero for coincident stations.
+ * Interpolates station tangents and constructs rocket end geometry.
  */
-float span_scale(const Station& a, const Station& b) {
-  const auto x = b.x - a.x;
-  const auto y = b.y - a.y;
-  const auto z = b.z - a.z;
-  const auto r = 0.5f * (b.height - a.height);
-  const auto w = 0.5f * (b.width - a.width);
-  return std::sqrt(x * x + y * y + z * z + std::max(r * r, w * w));
-}
+struct FuselageSkin {
 
-/**
- * Extracts the cyclic angle, slew, strength and curvature controls for one longitudinal direction.
- * @param station Zero-based station index.
- * @param direction Index for the incoming or outgoing direction of the station.
- * @param values Packed skinning values.
- * @param flags Packed control-enable flags.
- * @return Skin constraints for the requested station and direction.
- */
-SkinControls read_skin(std::size_t station, std::size_t direction, std::span<const float> values,
-  std::span<const std::uint32_t> flags) {
-  SkinControls result;
-  std::array<std::array<float, 4>, 4> controls{};
-  for(std::size_t side = 0; side < 4; ++side) {
-    const auto offset = station * 32 + side * 8 + direction * 4;
-    if(offset + 3 < values.size()) {
-      std::copy_n(values.begin() + offset, 4, controls[side].begin());
+  /**
+   * Returns the distance between stations, accounting for their largest radius change.
+   * @param a Upstream station.
+   * @param b Downstream station.
+   * @return Station spacing used for skin derivatives, zero for coincident stations.
+   */
+  static float span_scale(const Station& a, const Station& b) {
+    const auto x = b.x - a.x;
+    const auto y = b.y - a.y;
+    const auto z = b.z - a.z;
+    const auto r = 0.5f * (b.height - a.height);
+    const auto w = 0.5f * (b.width - a.width);
+    return std::sqrt(x * x + y * y + z * z + std::max(r * r, w * w));
+  }
+
+  /**
+   * Extracts the cyclic angle, slew, strength and curvature controls for one longitudinal direction.
+   * @param station Zero-based station index.
+   * @param direction Index for the incoming or outgoing direction of the station.
+   * @param values Packed skinning values.
+   * @param flags Packed control-enable flags.
+   * @return Skin constraints for the requested station and direction.
+   */
+  static SkinControls read_skin(std::size_t station, std::size_t direction, std::span<const float> values,
+    std::span<const std::uint32_t> flags) {
+    SkinControls result;
+    std::array<std::array<float, 4>, 4> controls{};
+    for(std::size_t side = 0; side < 4; ++side) {
+      const auto offset = station * 32 + side * 8 + direction * 4;
+      if(offset + 3 < values.size()) {
+        std::copy_n(values.begin() + offset, 4, controls[side].begin());
+      }
+      const auto flag = station * 8 + side * 2 + direction;
+      const auto mask = flag < flags.size() ? flags[flag] : 0;
+      result.active = result.active || (mask & 3) != 0;
+      result.curvature = result.curvature || (mask & 2) != 0;
     }
-    const auto flag = station * 8 + side * 2 + direction;
-    const auto mask = flag < flags.size() ? flags[flag] : 0;
-    result.active = result.active || (mask & 3) != 0;
-    result.curvature = result.curvature || (mask & 2) != 0;
-  }
-  for(std::size_t component = 0; component < 4; ++component) {
-    const auto sign = component == 1 ? -1.0f : 1.0f;
-    result.spline[component].set({controls[1][component], sign * controls[2][component],
-      sign * controls[3][component], controls[0][component]});
-  }
-  return result;
-}
-
-/**
- * Converts skinning values into a tangent and curvature vector at a perimeter sample.
- * @param station Station whose local frame is used.
- * @param point Index of the perimeter sample.
- * @param controls Decoded skinning settings for the sample.
- * @return Tangent and second-derivative vectors in model coordinates.
- */
-std::array<Vec3, 2> derivatives(const Station& station, std::size_t point, const SkinControls& controls) {
-  const auto u = station.u[point];
-  const auto theta = -controls.spline[0].evaluate(u) * radians_per_degree;
-  const auto phi = -controls.spline[1].evaluate(u) * radians_per_degree;
-  const auto strength = controls.spline[2].evaluate(u) * station.scale;
-  const auto curve = controls.spline[3].evaluate(u) * station.scale;
-  const auto radial = station.radial[point];
-  const auto tangent = station.tangent[point];
-  return {rotate_vector(rotate_vector(axial, tangent, theta), radial, phi) * strength,
-    rotate_vector(rotate_vector(radial, tangent, theta), radial, phi) * curve};
-}
-
-/**
- * Interpolates skin vectors at a continuous sample between perimeter vertices.
- * @param data Perimeter vectors in sample order.
- * @param point Segment index and interpolation fraction.
- * @return Interpolated vector, clamped to the last sample at the perimeter endpoint.
- */
-Vec3 sample(std::span<const Vec3> data, SectionSample point) {
-  const auto i = std::min(point.index, data.size() - 1);
-  const auto next = std::min(i + 1, data.size() - 1);
-  return point.t <= 0 || i == next ? data[i] : data[i] * (1.0f - point.t) + data[next] * point.t;
-}
-
-/**
- * Evaluates Hermite interpolation from position, tangent and optional curvature endpoint data.
- * @param p0 Upstream perimeter point.
- * @param p1 Downstream perimeter point.
- * @param d0 Upstream tangent.
- * @param d1 Downstream tangent.
- * @param a0 Upstream second derivative.
- * @param a1 Downstream second derivative.
- * @param t Fraction along the segment from 0 to 1.
- * @param quintic Whether to apply both second-derivative constraints.
- * @return Point along the span at the requested parameter.
- */
-Vec3 hermite(Vec3 p0, Vec3 p1, Vec3 d0, Vec3 d1, Vec3 a0, Vec3 a1, float t, bool quintic) {
-  const auto t2 = t * t;
-  const auto t3 = t2 * t;
-  if(!quintic) {
-    return p0 * (2.0f * t3 - 3.0f * t2 + 1.0f) + d0 * (t3 - 2.0f * t2 + t)
-      + p1 * (-2.0f * t3 + 3.0f * t2) + d1 * (t3 - t2);
-  }
-  const auto t4 = t3 * t;
-  const auto t5 = t4 * t;
-  return p0 * (1.0f - 10.0f * t3 + 15.0f * t4 - 6.0f * t5) + d0 * (t - 6.0f * t3 + 8.0f * t4 - 3.0f * t5)
-    + a0 * (0.5f * t2 - 1.5f * t3 + 1.5f * t4 - 0.5f * t5) + p1 * (10.0f * t3 - 15.0f * t4 + 6.0f * t5)
-    + d1 * (-4.0f * t3 + 7.0f * t4 - 3.0f * t5) + a1 * (0.5f * t3 - t4 + 0.5f * t5);
-}
-
-/**
- * Converts derivative vectors back to the angle, slew, strength and curvature shown in the editor.
- * @param defaults Output buffer for reported control values.
- * @param tangent Longitudinal derivative at the perimeter sample.
- * @param accel Second longitudinal derivative.
- * @param radial Local radial direction.
- * @param up Local up direction.
- * @param scale Longitudinal scale for comparing derivatives.
- * @param flip Whether to report the mirrored derivative sign.
- */
-void report_controls(std::vector<float>& defaults, Vec3 tangent, Vec3 accel, Vec3 radial, Vec3 up, float scale, bool flip) {
-  constexpr auto degrees = 180.0f / pi;
-  const auto theta = pi * 0.5f - signed_angle(tangent, radial, up);
-  const auto phi = signed_angle(up, tangent, radial) - pi * 0.5f;
-  const auto normal = rotate_vector(rotate_vector(radial, up, theta), radial, phi);
-  const auto dot = accel.dot(normal);
-  const auto sign = std::abs(dot) < ep ? 0.0f : std::copysign(1.0f, dot);
-  const auto inverse = scale > 0 ? 1.0f / scale : 1.0f;
-  append(defaults, {theta * degrees, (flip ? -phi : phi) * degrees, tangent.length() * inverse,
-    -(accel.length() * sign) * inverse});
-}
-
-/**
- * Closes the rocket with separate shading for each disc and the wall rim.
- * The copied rings retain the exact station coordinates and triangle winding.
- * @param mesh Rocket sides with the original station rings at the front of the buffer.
- * @param base First vertex of the final outer station.
- * @param ring Perimeter vertex count including the repeated seam.
- * @param hollow Whether the station includes an inner wall.
- * @param closed Whether to fill the aft opening.
- * @param corners Sharp corners along the final station.
- */
-void append_rocket_end(Mesh& mesh, std::uint32_t base, std::uint32_t ring,
-  bool hollow, bool closed, const SectionCorners& corners) {
-  if(!closed && !hollow) {
-    return;
-  }
-  const auto rim = hollow ? copy_vertices(mesh, base, 2 * ring) : 0;
-  // The bevel between the two closed discs follows the station perimeter.
-  // Use its own vertices at corners, independently of both wall surfaces.
-  SectionCorners bevel;
-  if(hollow && closed) {
-    for(const auto column : corners) {
-      bevel.push_back(copy_vertices(mesh, rim + column, 1));
-      copy_vertices(mesh, rim + ring + column, 1);
+    for(std::size_t component = 0; component < 4; ++component) {
+      const auto sign = component == 1 ? -1.0f : 1.0f;
+      result.spline[component].set({controls[1][component], sign * controls[2][component],
+        sign * controls[3][component], controls[0][component]});
     }
+    return result;
   }
-  const auto disc = closed ? copy_vertices(mesh, base, hollow ? 2 * ring : ring) : 0;
-  const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
-  if(closed) {
-    append(mesh.positions, {mesh.positions[base * 3], 0.0f, 0.0f});
-    if(hollow) {
-      append(mesh.positions, {mesh.positions[(base + ring) * 3], 0.0f, 0.0f});
+
+  /**
+   * Converts skinning values into a tangent and curvature vector at a perimeter sample.
+   * @param station Station whose local frame is used.
+   * @param point Index of the perimeter sample.
+   * @param controls Decoded skinning settings for the sample.
+   * @return Tangent and second-derivative vectors in model coordinates.
+   */
+  static std::array<Vec3, 2> derivatives(const Station& station, std::size_t point, const SkinControls& controls) {
+    const auto u = station.u[point];
+    const auto theta = -controls.spline[0].evaluate(u) * radians_per_degree;
+    const auto phi = -controls.spline[1].evaluate(u) * radians_per_degree;
+    const auto strength = controls.spline[2].evaluate(u) * station.scale;
+    const auto curve = controls.spline[3].evaluate(u) * station.scale;
+    const auto radial = station.radial[point];
+    const auto tangent = station.tangent[point];
+    return {VectorMath::rotate_vector(VectorMath::rotate_vector(axial, tangent, theta), radial, phi) * strength,
+      VectorMath::rotate_vector(VectorMath::rotate_vector(radial, tangent, theta), radial, phi) * curve};
+  }
+
+  /**
+   * Interpolates skin vectors at a continuous sample between perimeter vertices.
+   * @param data Perimeter vectors in sample order.
+   * @param point Segment index and interpolation fraction.
+   * @return Interpolated vector, clamped to the last sample at the perimeter endpoint.
+   */
+  static Vec3 sample(std::span<const Vec3> data, SectionSample point) {
+    const auto i = std::min(point.index, data.size() - 1);
+    const auto next = std::min(i + 1, data.size() - 1);
+    return point.t <= 0 || i == next ? data[i] : data[i] * (1.0f - point.t) + data[next] * point.t;
+  }
+
+  /**
+   * Evaluates Hermite interpolation from position, tangent and optional curvature endpoint data.
+   * @param p0 Upstream perimeter point.
+   * @param p1 Downstream perimeter point.
+   * @param d0 Upstream tangent.
+   * @param d1 Downstream tangent.
+   * @param a0 Upstream second derivative.
+   * @param a1 Downstream second derivative.
+   * @param t Fraction along the segment from 0 to 1.
+   * @param quintic Whether to apply both second-derivative constraints.
+   * @return Point along the span at the requested parameter.
+   */
+  static Vec3 hermite(Vec3 p0, Vec3 p1, Vec3 d0, Vec3 d1, Vec3 a0, Vec3 a1, float t, bool quintic) {
+    const auto t2 = t * t;
+    const auto t3 = t2 * t;
+    if(!quintic) {
+      return p0 * (2.0f * t3 - 3.0f * t2 + 1.0f) + d0 * (t3 - 2.0f * t2 + t)
+        + p1 * (-2.0f * t3 + 3.0f * t2) + d1 * (t3 - t2);
     }
+    const auto t4 = t3 * t;
+    const auto t5 = t4 * t;
+    return p0 * (1.0f - 10.0f * t3 + 15.0f * t4 - 6.0f * t5) + d0 * (t - 6.0f * t3 + 8.0f * t4 - 3.0f * t5)
+      + a0 * (0.5f * t2 - 1.5f * t3 + 1.5f * t4 - 0.5f * t5) + p1 * (10.0f * t3 - 15.0f * t4 + 6.0f * t5)
+      + d1 * (-4.0f * t3 + 7.0f * t4 - 3.0f * t5) + a1 * (0.5f * t3 - t4 + 0.5f * t5);
   }
-  std::size_t corner = 0;
-  for(std::uint32_t j = 0; j + 1 < ring; ++j) {
+
+  /**
+   * Converts derivative vectors back to the angle, slew, strength and curvature shown in the editor.
+   * @param defaults Output buffer for reported control values.
+   * @param tangent Longitudinal derivative at the perimeter sample.
+   * @param accel Second longitudinal derivative.
+   * @param radial Local radial direction.
+   * @param up Local up direction.
+   * @param scale Longitudinal scale for comparing derivatives.
+   * @param flip Whether to report the mirrored derivative sign.
+   */
+  static void report_controls(std::vector<float>& defaults, Vec3 tangent, Vec3 accel, Vec3 radial, Vec3 up, float scale, bool flip) {
+    constexpr auto degrees = 180.0f / pi;
+    const auto theta = pi * 0.5f - VectorMath::signed_angle(tangent, radial, up);
+    const auto phi = VectorMath::signed_angle(up, tangent, radial) - pi * 0.5f;
+    const auto normal = VectorMath::rotate_vector(VectorMath::rotate_vector(radial, up, theta), radial, phi);
+    const auto dot = accel.dot(normal);
+    const auto sign = std::abs(dot) < ep ? 0.0f : std::copysign(1.0f, dot);
+    const auto inverse = scale > 0 ? 1.0f / scale : 1.0f;
+    Geometry::append(defaults, {theta * degrees, (flip ? -phi : phi) * degrees, tangent.length() * inverse,
+      -(accel.length() * sign) * inverse});
+  }
+
+  /**
+   * Closes the rocket with separate shading for each disc and the wall rim.
+   * The copied rings retain the exact station coordinates and triangle winding.
+   * @param mesh Rocket sides with the original station rings at the front of the buffer.
+   * @param base First vertex of the final outer station.
+   * @param ring Perimeter vertex count including the repeated seam.
+   * @param hollow Whether the station includes an inner wall.
+   * @param closed Whether to fill the aft opening.
+   * @param corners Sharp corners along the final station.
+   */
+  static void append_rocket_end(Mesh& mesh, std::uint32_t base, std::uint32_t ring,
+    bool hollow, bool closed, const SectionCorners& corners) {
+    if(!closed && !hollow) {
+      return;
+    }
+    const auto rim = hollow ? Sections::copy_vertices(mesh, base, 2 * ring) : 0;
+    // The bevel between the two closed discs follows the station perimeter.
+    // Use its own vertices at corners, independently of both wall surfaces.
+    SectionCorners bevel;
+    if(hollow && closed) {
+      for(const auto column : corners) {
+        bevel.push_back(Sections::copy_vertices(mesh, rim + column, 1));
+        Sections::copy_vertices(mesh, rim + ring + column, 1);
+      }
+    }
+    const auto disc = closed ? Sections::copy_vertices(mesh, base, hollow ? 2 * ring : ring) : 0;
+    const auto center = static_cast<std::uint32_t>(mesh.positions.size() / 3);
     if(closed) {
-      append(mesh.indices, {disc + j, center, disc + j + 1});
+      Geometry::append(mesh.positions, {mesh.positions[base * 3], 0.0f, 0.0f});
       if(hollow) {
-        append(mesh.indices, {disc + ring + j, disc + ring + j + 1, center + 1});
+        Geometry::append(mesh.positions, {mesh.positions[(base + ring) * 3], 0.0f, 0.0f});
       }
     }
-    if(hollow) {
-      auto outer = rim + j;
-      auto inner = outer + ring;
-      if(!bevel.empty() && corner < corners.size() && j == corners[corner]) {
-        outer = bevel[corner++];
-        inner = outer + 1;
+    std::size_t corner = 0;
+    for(std::uint32_t j = 0; j + 1 < ring; ++j) {
+      if(closed) {
+        Geometry::append(mesh.indices, {disc + j, center, disc + j + 1});
+        if(hollow) {
+          Geometry::append(mesh.indices, {disc + ring + j, disc + ring + j + 1, center + 1});
+        }
       }
-      const auto next = rim + j + 1;
-      append(mesh.indices, {outer, next, inner, next, next + ring, inner});
+      if(hollow) {
+        auto outer = rim + j;
+        auto inner = outer + ring;
+        if(!bevel.empty() && corner < corners.size() && j == corners[corner]) {
+          outer = bevel[corner++];
+          inner = outer + 1;
+        }
+        const auto next = rim + j + 1;
+        Geometry::append(mesh.indices, {outer, next, inner, next, next + ring, inner});
+      }
     }
   }
-}
+};
 
 }  // namespace
 
@@ -321,7 +328,7 @@ void append_rocket_end(Mesh& mesh, std::uint32_t base, std::uint32_t ring,
  * end faces that preserve the bore.
  * @return Indexed fuselage mesh, default skinning values and guide curves.
  */
-FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<const float> shape,
+FuselageMesh Sections::generate_fuselage(std::span<const std::uint32_t> types, std::span<const float> shape,
   std::span<const float> file_points, std::span<const std::uint32_t> file_counts,
   std::uint32_t section_count, std::uint32_t chord_divs, std::span<const float> dimensions,
   std::span<const std::uint32_t> subdivision, std::span<const float> values, std::span<const std::uint32_t> flags,
@@ -346,19 +353,19 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     }
     const auto params = i < shape.size() / shape_parameter_stride
       ? shape.subspan(i * shape_parameter_stride, shape_parameter_stride) : std::span<const float>{};
-    auto profile = read_section_profile(type, chord_divs, params, file_points.subspan(cursor, count * 2));
+    auto profile = Sections::read_section_profile(type, chord_divs, params, file_points.subspan(cursor, count * 2));
     cursor += count * 2;
     if(profile.size() < 2) {
       return {};
     }
     if(reference == 0) {
-      const auto area = section_area(profile);
+      const auto area = Sections::section_area(profile);
       reference = std::abs(area) > ep ? area : 0;
     }
     profiles.push_back(std::move(profile));
     const auto p = dimensions.subspan(i * dimension_stride, dimension_stride);
     stations.push_back({p[0], p[1], p[2], p[3], p[4], std::max(0.0f, p[5]), type,
-      read_profile_params(params)});
+      Profiles::read_profile_params(params)});
   }
   if(cursor != file_points.size()) {
     return {};
@@ -370,7 +377,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     }
   };
   for(auto& profile : profiles) {
-    profile = align_anisotropic(std::move(profile), reference);
+    profile = Sections::align_anisotropic(std::move(profile), reference);
     close(profile);
     columns = std::max(columns, profile.size());
   }
@@ -379,7 +386,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
   // an even-sized ring leaves one side between vertices and a rectangle can
   // twist asymmetrically while it transitions into a circle.
   const auto has_structural_section = std::any_of(stations.begin(), stations.end(), [](const auto& station) {
-    const auto policy = section_node_policy(station.type);
+    const auto policy = Sections::section_node_policy(station.type);
     return policy == SectionNodePolicy::structural || policy == SectionNodePolicy::symmetric_structural;
   });
   if(has_structural_section && columns % 2 == 0) {
@@ -392,7 +399,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
   // that must be assigned to only one side, which visibly turns a circle
   // asymmetric during a loft.
   const auto has_landmark_section = std::any_of(stations.begin(), stations.end(), [](const auto& station) {
-    const auto policy = section_node_policy(station.type);
+    const auto policy = Sections::section_node_policy(station.type);
     return policy == SectionNodePolicy::landmarks || policy == SectionNodePolicy::symmetric_landmarks;
   });
   if(has_structural_section && has_landmark_section && columns > 1) {
@@ -407,8 +414,8 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     // already the shared loft correspondence, while merging unrelated
     // rectangle corner fractions into a circle would move the circle's
     // extrema off-axis and make a symmetric ring impossible.
-    auto scaled = resample_section(std::move(profiles[i]), columns, section_node_policy(station.type));
-    station.corners = section_corners(station.type, scaled);
+    auto scaled = Sections::resample_section(std::move(profiles[i]), columns, Sections::section_node_policy(station.type));
+    station.corners = Sections::section_corners(station.type, scaled);
     // Resolve directions on a section of comparable size regardless of the
     // project's units. Tiny radii must not trigger the zero-vector fallback.
     const auto extent = std::max(station.width, station.height);
@@ -424,10 +431,10 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     if(scaled.size() > station.points.size()) {
       station.points.push_back(station.points.front());
     }
-    station.cardinals = section_cardinals(scaled, {0, 0}, station.type, width, height, station.shape);
-    auto scale = i > 0 ? span_scale(stations[i - 1], station) : span_scale(station, stations[i + 1]);
+    station.cardinals = Sections::section_cardinals(scaled, {0, 0}, station.type, width, height, station.shape);
+    auto scale = i > 0 ? FuselageSkin::span_scale(stations[i - 1], station) : FuselageSkin::span_scale(station, stations[i + 1]);
     if(i > 0 && i + 1 < section_count) {
-      scale = std::min(scale, span_scale(station, stations[i + 1]));
+      scale = std::min(scale, FuselageSkin::span_scale(station, stations[i + 1]));
     }
     station.scale = scale;
 
@@ -488,13 +495,13 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     return mesh;
   }
   for(std::size_t i = 0; i < segments; ++i) {
-    const auto left = read_skin(i, i == 0 ? 0 : 1, values, flags);
-    const auto right = read_skin(i + 1, 0, values, flags);
+    const auto left = FuselageSkin::read_skin(i, i == 0 ? 0 : 1, values, flags);
+    const auto right = FuselageSkin::read_skin(i + 1, 0, values, flags);
     SpanSkin skin;
     skin.quintic = left.curvature || right.curvature;
     for(std::size_t j = 0; j < columns; ++j) {
-      const auto d0 = derivatives(stations[i], j, left);
-      const auto d1 = derivatives(stations[i + 1], j, right);
+      const auto d0 = FuselageSkin::derivatives(stations[i], j, left);
+      const auto d1 = FuselageSkin::derivatives(stations[i + 1], j, right);
       const auto before = left.active ? d0[0] : default_slope(i, j);
       const auto after = right.active ? d1[0] : default_slope(i + 1, j);
       const auto delta = stations[i + 1].points[j] - stations[i].points[j];
@@ -521,14 +528,14 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
       row_wall_thickness.push_back(before.wall_thickness * (1.0f - t) + after.wall_thickness * t);
       creases.add_row(static_cast<std::uint32_t>(row * columns), before.corners, after.corners, t);
       for(std::size_t k = 0; k < columns; ++k) {
-        const auto p = hermite(before.points[k], after.points[k], skin.d0[k], skin.d1[k], skin.a0[k], skin.a1[k], t, skin.quintic);
-        append(mesh.positions, {p.x, p.y, p.z});
+        const auto p = FuselageSkin::hermite(before.points[k], after.points[k], skin.d0[k], skin.d1[k], skin.a0[k], skin.a1[k], t, skin.quintic);
+        Geometry::append(mesh.positions, {p.x, p.y, p.z});
       }
       for(std::size_t k = 0; k < 4; ++k) {
         const auto a = before.cardinals[k];
         const auto b = after.cardinals[k];
-        const auto p = hermite(sample(before.points, a), sample(after.points, b), sample(skin.d0, a), sample(skin.d1, b),
-          sample(skin.a0, a), sample(skin.a1, b), t, skin.quintic);
+        const auto p = FuselageSkin::hermite(FuselageSkin::sample(before.points, a), FuselageSkin::sample(after.points, b), FuselageSkin::sample(skin.d0, a), FuselageSkin::sample(skin.d1, b),
+          FuselageSkin::sample(skin.a0, a), FuselageSkin::sample(skin.a1, b), t, skin.quintic);
         const auto index = (k * rows + row) * 3;
         mesh.guides[index] = p.x;
         mesh.guides[index + 1] = p.y;
@@ -543,11 +550,11 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     const auto& right = skins[i < segments ? i : segments - 1];
     for(std::size_t side = 0; side < 4; ++side) {
       const auto point = station.cardinals[side];
-      const auto radial = sample(station.radial, point).normalized(side_rays[side]);
-      const auto up = sample(station.tangent, point).normalized({0, 0, 1});
-      report_controls(mesh.defaults, sample(i > 0 ? left.d1 : left.d0, point), sample(i > 0 ? left.a1 : left.a0, point),
+      const auto radial = FuselageSkin::sample(station.radial, point).normalized(side_rays[side]);
+      const auto up = FuselageSkin::sample(station.tangent, point).normalized({0, 0, 1});
+      FuselageSkin::report_controls(mesh.defaults, FuselageSkin::sample(i > 0 ? left.d1 : left.d0, point), FuselageSkin::sample(i > 0 ? left.a1 : left.a0, point),
         radial, up, station.scale, side >= 2);
-      report_controls(mesh.defaults, sample(i < segments ? right.d0 : right.d1, point), sample(i < segments ? right.a0 : right.a1, point),
+      FuselageSkin::report_controls(mesh.defaults, FuselageSkin::sample(i < segments ? right.d0 : right.d1, point), FuselageSkin::sample(i < segments ? right.a0 : right.a1, point),
         radial, up, station.scale, side >= 2);
     }
   }
@@ -557,7 +564,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     for(std::uint32_t j = 0; j + 1 < count; ++j) {
       const auto a = (i - 1) * count + j;
       const auto b = a + count;
-      append(mesh.indices, {a, b, b + 1, a, b + 1, a + 1});
+      Geometry::append(mesh.indices, {a, b, b + 1, a, b + 1, a + 1});
     }
   }
   const auto outer_vertex_count = static_cast<std::uint32_t>(rows * columns);
@@ -592,14 +599,14 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
         const auto dz = z - center_z;
         const auto radius = std::sqrt(dy * dy + dz * dz);
         const auto scale = radius > 0 ? std::max(0.0f, radius - thickness) / radius : 0.0f;
-        append(mesh.positions, {mesh.positions[offset], center_y + dy * scale, center_z + dz * scale});
+        Geometry::append(mesh.positions, {mesh.positions[offset], center_y + dy * scale, center_z + dz * scale});
       }
     }
     for(std::uint32_t ring = 1; ring < rows; ++ring) {
       for(std::uint32_t point = 0; point + 1 < count; ++point) {
         const auto a = inner_start + (ring - 1) * count + point;
         const auto b = a + count;
-        append(mesh.indices, {a, b + 1, b, a, a + 1, b + 1});
+        Geometry::append(mesh.indices, {a, b + 1, b, a, a + 1, b + 1});
       }
     }
   }
@@ -610,15 +617,15 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
     // strips face inward, so flip both walls before attaching the end caps.
     const bool reverse_nose = reference > 0;
     if(reverse_nose) {
-      reverse_winding(mesh);
+      Geometry::reverse_winding(mesh);
     }
     const auto last_outer = static_cast<std::uint32_t>((rows - 1) * columns);
     if(hollow) {
-      append_planar_annular_cap(mesh, 0, inner_start, count, reverse_nose);
-      append_planar_annular_cap(mesh, last_outer, inner_start + last_outer, count, !reverse_nose);
+      Geometry::append_planar_annular_cap(mesh, 0, inner_start, count, reverse_nose);
+      Geometry::append_planar_annular_cap(mesh, last_outer, inner_start + last_outer, count, !reverse_nose);
     } else {
-      append_planar_cap(mesh, 0, count, reverse_nose);
-      append_planar_cap(mesh, last_outer, count, !reverse_nose);
+      Geometry::append_planar_cap(mesh, 0, count, reverse_nose);
+      Geometry::append_planar_cap(mesh, last_outer, count, !reverse_nose);
     }
   }
   return mesh;
@@ -632,7 +639,7 @@ FuselageMesh generate_fuselage(std::span<const std::uint32_t> types, std::span<c
  * @param closed_end Whether to add a full aft disc or only the annular tube rim.
  * @return Indexed axisymmetric rocket mesh.
  */
-Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station_count,
+Mesh Sections::generate_rocket_body(std::span<const float> stations, std::uint32_t station_count,
   std::uint32_t chord_divs, bool closed_end) {
   if(station_count < 2 || stations.size() < station_count * 3 || chord_divs < 3) {
     return {};
@@ -685,7 +692,7 @@ Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station
       }
     }
   }
-  append_rocket_end(mesh, (station_count - 1) * ring_count, ring, hollow, closed_end, {});
+  FuselageSkin::append_rocket_end(mesh, (station_count - 1) * ring_count, ring, hollow, closed_end, {});
   return mesh;
 }
 
@@ -706,7 +713,7 @@ Mesh generate_rocket_body(std::span<const float> stations, std::uint32_t station
  * @param profile_counts Number of normalized perimeter points for each station.
  * @return Indexed shaped rocket mesh.
  */
-Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::span<const float> shape,
+Mesh Sections::generate_rocket_body_sections(std::span<const std::uint32_t> types, std::span<const float> shape,
   std::span<const float> stations, std::uint32_t station_count, std::uint32_t chord_divs, bool closed_end,
   std::span<const float> file_points, std::span<const std::uint32_t> file_counts,
   std::span<const float> profiles, std::span<const std::uint32_t> profile_counts) {
@@ -738,7 +745,7 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
         ? shape.size() - i * shape_parameter_stride : 0));
     std::copy(source.begin(), source.end(), params.begin());
     const auto type = i < types.size() ? types[i] : 1u;
-    const auto policy = section_node_policy(type);
+    const auto policy = Sections::section_node_policy(type);
     has_symmetric_section = has_symmetric_section
       || policy == SectionNodePolicy::symmetric_landmarks
       || policy == SectionNodePolicy::symmetric_structural;
@@ -766,9 +773,9 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
       }
       profile_cursor += profile_count * 2;
     } else {
-      profile = align_anisotropic(read_section_profile(type, chord_divs, params, coordinates));
+      profile = Sections::align_anisotropic(Sections::read_section_profile(type, chord_divs, params, coordinates));
     }
-    ring = std::max(ring, section_required_count(profile, policy));
+    ring = std::max(ring, Sections::section_required_count(profile, policy));
     sourceProfiles.push_back(std::move(profile));
   }
   // A closed ring with full X/Z symmetry must contain a whole number of
@@ -799,7 +806,7 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
     // make a rectangle-to-circle midpoint differ from the endpoint average.
     auto profile = profile_count > 0 && profile_count == ring
       ? std::move(sourceProfiles[i])
-      : resample_section(std::move(sourceProfiles[i]), ring, section_node_policy(type));
+      : Sections::resample_section(std::move(sourceProfiles[i]), ring, Sections::section_node_policy(type));
     if(profile.size() != ring) {
       return {};
     }
@@ -828,7 +835,7 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
     const auto x = stations[i * station_stride];
     const auto width = std::max(0.0f, stations[i * station_stride + 1]);
     const auto height = std::max(0.0f, stations[i * station_stride + 2]);
-    corners = section_corners(i < types.size() ? types[i] : 1u, outerProfiles[i]);
+    corners = Sections::section_corners(i < types.size() ? types[i] : 1u, outerProfiles[i]);
     const auto start = static_cast<std::uint32_t>(mesh.positions.size() / 3);
     creases.add_row(start, corners);
     if(hollow) {
@@ -864,7 +871,7 @@ Mesh generate_rocket_body_sections(std::span<const std::uint32_t> types, std::sp
     }
   }
   creases.split(mesh, ring);
-  append_rocket_end(mesh, (station_count - 1) * ringCount, ring, hollow, closed_end, corners);
+  FuselageSkin::append_rocket_end(mesh, (station_count - 1) * ringCount, ring, hollow, closed_end, corners);
   return mesh;
 }
 

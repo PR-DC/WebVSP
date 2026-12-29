@@ -8,7 +8,9 @@ import { BrowserWindow } from 'electron';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-/** Uses the editor scene to produce a PNG, STL/GLB, property report, or buildability report. */
+/**
+ * Uses the editor scene to produce a PNG, STL/GLB, property report, or buildability report.
+ */
 export class WEBVSP_PREVIEW_HOST {
 
   /**
@@ -18,6 +20,7 @@ export class WEBVSP_PREVIEW_HOST {
    * @param {{format: 'png' | 'stl' | 'glb' | 'report' | 'buildability', width?: number, height?: number,
    *   axis?: string | null, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
    *   policy?: object, out?: string}} options Output request.
+   * @returns {Promise<unknown>}
    */
   static async render(app, snapshot, options) {
     const { format, width = 800, height = 600, axis = null, out } = options;

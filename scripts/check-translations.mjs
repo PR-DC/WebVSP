@@ -16,14 +16,27 @@ const __dirname = path.dirname(__filename);
 const translationsDir = path.join(__dirname, '..', 'js', 'i18n');
 const baseLanguage = 'en';
 
-const loadDictionary = async (filePath) => {
-  const module = await import(pathToFileURL(filePath).href);
-  const dictionary = Object.values(module).find((value) => value && typeof value === 'object');
-  if(!dictionary) {
-    throw new Error(`No dictionary exported from ${filePath}`);
+/**
+ * Reads translation modules for the dictionary consistency check.
+ */
+class WEBVSP_CHECK_TRANSLATIONS {
+
+  /**
+   * Loads the dictionary.
+   * @param {string} filePath
+   * @returns {Promise<unknown>}
+   */
+  static async loadDictionary(filePath) {
+    const module = await import(pathToFileURL(filePath).href);
+    const dictionary = Object.values(module).find((value) => value && typeof value === 'object');
+    if(!dictionary) {
+      throw new Error(`No dictionary exported from ${filePath}`);
+    }
+    return dictionary;
   }
-  return dictionary;
-};
+}
+
+const { loadDictionary } = WEBVSP_CHECK_TRANSLATIONS;
 
 const files = fs.readdirSync(translationsDir).filter((file) => file.endsWith('.js'));
 

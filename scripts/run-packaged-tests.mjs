@@ -19,6 +19,10 @@ import { promisify } from 'node:util';
  */
 class WEBVSP_PACKAGED_TEST_RUNNER {
 
+  /**
+   * Resolves the application executable and initializes the isolated test session.
+   * @param {string} executable_path
+   */
   constructor(executable_path) {
     this.executable_path = path.resolve(executable_path);
     this.output_buffer = '';
@@ -27,6 +31,10 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
     this.user_data_path = null;
   }
 
+  /**
+   * Launches the installed application and verifies its renderer and IPC endpoints.
+   * @returns {Promise<void>}
+   */
   async run() {
     const package_data = JSON.parse(await readFile(path.join(process.cwd(), 'package.json'), 'utf8'));
     const temp = path.resolve(tmpdir());
@@ -115,6 +123,13 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
     console.log('Packaged CLI listed components and produced a 640×480 PNG, STL, and GLB with geometry.');
   }
 
+  /**
+   * Accumulates process output until the application announces its JSON IPC endpoint.
+   * @param {unknown} data
+   * @param {boolean} error_output
+   * @param {string} expected_version
+   * @returns {void}
+   */
   onOutput(data, error_output, expected_version) {
     const text = data.toString();
     if(error_output) {
@@ -136,6 +151,12 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
     });
   }
 
+  /**
+   * Connects to the advertised IPC endpoint and exercises the running editor.
+   * @param {object} info
+   * @param {string} expected_version
+   * @returns {Promise<unknown>}
+   */
   testJsonIpc(info, expected_version) {
     return new Promise((resolve, reject) => {
       const socket = createConnection({ host: info.host, port: info.port });

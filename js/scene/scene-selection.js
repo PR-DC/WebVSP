@@ -7,7 +7,9 @@
  */
 
 import * as THREE from 'three';
+
 /** @typedef {import('../types.js').GeometryRender} GeometryRender */
+
 /** @typedef {import('../types.js').ThemeName} ThemeName */
 
 /**
@@ -29,71 +31,83 @@ import * as THREE from 'three';
  */
 
 /**
- * @param {SelectionOptions} options
+ * Updates highlights for the selected node and its rendered copies.
  */
-export const createSceneSelection = (options) => {
-  const { renderByNode, outlinePassLight, edgeCompositePass } = options;
-  /**
-   * @type {Record<ThemeName, number>}
-   */
-  const edgeStrengthByTheme = {
-    dark: 1.6,
-    light: 1.2
-  };
+class WEBVSP_SCENE_SELECTION {
 
   /**
-   * @param {boolean} hasSelection
+   * Synchronizes the visible selection with the active geometry node.
+   * @param {SelectionOptions} options
+   * @returns {object}
    */
-  const updateEdgeCompositeStrength = (hasSelection) => {
-    const theme = document.body.dataset.theme === 'light' ? 'light' : 'dark';
-    edgeCompositePass.uniforms.strength.value = hasSelection ? edgeStrengthByTheme[theme] : 0;
-  };
+  static createSceneSelection(options) {
+    const { renderByNode, outlinePassLight, edgeCompositePass } = options;
 
-  /**
-   * @param {GeometryRender} render
-   * @returns {THREE.Mesh[]}
-   */
-  const collectSelectionMeshes = (render) => {
     /**
-     * @type {THREE.Mesh[]}
+     * @type {Record<ThemeName, number>}
      */
-    const meshes = [render.mesh, ...Array.from(render.parts?.values() ?? []).map((part) => part.mesh)];
-    for(const obj of render.symmetry) {
-      if(obj instanceof THREE.Mesh) {
-        meshes.push(obj);
+    const edgeStrengthByTheme = {
+      dark: 1.6,
+      light: 1.2
+    };
+
+    /**
+     * @param {boolean} hasSelection
+     */
+    const updateEdgeCompositeStrength = (hasSelection) => {
+      const theme = document.body.dataset.theme === 'light' ? 'light' : 'dark';
+      edgeCompositePass.uniforms.strength.value = hasSelection ? edgeStrengthByTheme[theme] : 0;
+    };
+
+    /**
+     * @param {GeometryRender} render
+     * @returns {THREE.Mesh[]}
+     */
+    const collectSelectionMeshes = (render) => {
+
+      /**
+       * @type {THREE.Mesh[]}
+       */
+      const meshes = [render.mesh, ...Array.from(render.parts?.values() ?? []).map((part) => part.mesh)];
+      for(const obj of render.symmetry) {
+        if(obj instanceof THREE.Mesh) {
+          meshes.push(obj);
+        }
       }
-    }
-    return meshes;
-  };
+      return meshes;
+    };
 
-  /**
-   * @param {GeometryRender | null} render
-   */
-  const updateOutlineSelection = (render) => {
-    const meshes = render ? collectSelectionMeshes(render) : [];
-    outlinePassLight.selectedObjects = meshes;
-    outlinePassLight.enabled = meshes.length > 0;
-    updateEdgeCompositeStrength(meshes.length > 0);
-  };
+    /**
+     * @param {GeometryRender | null} render
+     */
+    const updateOutlineSelection = (render) => {
+      const meshes = render ? collectSelectionMeshes(render) : [];
+      outlinePassLight.selectedObjects = meshes;
+      outlinePassLight.enabled = meshes.length > 0;
+      updateEdgeCompositeStrength(meshes.length > 0);
+    };
 
-  /**
-   * @param {string | null} id
-   */
-  const updateOutlineSelectionById = (id) => {
-    if(!id) {
-      updateOutlineSelection(null);
-      return;
-    }
-    const render = renderByNode.get(id) ?? null;
-    updateOutlineSelection(render);
-  };
+    /**
+     * @param {string | null} id
+     */
+    const updateOutlineSelectionById = (id) => {
+      if(!id) {
+        updateOutlineSelection(null);
+        return;
+      }
+      const render = renderByNode.get(id) ?? null;
+      updateOutlineSelection(render);
+    };
 
-  /**
-   * @param {string | null} id
-   */
-  const setSelection = (id) => {
-    updateOutlineSelectionById(id);
-  };
+    /**
+     * @param {string | null} id
+     */
+    const setSelection = (id) => {
+      updateOutlineSelectionById(id);
+    };
 
-  return { updateOutlineSelection, updateOutlineSelectionById, setSelection };
-};
+    return { updateOutlineSelection, updateOutlineSelectionById, setSelection };
+  }
+}
+
+export const { createSceneSelection } = WEBVSP_SCENE_SELECTION;

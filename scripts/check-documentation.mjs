@@ -4,9 +4,10 @@
  * @license LGPL-3.0-or-later
  */
 
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { WEBVSP_PROJECT_SOURCES } from './project-sources.mjs';
 import { parse } from 'acorn';
 import { WEBVSP_CPP_DOCUMENTATION } from './cpp-documentation.mjs';
 
@@ -16,19 +17,13 @@ import { WEBVSP_CPP_DOCUMENTATION } from './cpp-documentation.mjs';
 class WEBVSP_DOCUMENTATION_CHECKER {
 
   /**
-   * Creates a documentation checker for the repository.
-   * @param {string} root Repository root.
-   */
-  constructor(root = process.cwd()) {
-    this.root = root;
-  }
-
-  /**
    * Checks all supported source files and reports missing documentation.
+   * @returns {Promise<void>} Sets the process exit code on failure.
    */
   async run() {
-    const javaScriptFiles = await this.collectFiles(path.join(this.root, 'js'), /\.[cm]?js$/);
-    const cppFiles = await this.collectFiles(path.join(this.root, 'cpp'), /\.(cpp|h)$/);
+    const files = WEBVSP_PROJECT_SOURCES.sources([], false).map((file) => path.join(WEBVSP_PROJECT_SOURCES.root, file));
+    const javaScriptFiles = files.filter((file) => /\.[cm]?js$/i.test(file));
+    const cppFiles = files.filter((file) => !/\.(?:[cm]?js|html)$/i.test(file));
     const cpp = await this.checkCpp(cppFiles);
     const failures = [...await this.checkJavaScript(javaScriptFiles), ...cpp.failures];
 
@@ -45,34 +40,13 @@ class WEBVSP_DOCUMENTATION_CHECKER {
   }
 
   /**
-   * Recursively collects files with the requested extension.
-   * @param {string} directory Directory to scan.
-   * @param {RegExp} extension File extension to include.
-   * @returns {Promise<string[]>} Matching absolute file paths.
-   */
-  async collectFiles(directory, extension) {
-    const entries = await readdir(directory, { withFileTypes: true });
-    const files = [];
-
-    for(const entry of entries) {
-      const entryPath = path.join(directory, entry.name);
-      if(entry.isDirectory()) {
-        files.push(...await this.collectFiles(entryPath, extension));
-      } else if(extension.test(entry.name)) {
-        files.push(entryPath);
-      }
-    }
-
-    return files.sort();
-  }
-
-  /**
    * Visits the syntax tree and checks each class member's leading comment.
    * @param {object} node JavaScript syntax node.
    * @param {string} source Source text.
    * @param {string} file Source file path.
    * @param {Map<number, object>} docEndings JSDoc blocks indexed by their end offset.
    * @param {string[]} failures Documentation failures.
+   * @returns {void} Appends missing member comments to the diagnostics.
    */
   visitJavaScriptNode(node, source, file, docEndings, failures) {
     if(node.type === 'ClassDeclaration' || node.type === 'ClassExpression') {
@@ -84,7 +58,7 @@ class WEBVSP_DOCUMENTATION_CHECKER {
         }
         if(!docEndings.has(offset)) {
           const key = member.key ? source.slice(member.key.start, member.key.end) : member.type;
-          failures.push(`${path.relative(this.root, file)}:${member.loc.start.line} ${name}.${key}`);
+          failures.push(`${path.relative(WEBVSP_PROJECT_SOURCES.root, file)}:${member.loc.start.line} ${name}.${key}`);
         }
       }
     }
@@ -110,7 +84,7 @@ class WEBVSP_DOCUMENTATION_CHECKER {
       const docEndings = new Map();
       const tree = parse(source, {
         ecmaVersion: 'latest',
-        sourceType: file.endsWith('.cjs') ? 'script' : 'module',
+        sourceType: /\.cjs$/i.test(file) || file === path.join(WEBVSP_PROJECT_SOURCES.root, 'js/preload.js') ? 'script' : 'module',
         locations: true,
         onComment: (isBlock, text, start, end) => {
           if(isBlock && text.startsWith('*')) {
@@ -133,29 +107,10 @@ class WEBVSP_DOCUMENTATION_CHECKER {
     let count = 0;
     for(const file of files) {
       const source = await readFile(file, 'utf8');
-      const label = path.relative(this.root, file);
-      const header = /^\s*\/\*\*[\s\S]*?\*\//.exec(source)?.[0] ?? '';
-      if(!/^\s*\* @file\s+\S/m.test(header) || !/^\s*\* @author\s+\S/m.test(header)) {
-        failures.push(label + ':1 needs a file description and author credit.');
-      }
-      const entries = WEBVSP_CPP_DOCUMENTATION.implementations(source);
-      count += entries.length;
-      for(const { line, name, comment, args = [], templates = [], returns } of entries) {
-        const report = (issue) => failures.push(`${label}:${line} ${name} ${issue}`);
-        if(!comment.startsWith('/**') || !/^\s*\*\s+(?:@brief\s+)?[^\s@*]/m.test(comment)) {
-          report('needs a Doxygen block with a description.');
-        }
-        for(const [tag, expected] of [['param', args], ['tparam', templates]]) {
-          const documented = [...comment.matchAll(new RegExp(`^\\s*\\* @${tag}(?:\\[[^\\]]+\\])?\\s+(\\w+)\\s+[^\\s@*]`, 'gm'))]
-            .map(([, name]) => name);
-          if(documented.join(' ') !== expected.join(' ')) {
-            report(`needs matching @${tag} descriptions in declaration order (${expected.join(', ') || 'none'}).`);
-          }
-        }
-        if(returns && !/^\s*\* @returns?\s+[^\s@*]/m.test(comment)) {
-          report('needs a @return description.');
-        }
-      }
+      const label = path.relative(WEBVSP_PROJECT_SOURCES.root, file);
+      count += WEBVSP_CPP_DOCUMENTATION.check(source, (line, rule, message) => {
+        failures.push(`${label}:${line} [${rule}] ${message}`);
+      }).length;
     }
     return { failures, count };
   }
