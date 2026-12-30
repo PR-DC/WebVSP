@@ -24,7 +24,7 @@
  * @property {WasmApi | null} wasmApi
  * @property {DisplayMode} displayMode
  * @property {CameraMode} cameraMode
- * @property {import('./types.js').MassSettings} massSettings Project measurement units and opt-in shell preset.
+ * @property {import('./types.js').MassSettings} massSettings Opt-in shell preset.
  * @property {number} exportScale Output coordinate units represented by one model length unit.
  * @property {Map<string, string>} lastTabByNode
  * @property {number | null} lastSectionIndex
@@ -92,7 +92,7 @@ export class WEBVSP_APP_STATE {
   exportScale = 1;
 
   /**
-   * Project measurement units and optional skin preset. Absent values are unset.
+   * Optional project skin preset. Absent values are unset.
    * @type {import('./types.js').MassSettings}
    */
   massSettings = {};

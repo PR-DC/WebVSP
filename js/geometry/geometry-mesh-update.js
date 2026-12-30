@@ -91,6 +91,7 @@ import { WEBVSP_CONTROL_SURFACE_MESH } from './geometry-control-surfaces.js';
 
 /**
  * @typedef {object} StateApi
+ * @property {(id:string) => void} onGeometryChanged Rebuilds any operations consuming this mesh.
  * @property {(id: string) => WingSectionState | null} getWingSectionState
  * @property {(id: string) => { sections: AirfoilParams[] } | null} getWingAirfoilsState
  * @property {(id: string) => WingControlSurfaceState | null} getWingControlSurfaceState
@@ -134,15 +135,17 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
       }
       entry.massProps ??= cloneMassPropsDefaults();
       const report = scene.analyzeMassProperties({
-        project: state.massSettings, includeHidden: true,
+        project: state.massSettings, includeHidden: true, includeInputs: true,
         components: [{ id, type: entry.type, entry }]
       }).components[0];
-      Object.assign(entry.massProps, { mass: report.mass, volume: report.volume, area: report.surfaceArea });
+      Object.assign(entry.massProps, {
+        shell: report.recommended === 'shell', mass: report.mass, volume: report.volume, area: report.surfaceArea
+      });
       scene.modules.cog.dirty = true;
       if(state.activeGeometryId === id) {
         document.dispatchEvent(new CustomEvent('webvsp:mass-change', { detail: report }));
         scene.modules.cog.setNormal(report.normal, () => state.activeGeometryId === id
-          && !!document.querySelector('.geom-editor:not(.hidden) [data-panel="mass"].active')
+          && !!document.querySelector('.geom-editor:not(.hidden) [data-panel="design"].active')
           && scene.modules.visibility.getVisibleMeshes().some((mesh) => mesh.userData.nodeId === id));
       }
       return report;
@@ -266,6 +269,7 @@ class WEBVSP_GEOMETRY_MESH_UPDATE {
       }
       scene.applyXformToRender(id, params);
       refreshMass(id);
+      stateApi.onGeometryChanged(id);
     };
 
     /**

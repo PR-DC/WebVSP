@@ -218,7 +218,7 @@ export const builderTests = [
 
   ['Wing plan inputs and sliders update the panel used for the mesh', async (gui) => {
     const { id } = await gui.add('wing');
-    gui.tab('plan');
+    gui.tab('design');
     for(const [field, typed, slid] of wingDimensions) {
       await gui.editPair('#plan-' + field, typed, slid, () => gui.app.geometry.getGeometryEntry(id).wing.plan[camel(field)]);
     }
@@ -254,8 +254,8 @@ export const builderTests = [
     gui.tab('sect');
     gui.click('#sect-split');
     gui.click('#sect-split');
-    gui.tab('plan');
-    gui.click('#plan-solid');
+    gui.tab('design');
+    gui.choose('#design-surface-type', 'solid');
     const original = await gui.validMesh(id, 'wing before control-surface cut');
     const originalBoundaryEdges = gui.boundaryEdges(original).length;
     const originalTriangles = original.getIndex().count / 3;
@@ -354,7 +354,7 @@ export const builderTests = [
     gui.click('#control-surface-duplicate');
     gui.equal(read().surfaces.length, 2, 'Duplicate creates another sub-element');
     gui.ok(active().id !== firstId, 'Duplicate receives a distinct stable ID');
-    gui.ok(gui.find('#control-surface-status').textContent.includes('overlap'),
+    gui.ok(gui.find('#control-surface-select').getAttribute('aria-invalid') === 'true',
       'Overlapping enabled surfaces are diagnosed');
     gui.click('#control-surface-delete');
     gui.equal(read().surfaces.length, 1, 'Delete removes only the selected sub-element');
@@ -398,9 +398,9 @@ export const builderTests = [
 
   ['Wing Solid and fuselage surface types rebuild open, solid, and thin-wall surfaces', async (gui) => {
     const { id: wingId } = await gui.add('wing');
-    gui.tab('plan');
+    gui.tab('design');
     const openWing = await gui.validMesh(wingId, 'open wing');
-    gui.click('#plan-solid');
+    gui.choose('#design-surface-type', 'solid');
     const closedWing = await gui.validMesh(wingId, 'solid wing');
     const wingPlan = gui.app.geometry.getGeometryEntry(wingId).wing.plan;
     gui.equal(wingPlan.solid, true, 'Wing Solid control');
@@ -446,8 +446,9 @@ export const builderTests = [
         return Number.isFinite(dot) && Math.abs(dot) < 0.95;
       });
     gui.ok(hasSharpRootEdge, 'Wing root cap normal remains sharp against the side surface');
-    gui.tab('plan');
-    gui.click('#plan-solid');
+    gui.tab('design');
+    gui.choose('#design-surface-type', 'shell');
+    gui.control('#design-thickness');
     gui.equal(gui.app.geometry.getGeometryEntry(wingId).wing.plan.solid, false,
       'Wing Solid control opens both ends');
 
@@ -456,7 +457,7 @@ export const builderTests = [
     gui.equal(gui.app.geometry_browser.getState().selectedId, fuselageId, 'Fuselage selected for surface type control');
     gui.tab('design');
     const openFuselage = await gui.validMesh(fuselageId, 'open fuselage');
-    gui.choose('#fuselage-surface-type', 'solid');
+    gui.choose('#design-surface-type', 'solid');
     const solidFuselage = await gui.validMesh(fuselageId, 'solid fuselage');
     const readFuselageDesign = () => gui.app.geometry.getFuselageDesignParams(fuselageId);
     gui.equal(readFuselageDesign().surfaceType, 'solid', 'Fuselage Solid surface type');
@@ -468,14 +469,14 @@ export const builderTests = [
     gui.ok(solidFuselage.getAttribute('position').count > openFuselage.getAttribute('position').count,
       'Solid fuselage appends cap-specific vertices for sharp normals');
     gui.tab('design');
-    gui.choose('#fuselage-surface-type', 'open');
+    gui.choose('#design-surface-type', 'shell');
     gui.equal(readFuselageDesign().surfaceType, 'open', 'Fuselage Open surface type');
 
     gui.tab('xsec');
     gui.enter('#xsec-index', 3);
     gui.ok(gui.find('#xsec-wall-thickness').disabled, 'Wall thickness is disabled for an Open fuselage');
     gui.tab('design');
-    gui.choose('#fuselage-surface-type', 'thin');
+    gui.choose('#design-surface-type', 'thin');
     gui.tab('xsec');
     const sections = gui.app.geometry.getFuselageXSecState(fuselageId);
     const active = () => sections.sections[sections.activeIndex];
@@ -573,17 +574,16 @@ export const builderTests = [
     gui.ok(posed.array.some((value, i) => value !== reference[i]), 'Pose edits did not change the rendered body');
   }],
 
-  ['Human units, populations, and skeleton toggle update the editor', async (gui) => {
+  ['Human population and skeleton toggle update the editor', async (gui) => {
     const { id } = await gui.add('human');
     await gui.validMesh(id);
     gui.tab('anthro');
     const read = () => gui.app.geometry.getHumanAnthropometricParams(id);
-    for(const [selector, key] of [['#anthro-length-unit', 'lengthUnit'], ['#anthro-mass-unit', 'massUnit'], ['#anthro-gender', 'gender']]) {
-      for(const value of gui.options(selector)) {
-        gui.choose(selector, value);
-        gui.equal(read()[key], value, 'Human ' + key);
-        await gui.validMesh(id);
-      }
+    gui.ok(!document.querySelector('#anthro-length-unit, #anthro-mass-unit'), 'No unit selectors');
+    for(const value of gui.options('#anthro-gender')) {
+      gui.choose('#anthro-gender', value);
+      gui.equal(read().gender, value, 'Human gender');
+      await gui.validMesh(id);
     }
     const prior = read().showSkeleton;
     gui.click('#anthro-show-skel');
@@ -595,10 +595,9 @@ builderTests.push(['Human measurements and computed anthropometric outputs updat
   const { id } = await gui.add('human');
   await gui.validMesh(id);
   gui.tab('anthro');
-  gui.choose('#anthro-length-unit', 'cm');
   const read = () => gui.app.geometry.getHumanAnthropometricParams(id);
   for(const [field, key, typed, slid] of [
-    ['stature', 'stature', 172, 180], ['stature-pct', 'staturePct', 0.3, 0.6],
+    ['stature', 'stature', 1.72, 1.8], ['stature-pct', 'staturePct', 0.3, 0.6],
     ['bmi', 'bmi', 23, 29], ['bmi-pct', 'bmiPct', 0.3, 0.6],
     ['age', 'age', 35, 50], ['sitfrac', 'sitFrac', 0.48, 0.54]
   ]) {

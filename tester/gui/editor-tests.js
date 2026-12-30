@@ -127,6 +127,52 @@ export const editorTests = [
     gui.equal(read().symmetry.axialAxis, 'none', 'Shared radio reset');
   }],
 
+  ['Design selects the surface once and restores thickness, mass and native caps', async (gui) => {
+    const { commands } = gui.app;
+    const { id } = await gui.add('wing');
+    const row = () => commands.analyzeMassProperties({ componentIds: [id], scale: 1 }).components[0];
+    gui.tab('design');
+    gui.equal(gui.control('#design-surface-type').value, 'shell', 'Open wing starts as a thin surface');
+    gui.equal(gui.control('#design-thickness').valueAsNumber, 0, 'No implicit thickness');
+    gui.enter('#design-thickness', 0.01);
+    const shell = row();
+    gui.ok(shell.complete && shell.mass > 0, 'Skin has a physical mass');
+    gui.choose('#design-surface-type', 'solid');
+    gui.assertHidden('#design-thickness');
+    gui.ok(row().mesh.watertight && row().construction === 'solid', 'Capped wing uses volume');
+    gui.tab('mass');
+    gui.ok(!document.getElementById('mass-construction'), 'No duplicate construction selector');
+    gui.enter('#mass-density', 2);
+    gui.closeTo(row().mass, row().volume * 2, 'Density applies to the solid volume');
+    gui.tab('design');
+    gui.choose('#design-surface-type', 'shell');
+    gui.closeTo(row().mass, shell.mass * 2, 'Restoring the skin reuses its gauge');
+    const snapshot = commands.getSnapshot();
+    commands.applySnapshot(snapshot);
+    gui.tab('design');
+    gui.closeTo(gui.control('#design-thickness').valueAsNumber, 0.01, 'Reloaded thickness');
+    gui.ok(!row().mesh.watertight && row().construction === 'shell', 'Reloaded wing stays open');
+    const legacy = commands.getSnapshot();
+    legacy.geometries[id].wing.plan.solid = true;
+    legacy.geometries[id].massProps.construction = 'shell';
+    commands.applySnapshot(legacy);
+    gui.closeTo(row().mass, shell.mass * 2, 'Old closed analytical skin preserves mass');
+    gui.ok(commands.getSnapshot().geometries[id].wing.plan.solid, 'Legacy end caps remain in the mesh');
+    gui.tab('design');
+    gui.choose('#design-surface-type', 'solid');
+    gui.equal(row().construction, 'solid', 'Changing Design supersedes the old override');
+  }],
+
+  ['Mass source can switch between human measurements and material density', async (gui) => {
+    const { id } = await gui.add('human');
+    gui.tab('mass');
+    gui.choose('#mass-source', 'density');
+    gui.enter('#mass-density', 1.5);
+    gui.choose('#mass-source', 'human');
+    gui.ok(gui.app.geometry.getHumanAnthropometricParams(id).autoDensity, 'Restored automatic density');
+    gui.assertHidden('#mass-density');
+  }],
+
   ['Mass tab updates density, shell properties, and all specified mass fields', async (gui) => {
     const { id } = await gui.add('box');
     gui.tab('mass');
@@ -136,12 +182,14 @@ export const editorTests = [
       gui.closeTo(read()[key], value, 'Mass ' + field);
     }
     const originalShell = read().shell;
-    gui.choose('#mass-construction', 'shell');
+    gui.tab('design');
+    gui.choose('#design-surface-type', 'shell');
+    gui.tab('mass');
     gui.choose('#mass-source', 'area');
     gui.enter('#mass-area', 0.2);
     gui.closeTo(read().massArea, 0.2, 'Mass per area');
     gui.equal(read().shell, !originalShell, 'Include thin shell');
-    gui.choose('#mass-construction', 'specified');
+    gui.choose('#mass-source', 'specified');
     for(const [field, key] of [
       ['point', 'pointMass'], ['cg-x', 'cgX'], ['cg-y', 'cgY'], ['cg-z', 'cgZ'],
       ...['ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz'].map((entry) => [entry, entry])

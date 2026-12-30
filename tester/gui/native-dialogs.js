@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 const titles = {
   'Save WebVSP File': 'wvsp',
   'Export STL': 'stl',
-  'Export CSV': 'csv',
   'Export GLB': 'glb'
 };
 
@@ -58,6 +57,10 @@ export class WEBVSP_TEST_DIALOGS {
    * @returns {Promise<object>}
    */
   async showSaveDialog(_window, options) {
+    if(options.title === 'Export mass properties' && options.filters[0].extensions.join() === 'csv,json') {
+      const name = options.defaultPath === 'selection.csv' ? 'gui-json.JSON' : 'gui-csv';
+      return { canceled: false, filePath: path.join(this.directory, name) };
+    }
     const kind = Object.hasOwn(titles, options.title) && titles[options.title];
     if(!kind || !options.filters?.[0].extensions.includes(kind)) {
       throw new Error('Unexpected save dialog: ' + options.title);
@@ -99,10 +102,10 @@ export class WEBVSP_TEST_DIALOGS {
    * @returns {Promise<Uint8Array<ArrayBuffer> | null>}
    */
   async readArtifact(kind) {
-    if(!Object.values(titles).includes(kind)) {
+    if(![...Object.values(titles), 'csv', 'json'].includes(kind)) {
       throw new Error('Unknown GUI test artifact');
     }
-    const filename = path.join(this.directory, 'gui-' + kind + '.' + kind);
+    const filename = path.join(this.directory, 'gui-' + kind + '.' + (kind === 'json' ? 'JSON' : kind));
     if(!this.completedArtifacts.has(filename)) {
       return null;
     }

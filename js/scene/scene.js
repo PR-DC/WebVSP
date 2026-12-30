@@ -151,7 +151,35 @@ class WEBVSP_SCENE_FACTORY {
       material: fallbackMaterial
     };
 
+    /**
+     * Consumed inputs live in their result's coordinates. Place gizmos and
+     * temporary pick highlights through the same chain of parent transforms.
+     * @param {string} id Source component.
+     * @returns {THREE.Matrix4 | null} Parent transform, or null for a hidden output.
+     */
+    const constructionParent = (id) => {
+      const parent = new THREE.Matrix4();
+      // A shown input is drawn at its own transform. Hidden inputs use the
+      // nearest visible result for the edit gizmo and operand highlights.
+      let output = renderByNode.get(id);
+      for(let owner = app.geometry.booleans.owners.get(id); owner; owner = app.geometry.booleans.owners.get(owner)) {
+        if(output?.mesh.visible) break;
+        output = renderByNode.get(owner);
+        if(!output) {
+          return null;
+        }
+        output.mesh.updateWorldMatrix(true, false);
+        parent.premultiply(output.mesh.matrixWorld);
+      }
+      if(!output?.mesh.visible) {
+        return null;
+      }
+      return parent;
+    };
+
     const selection = createSceneSelection({
+      scene,
+      constructionParent,
       renderByNode,
       outlinePassLight,
       edgeCompositePass
@@ -212,7 +240,7 @@ class WEBVSP_SCENE_FACTORY {
 
     const picking = createScenePicking({
       viewport,
-      getVisibleMeshes,
+      getVisibleMeshes: () => selection.pickMeshes(getVisibleMeshes()),
       getCamera: () => activeCamera,
       getRenderByNode: () => renderByNode,
       onPickGeometry
@@ -230,19 +258,23 @@ class WEBVSP_SCENE_FACTORY {
 
     let geometryGizmoEnabled = false;
     const geometryGizmoTarget = () => {
-      if(!geometryGizmoEnabled || crossSection.getState().active) {
+      if(!geometryGizmoEnabled || selection.hasOperands() || crossSection.getState().active) {
         return null;
       }
       const id = app.state.activeGeometryId;
       const render = id ? renderByNode.get(id) : null;
       const params = id ? app.geometry?.getXform(id) : null;
-      if(!id || !render || !params || !render.mesh.visible) {
+      if(!id || !render || !params) {
         return null;
       }
-      render.pivot.updateMatrixWorld(true);
-      const position = render.pivot.getWorldPosition(new THREE.Vector3());
-      const orientation = render.pivot.getWorldQuaternion(new THREE.Quaternion());
-      const bounds = new THREE.Box3().setFromObject(render.mesh);
+      const parent = constructionParent(id);
+      if(!parent) return null;
+      render.pivot.updateWorldMatrix(true, false);
+      const position = new THREE.Vector3();
+      const orientation = new THREE.Quaternion();
+      const pose = parent.clone().multiply(render.pivot.matrixWorld);
+      pose.decompose(position, orientation, new THREE.Vector3());
+      const bounds = new THREE.Box3().setFromObject(render.mesh).applyMatrix4(parent);
       return {
         mode: 'geometry',
         matrix: new THREE.Matrix4().compose(position, orientation, new THREE.Vector3(1, 1, 1)),
@@ -250,7 +282,7 @@ class WEBVSP_SCENE_FACTORY {
         onChange: (nextMatrix) => {
           const nextPosition = new THREE.Vector3();
           const nextRotation = new THREE.Quaternion();
-          nextMatrix.decompose(nextPosition, nextRotation, new THREE.Vector3());
+          parent.clone().invert().multiply(nextMatrix).decompose(nextPosition, nextRotation, new THREE.Vector3());
           const nextEuler = new THREE.Euler().setFromQuaternion(nextRotation, 'XYZ');
           params.xLoc = nextPosition.x - params.rotOriginX;
           params.yLoc = nextPosition.y;
@@ -261,6 +293,7 @@ class WEBVSP_SCENE_FACTORY {
           app.edit_panel?.xformUi?.applyXformToInputs(params);
           applyXformToRender(id, params);
           app.geometry.refreshMass(id);
+          app.geometry.booleans.changed(id);
         }
       };
     };
@@ -365,8 +398,11 @@ class WEBVSP_SCENE_FACTORY {
       cog.dirty = true;
       crossSection.refresh();
     };
-    const setGeometryVisible = (...args) => {
-      geometry.setGeometryVisible(...args);
+    const setGeometryVisible = (id, visible) => {
+      const render = renderByNode.get(id);
+      if(render) {
+        geometry.setGeometryVisible(id, visible);
+      }
       cog.dirty = true;
       crossSection.refresh();
     };
@@ -393,6 +429,13 @@ class WEBVSP_SCENE_FACTORY {
     activeSection.setResolution(initialSize.width, initialSize.height);
 
     return {
+      getGeometryRender: (id) => renderByNode.get(id),
+      setBooleanInput: (id, consumed) => {
+        const render = renderByNode.get(id);
+        if(render) {
+          render.booleanInput = consumed;
+        }
+      },
       modules: {
         core,
         grid,
@@ -452,6 +495,7 @@ class WEBVSP_SCENE_FACTORY {
       checkBuildability,
       updateStatsMesh,
       updateStatsText,
+      setOperandHighlights: selection.setOperandHighlights,
       setSelection: (id) => {
         selection.setSelection(id);
         cog.dirty = true;

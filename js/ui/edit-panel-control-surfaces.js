@@ -60,19 +60,10 @@ export class WEBVSP_CONTROL_SURFACE_PANEL {
    * @returns {void}
    */
   updateStatus(controlState) {
-    const status = document.getElementById('control-surface-status');
-    if(!status) {
-      return;
-    }
-    if(controlState.surfaces.length === 0) {
-      status.textContent = t('control.status.empty');
-      return;
-    }
-    const overlaps = this.controls.overlaps(controlState);
-    status.textContent = overlaps.length
-      ? t('control.status.overlap')
-      : t('control.status.parts').replace('{count}',
-        String(controlState.surfaces.filter((surface) => surface.enabled).length));
+    const select = document.getElementById('control-surface-select');
+    const overlap = this.controls.overlaps(controlState).length > 0;
+    select.setAttribute('aria-invalid', String(overlap));
+    select.title = overlap ? t('control.status.overlap') : '';
   }
 
   /**

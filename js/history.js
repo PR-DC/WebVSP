@@ -124,8 +124,11 @@ class WEBVSP_HISTORY {
         return;
       }
       restoring = true;
-      geometry.applyWvspData(entry.data, treeApi, collectGeometryNodes);
-      restoring = false;
+      try {
+        geometry.applyWvspData(entry.data, treeApi, collectGeometryNodes);
+      } finally {
+        restoring = false;
+      }
     };
 
     const undo = () => {
@@ -186,6 +189,7 @@ class WEBVSP_HISTORY {
       reset,
       commitNow,
       scheduleCommit,
+      isRestoring: () => restoring,
       undo,
       redo
     };

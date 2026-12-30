@@ -58,21 +58,6 @@ class WEBVSP_EDIT_PANEL_ANTHRO {
   }
 
   /**
-   * Applies the cubed length conversion factor to a volume.
-   * @param {number} value
-   * @param {HumanAnthropometricParams['lengthUnit']} from
-   * @param {HumanAnthropometricParams['lengthUnit']} to
-   * @returns {number}
-   */
-  static convertVolume(
-    value,
-    from,
-    to
-  ) {
-    return value * Math.pow(lengthUnitToMm[from] / lengthUnitToMm[to], 3);
-  }
-
-  /**
    * Converts mass using kilograms as the common reference unit.
    * @param {number} value
    * @param {HumanAnthropometricParams['massUnit']} from
@@ -418,8 +403,6 @@ class WEBVSP_EDIT_PANEL_ANTHRO {
    * @returns {object}
    */
   static createEditPanelAnthro(state, geometry) {
-    const lengthUnit = document.getElementById('anthro-length-unit');
-    const massUnit = document.getElementById('anthro-mass-unit');
     const gender = document.getElementById('anthro-gender');
     const autoDensity = document.getElementById('anthro-auto-density');
     const showSkeleton = document.getElementById('anthro-show-skel');
@@ -533,12 +516,6 @@ class WEBVSP_EDIT_PANEL_ANTHRO {
      * @param {HumanAnthropometricParams} params
      */
     const refreshAnthroInputs = (params) => {
-      if(lengthUnit) {
-        lengthUnit.value = params.lengthUnit;
-      }
-      if(massUnit) {
-        massUnit.value = params.massUnit;
-      }
       if(gender) {
         gender.value = params.gender;
       }
@@ -595,47 +572,6 @@ class WEBVSP_EDIT_PANEL_ANTHRO {
           }
         }
       };
-
-      lengthUnit?.addEventListener('change', () => {
-        if(!state.activeGeometryId) {
-          return;
-        }
-        const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if(!params) {
-          return;
-        }
-        const nextUnit = lengthUnit.value;
-        const prevUnit = params.lengthUnit;
-        if(prevUnit !== nextUnit) {
-          params.stature = convertLength(params.stature, prevUnit, nextUnit);
-          if(Number.isFinite(params.volume)) {
-            params.volume = convertVolume(params.volume, prevUnit, nextUnit);
-          }
-          params.lengthUnit = nextUnit;
-          updateStatureBounds(nextUnit, params.gender);
-          syncFromStatureAndBmi(params);
-          refreshAnthroInputs(params);
-          updateMesh(params);
-        }
-      });
-
-      massUnit?.addEventListener('change', () => {
-        if(!state.activeGeometryId) {
-          return;
-        }
-        const params = geometry.getHumanAnthropometricParams(state.activeGeometryId);
-        if(!params) {
-          return;
-        }
-        const nextUnit = massUnit.value;
-        const prevUnit = params.massUnit;
-        if(prevUnit !== nextUnit) {
-          params.massUnit = nextUnit;
-          syncFromStatureAndBmi(params);
-          refreshAnthroInputs(params);
-          updateMesh(params);
-        }
-      });
 
       gender?.addEventListener('change', () => {
         if(!state.activeGeometryId) {
@@ -816,7 +752,6 @@ class WEBVSP_EDIT_PANEL_ANTHRO {
 const {
   setPairValueRounded,
   convertLength,
-  convertVolume,
   convertMass,
   sign,
   computePchipSlopes,

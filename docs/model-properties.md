@@ -16,7 +16,7 @@ Versioned WebVSP project. The geometry tree provides hierarchy, names, visibilit
 | `tree` | `GeometryState` | Yes | None listed | Hierarchy and editor metadata for the project. |
 | `geometries` | `Record<string, WvspGeometryData>` | Yes | None listed | Component parameter records keyed by the matching tree-node ID. |
 | `displayMode` | `DisplayMode` | No | None listed | Overall drawing mode used when a tree node and its ancestors inherit. |
-| `massSettings` | `MassSettings` | No | None listed | Project units and optional skin preset. |
+| `massSettings` | `MassSettings` | No | None listed | Optional skin preset. |
 | `exportScale` | `number` | No | None listed | Output coordinate units represented by one model length unit in mesh exports and physical-property reports. Greater than 0. |
 
 ## GeometryState
@@ -39,14 +39,15 @@ A node in the project hierarchy. Component IDs link these nodes to the geometrie
 | `label` | `string` | Yes | None listed | User-facing name displayed in the geometry browser. |
 | `type` | `GeometryType` | Yes | None listed | Geometry kind that determines the matching parameter block. |
 | `visible` | `boolean` | Yes | None listed | Whether the component is drawn in the viewport. |
+| `visibleBeforeBoolean` | `boolean` | No | None listed | Previous visibility to restore when a Boolean releases this input. Newly linked inputs start hidden and can be shown independently. |
 | `displayMode` | `DisplayModeSetting` | No | `"inherit"` | Node override or inherit. Omission is treated as inherit. |
-| `children` | `GeometryNode[]` | Yes | None listed | Child nodes in the saved order. |
+| `children` | `GeometryNode[]` | Yes | None listed | Child nodes in the saved order. For Boolean components the first child is the target and the optional second child is the tool. |
 
 ## GeometryType
 
 Geometry kinds recognized by WebVSP. The vehicle kind is reserved for the project root.
 
-`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'sphere' \| 'cylinder' \| 'cone' \| 'disk' \| 'plane' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external'`
+`'vehicle' \| 'wing' \| 'fuselage' \| 'rocket-body' \| 'box' \| 'sphere' \| 'cylinder' \| 'cone' \| 'disk' \| 'plane' \| 'ellipsoid' \| 'pod' \| 'bor' \| 'human' \| 'duct' \| 'prop' \| 'image' \| 'external' \| 'boolean'`
 
 ## DisplayModeSetting
 
@@ -69,7 +70,9 @@ Parameters for the geometry node with the matching tree ID. Include only the com
 | `type` | `GeometryType` | No | None listed | Optional explicit kind. When present it must match the corresponding tree node. |
 | `xform` | `XFormParams` | No | None listed | Optional full component transformation. Omitting it uses the geometry type’s placement defaults. |
 | `appearance` | `GeometryAppearance` | No | None listed | Optional component colors and shading. Omitting it uses the default material. |
+| `surfaceType` | `'solid' \| 'shell'` | No | None listed | Optional design for closed geometry. Shell uses the skin thickness in massProps without adding triangles. Native wing and fuselage end caps remain in their own design settings. Open sheets always use a skin. |
 | `massProps` | `MassProps` | No | None listed | Optional component mass and geometry measurements. |
+| `boolean` | `BooleanParams` | No | None listed | Construction history for a Boolean result. Only the result contributes to the model. The original components remain editable as ordered children. |
 | `wing` | `WingGeometryData` | No | None listed | Parameters for a wing node. |
 | `fuselage` | `FuselageGeometryData` | No | None listed | Parameters for a fuselage node. |
 | `rocketBody` | `RocketBodyGeometryData` | No | None listed | Parameters for a rocket-body node. |
@@ -155,7 +158,7 @@ Component mass inputs and cached geometry measurements. The six local inertia en
 
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `construction` | `'auto' \| 'solid' \| 'shell' \| 'specified' \| 'excluded'` | No | `"auto"` | Recommended by geometry by default. Specified uses pointMass and the local centroidal tensor alone. |
+| `construction` | `'auto' \| 'solid' \| 'shell' \| 'specified' \| 'excluded'` | No | `"auto"` | Auto follows the design. Solid and shell are legacy input values migrated on load. Specified uses pointMass and the local centroidal tensor alone. |
 | `massSource` | `'density' \| 'area' \| 'assigned'` | No | `"density"` | Distributed mass from density (default), mass per area or assigned mass. |
 | `assignedMass` | `number` | No | `0` | Total distributed mass over all copies, excluding the point. Defaults to zero. Minimum 0. |
 | `shellThickness` | `number` | No | `0` | Local shell thickness before scaling. Zero (default) is unset. Minimum 0. |
@@ -181,6 +184,16 @@ Component mass inputs and cached geometry measurements. The six local inertia en
 | `mass` | `number` | Yes | `0` | Cached mass in project mass units, recomputed on load. |
 | `volume` | `number` | Yes | `0` | Validated mesh volume in cubic model lengths. This cached field is independent of analytical skin thickness. |
 | `area` | `number` | Yes | `0` | Surface area in squared model length units. |
+
+## BooleanParams
+
+Mesh operation on ordered geometry tree children. The first child is the target and the second is the tool. Cap and thicken use only the target.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `operation` | `'union' \| 'subtract' \| 'intersect' \| 'trim' \| 'trimInside' \| 'cap' \| 'thicken'` | Yes | None listed | Solid combination, surface trimming, boundary closure or wall creation. |
+| `thickness` | `number` | Yes | None listed | Physical wall width in model length units, centered on the source surface. Must be positive for thicken and zero otherwise. Minimum 0. |
+| `suppressed` | `boolean` | Yes | None listed | Pass only the first input through, retaining all source parameters. |
 
 ## WingGeometryData
 
@@ -735,8 +748,8 @@ Human body dimensions, demographic inputs, and mass settings.
 
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `lengthUnit` | `HumanLengthUnit` | Yes | `"m"` | Unit selected by the Human length controls. |
-| `massUnit` | `HumanMassUnit` | Yes | `"kg"` | Unit selected by the Human mass controls. |
+| `lengthUnit` | `HumanLengthUnit` | No | `"m"` | Stature scale in legacy human records. Defaults to m. |
+| `massUnit` | `HumanMassUnit` | No | `"kg"` | Body mass scale in legacy human records. Defaults to kg. |
 | `gender` | `HumanGender` | Yes | `"male"` | Anthropometric dataset selection. |
 | `stature` | `number` | Yes | `1.755` | Standing height in the selected lengthUnit. The editor clamps it to the equivalent of 1500 to 2000 mm. |
 | `staturePct` | `number` | Yes | `0.5` | Stature percentile as a fraction. The editor clamps it to 0.05 to 0.95. |
@@ -757,7 +770,7 @@ Display units for stature and other lengths in the human editor.
 
 ## HumanMassUnit
 
-Display units for mass in the human editor.
+Mass scales supported by legacy anthropometric records.
 
 `'g' \| 'kg' \| 'tonne' \| 'lbm' \| 'slug' \| 'lbfsec2in'`
 
@@ -993,12 +1006,10 @@ Flattened triangle mesh imported from STL or GLB. The project contains the mesh 
 
 ## MassSettings
 
-Optional project units and opt-in skin preset. Setting units declares how to interpret existing values.
+Optional project skin preset.
 
 | Property | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `lengthUnit` | `'model' \| 'm' \| 'mm' \| 'cm' \| 'in' \| 'ft'` | No | None listed | Length unit for geometry and local thickness. Defaults to model. |
-| `massUnit` | `'model' \| 'kg' \| 'g' \| 'lbm'` | No | None listed | Unit for masses and local densities. Defaults to model. |
 | `material` | `string` | No | None listed | Descriptive name of the optional mass preset, independent of display material. |
 | `shellThickness` | `number` | No | None listed | Preset in model lengths. Zero (default) means unset. Minimum 0. |
-| `density` | `number` | No | None listed | Preset density in kg/m³ with declared units, otherwise model mass per cubic model length. Defaults to zero. Minimum 0. |
+| `density` | `number` | No | None listed | Preset density in mass per cubic model length. Defaults to zero. Minimum 0. |

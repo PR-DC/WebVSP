@@ -85,6 +85,29 @@ export class WEBVSP_APP_COMMANDS {
   }
 
   /**
+   * Creates or edits a linked solid or surface result in one undoable step.
+   * @param {string[]} ids Target and optional tool in evaluation order.
+   * @param {import('./types.js').BooleanParams & {density?: number}} recipe Operation and wall width in model units.
+   * Optional nonnegative density in mass per cubic model unit overrides only the result's mass settings.
+   * @param {string} [id] Existing operation to edit.
+   * @returns {object} Result tree node.
+   */
+  setBoolean(ids, recipe, id) {
+    return this.requireUi().geometryBrowser.setBoolean(ids, recipe, id);
+  }
+
+  /**
+   * Resolves the original component and triangle for a current result face.
+   * @param {string} id Boolean component ID.
+   * @param {number} face Zero-based triangle in the current tessellation.
+   * @returns {object|null} Triangle origin, or null if unavailable.
+   */
+  getFaceSource(id, face) {
+    const source = this.app.scene.getGeometryRender(id)?.mesh.geometry.userData.faceSources?.[face];
+    return source ? { ...source } : null;
+  }
+
+  /**
    * Switches a primitive's shape in place, preserving its ID and placement.
    * @param {string} id Geometry identifier.
    * @param {import('./geometry/geometry-primitives.js').PrimitiveShape} shape Destination primitive.
@@ -266,7 +289,8 @@ export class WEBVSP_APP_COMMANDS {
 
   /**
    * Updates editable component mass settings for automation and AI clients.
-   * Density is mass per cubic model unit; set shell to false to use it for solid geometry.
+   * Density is mass per cubic model unit. Legacy solid and shell requests
+   * update the component design, including native caps where applicable.
    * @param {string} id Geometry identifier.
    * @param {Partial<import('./types.js').MassProps>} settings Mass-setting fields to update.
    * @returns {import('./types.js').MassProps} Normalized component mass settings.
@@ -296,7 +320,15 @@ export class WEBVSP_APP_COMMANDS {
       massSource: settings.shell && settings.shellThickness === undefined ? 'area' : 'density'
     };
     entry.massProps = this.app.geometry.normalizeMassProps({ ...current, ...legacy, ...settings });
-    this.app.geometry.refreshMass(id);
+    const requested = settings.construction ?? legacy.construction;
+    if(requested === 'solid' || requested === 'shell') {
+      entry.massProps.construction = 'auto';
+      entry.massProps.shell = false;
+      if(entry.human?.anthropometric) entry.human.anthropometric.autoDensity = false;
+      this.app.geometry.setSurfaceType(id, requested);
+    } else {
+      this.app.geometry.refreshMass(id);
+    }
     const ui = this.requireUi();
     if(this.app.state.activeGeometryId === id) {
       const node = ui.geometryBrowser.getGeometry(id);

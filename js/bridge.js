@@ -99,7 +99,7 @@ export class WEBVSP_BRIDGE {
         saveWvsp: (data) => file.saveWvsp(data),
         loadWvsp: () => file.loadWvsp(),
         exportStl: (data) => file.exportStl(data),
-        exportCsv: (data) => file.exportCsv(data),
+        exportMass: (data) => file.exportMass(data),
         exportGlb: (data) => file.exportGlb(data)
       };
     }

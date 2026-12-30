@@ -4,18 +4,14 @@
  */
 
 import { bindNumberInputCommit, bindRangePair, setRangePairValue } from '../helpers.js';
-import { emitHistorySchedule } from '../history.js';
+import { emitHistoryCommit, emitHistorySchedule } from '../history.js';
 import { t } from '../i18n.js';
-import { WEBVSP_MASS_PROPERTIES } from '../geometry/mass-properties.js';
 
 const inputs = {
-  construction: 'construction', source: 'massSource', assigned: 'assignedMass', area: 'massArea',
-  density: 'density', priority: 'priority', preset: 'usePreset', thickness: 'shellThickness',
-  reference: 'shellReference', flip: 'flipNormal', taper: 'taperAxis', end: 'endThickness'
+  source: 'massSource', assigned: 'assignedMass', area: 'massArea', density: 'density', priority: 'priority'
 };
 const projectInputs = {
-  'length-unit': 'lengthUnit', 'mass-unit': 'massUnit', 'project-thickness': 'shellThickness',
-  'project-density': 'density', material: 'material'
+  'project-thickness': 'shellThickness', 'project-density': 'density', material: 'material'
 };
 const pairs = {
   point: 'pointMass', 'cg-x': 'cgX', 'cg-y': 'cgY', 'cg-z': 'cgZ',
@@ -71,30 +67,19 @@ export class WEBVSP_MASS_PANEL {
         }
       }
     }
+    bindNumberInputCommit(document.getElementById('boolean-density'), (number) => {
+      const id = state.activeGeometryId;
+      if(!geometry.booleans.settings(id)) return;
+      geometry.booleans.setDensity(id, Math.max(0, number));
+      this.refresh();
+      emitHistoryCommit();
+    });
     for(const [id, key] of Object.entries(pairs)) {
       const field = document.getElementById('mass-' + id);
       bindRangePair('mass-' + id + '-range', field.id, (number) => {
         this.change(key, field.min === '0' ? Math.max(0, number) : number);
       });
     }
-    document.getElementById('mass-apply-stations').addEventListener('click', () => {
-      const id = state.activeGeometryId;
-      const entry = state.geometryById.get(id);
-      const value = Math.max(0, Number(document.getElementById('mass-stations').value));
-      if(entry?.rocketBody) {
-        for(const station of entry.rocketBody.profile.stations) {
-          station.thickness = Math.min(value, station.radius);
-        }
-      } else if(entry?.fuselage?.design.surfaceType === 'thin') {
-        for(const section of entry.fuselage.xsecs.sections) {
-          section.wallThickness = value;
-        }
-      } else {
-        return;
-      }
-      geometry.updateGeometryMesh(id);
-      emitHistorySchedule();
-    });
   }
 
   /**
@@ -106,12 +91,20 @@ export class WEBVSP_MASS_PANEL {
   change(key, value) {
     const entry = this.state.geometryById.get(this.state.activeGeometryId);
     if(!entry) return;
-    const props = { ...entry.massProps, [key]: value };
-    if(key === 'massSource' && value === 'density' && entry.human?.anthropometric.autoDensity) {
-      props.construction = 'solid';
-    }
-    if(key === 'construction' && value === 'solid' && props.massSource === 'area') {
-      props.massSource = 'density';
+    const props = { ...entry.massProps };
+    if(key === 'massSource') {
+      if(value === 'specified' || value === 'excluded') {
+        props.construction = value;
+      } else {
+        props.construction = 'auto';
+        props.massSource = value === 'human' ? 'density' : value;
+        if(entry.human?.anthropometric) {
+          entry.human.anthropometric.autoDensity = value === 'human';
+          document.getElementById('anthro-auto-density').checked = value === 'human';
+        }
+      }
+    } else {
+      props[key] = value;
     }
     entry.massProps = this.geometry.normalizeMassProps(props);
     this.refresh();
@@ -128,46 +121,89 @@ export class WEBVSP_MASS_PANEL {
   }
 
   /**
-   * Formats the tensor about the row's own center, in model X, Y, Z axes.
-   * @param {object} row Component or combined report.
-   * @param {object} settings Project units.
-   * @returns {HTMLElement} Readout with principal moments and axes.
+   * Creates the same label and read-only value row for component and model results.
+   * @param {string} caption Localized field name.
+   * @param {number|null} value Full precision value, or null if no center exists.
+   * @param {number} [tolerance=0] Display smaller residuals as zero without changing the report.
+   * @param {boolean} [partial=false] Mark an incomplete subtotal.
+   * @param {string} [topic] Help topic for the calculated property.
+   * @returns {HTMLLabelElement} Labeled output with full precision on hover.
    */
-  static tensor(row, settings) {
-    const element = document.createElement('div');
-    element.className = 'mass-values';
-    const length = settings.lengthUnit && settings.lengthUnit !== 'model' ? settings.lengthUnit : 'L';
-    const mass = settings.massUnit && settings.massUnit !== 'model' ? settings.massUnit : 'M';
-    const format = (v) => Number.isFinite(v) ? String(Number(v.toPrecision(6))) : '—';
-    const grid = (labels, values, tolerance = 0) => {
-      const line = document.createElement('div');
-      line.className = 'mass-line';
-      labels.forEach((label, i) => {
-        const cell = document.createElement('span');
-        const number = document.createElement('b');
-        const value = values?.[i];
-        number.textContent = Math.abs(value) < tolerance ? '0' : format(value);
-        number.title = String(value ?? '');
-        cell.append(label, number);
-        line.append(cell);
-      });
-      element.append(line);
-    };
-    if(row.label) element.append(row.label);
-    if(row.id && !row.label) {
-      grid(['X', 'Y', 'Z'].map((axis) => 'CoG ' + axis + ' (' + length + ')'),
-        row.centerOfMass, Math.max(...row.bounds.size) * 1e-8);
+  static reading(caption, value, tolerance = 0, partial = false, topic = 'mass-total') {
+    const label = document.createElement('label');
+    label.className = 'field';
+    const output = document.createElement('output');
+    output.className = 'field-output';
+    output.dataset.help = topic;
+    output.value = Number.isFinite(value) ? Math.abs(value) < tolerance ? '0' : String(Number(value.toPrecision(9))) : '—';
+    output.title = String(value ?? '');
+    if(partial) {
+      output.value += ' *';
+      output.title = t('mass.partial') + ' · ' + output.title;
     }
-    element.append(t('mass.inertia') + ' (' + mass + '·' + length + '²)');
-    const { ixx, iyy, izz, ixy, ixz, iyz } = row.inertiaAtCenterOfMass;
-    grid(['Ixx', 'Iyy', 'Izz'], [ixx, iyy, izz]);
-    grid(['Ixy', 'Ixz', 'Iyz'], [ixy, ixz, iyz], Math.max(ixx, iyy, izz) * 1e-12);
-    grid(['kx', 'ky', 'kz'].map((axis) => axis + ' (' + length + ')'), row.radiiOfGyration);
-    const principal = document.createElement('details');
-    const summary = document.createElement('summary');
-    summary.textContent = t('mass.principal');
-    principal.append(summary, ...row.principalAxes.map((axis, i) =>
-      format(row.principalMoments[i]) + '   [' + axis.map(format).join(', ') + ']\n'));
+    label.append(caption, output);
+    return label;
+  }
+
+  /**
+   * Displays the center in model axes. Mesh coordinates have Float32 precision.
+   * @param {object} row Component or combined analysis.
+   * @returns {HTMLLabelElement[]} Coordinate fields in X, Y, Z order.
+   */
+  static coordinates(row) {
+    const tolerance = Math.max(...row.bounds.size) * 1e-8;
+    return ['X', 'Y', 'Z'].map((axis, i) => WEBVSP_MASS_PANEL.reading(
+      t('field.cg' + axis), row.centerOfMass?.[i], tolerance, !row.complete && row.mass > 0, 'mass-center'));
+  }
+
+  /**
+   * Formats inertia about the row's center in model X, Y, Z axes.
+   * @param {object} row Component or combined report.
+   * @param {boolean} [component=true] Include the center and section heading in the Mass tab.
+   * @returns {HTMLElement} Result fields with full precision available on hover.
+   */
+  static tensor(row, component = true) {
+    const element = document.createElement('div');
+    const { reading, coordinates } = WEBVSP_MASS_PANEL;
+    const heading = (title) => {
+      const section = document.createElement('div');
+      section.className = 'panel-title';
+      section.textContent = title;
+      element.append(section);
+    };
+    if(component) {
+      element.append(...coordinates(row));
+      heading(t('mass.inertia'));
+    } else if(row.label) {
+      const name = document.createElement('strong');
+      name.textContent = row.label;
+      element.append(name);
+    }
+    const tensor = row.inertiaAtCenterOfMass;
+    // Round numerical noise from symmetric surfaces only in the displayed products.
+    const tolerance = Math.max(tensor.ixx, tensor.iyy, tensor.izz) * 1e-10;
+    for(const key of ['ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz']) {
+      const diagonal = key[1] === key[2];
+      element.append(reading(t('field.' + key), tensor[key], diagonal ? 0 : tolerance, false, diagonal ? 'moment' : 'product'));
+    }
+    heading(t('mass.radii'));
+    for(const [i, key] of ['kx', 'ky', 'kz'].entries()) {
+      element.append(reading(key, row.radiiOfGyration?.[i], 0, false, 'gyration'));
+    }
+    heading(t('mass.principal'));
+    const principal = document.createElement('div');
+    principal.className = 'principal-axes';
+    row.principalAxes.forEach((axis, i) => {
+      const direction = document.createElement('label');
+      direction.className = 'field';
+      const output = document.createElement('output');
+      output.className = 'field-output';
+      output.dataset.help = 'principal-axis';
+      output.value = axis.map((v) => Math.abs(v) < 1e-10 ? '0' : Number(v.toPrecision(5))).join(', ');
+      output.title = axis.join(', ');
+      direction.append(t('mass.axis') + ' ' + (i + 1), output);
+      principal.append(reading('I' + (i + 1), row.principalMoments[i], 0, false, 'principal-moment'), direction);
+    });
     element.append(principal);
     return element;
   }
@@ -194,7 +230,7 @@ export class WEBVSP_MASS_PANEL {
         if(field.type === 'checkbox') {
           field.checked = !!value;
         } else {
-          field.value = value ?? (field.type === 'number' ? 0 : key === 'material' ? '' : 'model');
+          field.value = value ?? (field.type === 'number' ? 0 : '');
         }
       }
     }
@@ -205,49 +241,32 @@ export class WEBVSP_MASS_PANEL {
     const specified = row.construction === 'specified';
     const excluded = row.construction === 'excluded';
     const automaticBody = row.massModel === 'anthropometric';
-    const unit = project.lengthUnit && project.lengthUnit !== 'model' ? project.lengthUnit : 'L';
-    const mass = project.massUnit && project.massUnit !== 'model' ? project.massUnit : 'M';
+    if(entry.boolean) {
+      const override = document.getElementById('boolean-density');
+      override.disabled = specified || excluded;
+      override.value = props.massSource === 'density' ? (shell && props.usePreset ? project.density ?? 0 : props.density) : '';
+      override.placeholder = props.massSource === 'assigned' ? t('mass.assigned') : t('field.massArea');
+    }
     el('distribution').hidden = specified || excluded;
     el('point-fields').hidden = excluded;
-    el('source').querySelector('[value="human"]').hidden = !automaticBody;
-    el('source').value = automaticBody ? 'human' : props.massSource;
+    el('source').querySelector('[value="human"]').hidden = !entry.human;
+    el('source').value = specified || excluded ? row.construction : automaticBody ? 'human' : props.massSource;
+    el('source').disabled = row.recommended === 'excluded';
     el('point-title').textContent = t(specified ? 'mass.specified' : 'mass.point');
     el('tensor-fields').hidden = !specified;
-    el('wall').hidden = !row.wall;
-    el('skin').hidden = !shell;
-    el('construction').querySelector('[value="shell"]').disabled = row.wall;
-    el('source').querySelector('[value="area"]').disabled = !shell;
+    const area = el('source').querySelector('[value="area"]');
+    area.hidden = area.disabled = row.recommended !== 'shell';
     show('density', props.massSource === 'density' && !automaticBody && !(shell && props.usePreset));
     show('area', props.massSource === 'area');
     show('assigned', props.massSource === 'assigned');
-    show('thickness', !props.usePreset);
-    show('flip', props.shellReference !== 'mid');
-    show('end', props.taperAxis !== 'none');
-    if(el('stations').dataset.component !== row.id) {
-      el('stations').dataset.component = row.id;
-      el('stations').value = 0;
-    }
-    const presetDensity = WEBVSP_MASS_PROPERTIES.presetDensity(project);
-    const si = project.massUnit && project.massUnit !== 'model' && project.lengthUnit && project.lengthUnit !== 'model';
-    el('project-density').previousElementSibling.textContent = t('field.density') + (si ? ' (kg/m³)' : ' (' + mass + '/' + unit + '³)');
-    el('density').previousElementSibling.textContent = t('field.density') + ' (' + mass + '/' + unit + '³)';
-    el('preview').textContent = t('field.massArea') + '  ' + formatMassValue(presetDensity * (project.shellThickness ?? 0))
-      + ' ' + mass + '/' + unit + '²';
-    const mode = row.wall && !excluded && !specified ? 'field.wallThickness'
-      : automaticBody ? 'geom.type.human' : row.construction === 'solid' ? 'surface.solid' : 'mass.' + row.construction;
-    el('thickness').previousElementSibling.textContent = t('field.thickness') + ' (' + unit + ')';
-    el('summary').textContent = [
-      t(mode) + ' · ' + t('field.mass') + '  ' + formatMassValue(row.mass) + ' ' + mass,
-      (row.wall || props.usePreset || (shell && row.thickness === null)) && row.thicknessRange && t('field.thickness') + '  ' + [...new Set(row.thicknessRange)].map(formatMassValue).join(' – ') + ' ' + unit,
-      row.material
-    ].filter(Boolean).join(' · ');
+    el('preview').value = formatMassValue((project.density ?? 0) * (project.shellThickness ?? 0));
     el('material-volume').value = formatMassValue(row.materialVolume);
-    el('rate').textContent = shell ? t('field.massArea') + '  ' + formatMassValue(row.surfaceDensity)
-      + ' ' + mass + '/' + unit + '²' : '';
-    el('issues').textContent = row.complete ? '' : t('mass.partial') + ' · ' + row.issues.map((issue) => t('mass.issue.' + issue)).join(' ');
-    el('output').value = formatMassValue(row.mass);
+    show('rate', shell && !specified && !excluded && props.massSource !== 'area');
+    el('rate').value = formatMassValue(row.surfaceDensity);
+    el('output').title = row.issues.map((issue) => t('mass.issue.' + issue)).join(' ');
+    el('output').value = row.complete || row.mass > 0 ? formatMassValue(row.mass) : '—';
     el('volume').value = formatMassValue(row.enclosedVolume);
     el('area-output').value = formatMassValue(row.surfaceArea);
-    el('tensor').replaceChildren(WEBVSP_MASS_PANEL.tensor(row, project));
+    el('tensor').replaceChildren(WEBVSP_MASS_PANEL.tensor(row));
   }
 }

@@ -76,6 +76,8 @@ import {
 import { getMaxPropSectionId, getMaxSectionId, getMaxXSecId } from './geometry-sections.js';
 import { WEBVSP_CONTROL_SURFACES } from './geometry-control-surface-editor.js';
 import { createPrimitiveDesign, primitiveShapes } from './geometry-primitives.js';
+import { migrateMassSettings } from './legacy-mass-settings.js';
+import { WEBVSP_SURFACE_TYPE } from './surface-type.js';
 import { normalizeAppearance } from './geometry-appearance.js';
 
 /**
@@ -102,6 +104,7 @@ import { normalizeAppearance } from './geometry-appearance.js';
  * @property {(incoming?: PropCurves | null) => PropCurves} normalizePropCurves
  * @property {(incoming?: PropSectionState | null) => PropSectionState} normalizePropSectionState
  * @property {(incoming?: PropMoreParams | null) => PropMoreParams} normalizePropMoreParams
+ * @property {import('./geometry-booleans.js').WEBVSP_BOOLEANS} booleans Rebuilds linked results after their operands.
  * @property {(incoming?: WvspGeometryData['external'] | null) => WvspGeometryData['external']} normalizeExternalParams
  * @property {(incoming?: MassProps | null) => MassProps} normalizeMassProps
  * @property {(mode: DisplayMode) => void} setDisplayMode
@@ -110,7 +113,7 @@ import { normalizeAppearance } from './geometry-appearance.js';
 /**
  * @typedef {object} TreeApi
  * @property {() => GeometryState} getGeometryState
- * @property {(state: GeometryState) => void} setGeometryState
+ * @property {(state: GeometryState, geometries: WvspFile['geometries']) => void} setGeometryState
  * @property {(id: string) => void} selectGeometryNode
  */
 
@@ -379,7 +382,11 @@ class WEBVSP_GEOMETRY_SERIALIZATION {
           geometries[node.id] = {
             ...base,
             human: {
-              anthropometric: cloneJson(anthropometric),
+              anthropometric: {
+                ...cloneJson(anthropometric),
+                lengthUnit: anthropometric.lengthUnit === 'm' ? undefined : anthropometric.lengthUnit,
+                massUnit: anthropometric.massUnit === 'kg' ? undefined : anthropometric.massUnit
+              },
               pose: cloneJson(pose)
             }
           };
@@ -469,6 +476,17 @@ class WEBVSP_GEOMETRY_SERIALIZATION {
           });
         }
       },
+      boolean: {
+        build: ({ node, entry, base, geometries }) => {
+          geometries[node.id] = { ...base, boolean: { ...entry.boolean } };
+        },
+        apply: ({ node, geometryData, xform, appearance, massProps }) => {
+          state.geometryById.set(node.id, {
+            type: 'boolean', boolean: { ...geometryData.boolean }, massProps, xform, appearance
+          });
+          deps.booleans.bind(node);
+        }
+      },
       external: {
         build: ({ node, entry, base, geometries }) => {
           const external = deps.normalizeExternalParams(entry.external ?? null);
@@ -525,6 +543,7 @@ class WEBVSP_GEOMETRY_SERIALIZATION {
           type: node.type,
           xform: cloneJson(xform),
           appearance: cloneJson(appearance ?? normalizeAppearance()),
+          ...(entry.surfaceType && { surfaceType: entry.surfaceType }),
           massProps: cloneJson(massProps)
         };
         const handler = geometryHandlers[node.type];
@@ -553,24 +572,30 @@ class WEBVSP_GEOMETRY_SERIALIZATION {
       treeApi,
       collectGeometryNodes
     ) => {
+      data = migrateMassSettings(data);
       deps.clearAllGeometry();
-      treeApi.setGeometryState(data.tree);
+      treeApi.setGeometryState(data.tree, data.geometries);
 
       state.displayMode = data.displayMode ?? state.displayMode;
       state.massSettings = { ...data.massSettings };
       state.exportScale = Number.isFinite(data.exportScale) && data.exportScale > 0 ? data.exportScale : 1;
       deps.setDisplayMode(state.displayMode);
 
-      const geometryNodes = collectGeometryNodes(data.tree.root);
+      // Operands must have their final mesh, transform and symmetry before evaluating a parent.
+      const nodes = collectGeometryNodes(treeApi.getGeometryState().root);
+      const geometryNodes = nodes.filter((node) => node.type !== 'boolean')
+        .concat(nodes.filter((node) => node.type === 'boolean').reverse());
       geometryNodes.forEach((node) => {
         const geometryData = data.geometries[node.id];
-        const xform = geometryData?.xform ?? getXformDefaults(node.type);
+        const xform = cloneJson(geometryData?.xform ?? getXformDefaults(node.type));
         const appearance = deps.normalizeAppearanceState(geometryData?.appearance ?? null);
         const massProps = deps.normalizeMassProps(geometryData?.massProps ?? null);
 
         const handler = geometryHandlers[node.type];
         if(handler) {
           handler.apply({ node, geometryData, xform, appearance, massProps });
+          const entry = state.geometryById.get(node.id);
+          if(entry) WEBVSP_SURFACE_TYPE.restore(entry, geometryData?.surfaceType);
         }
 
         deps.updateGeometryMesh(node.id);

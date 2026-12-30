@@ -138,7 +138,7 @@ const geometryDefinitionInputs = [
   },
   {
     type: 'wing',
-    tabs: ['gen', 'xform', 'mass', 'sect', 'plan', 'airfoil', 'control']
+    tabs: ['gen', 'xform', 'mass', 'design', 'sect', 'airfoil', 'control']
   },
   {
     type: 'fuselage',
@@ -169,16 +169,21 @@ const geometryDefinitionInputs = [
   },
   {
     type: 'human',
-    tabs: ['gen', 'xform', 'mass', 'anthro', 'pose']
+    tabs: ['gen', 'xform', 'mass', 'design', 'anthro', 'pose']
   },
   {
     type: 'image',
     tabs: ['gen', 'xform', 'image']
   },
   {
+    type: 'boolean',
+    addable: false,
+    tabs: ['gen', 'xform', 'mass', 'design']
+  },
+  {
     type: 'external',
     addable: false,
-    tabs: ['gen', 'xform', 'mass']
+    tabs: ['gen', 'xform', 'mass', 'design']
   }
 ];
 

@@ -253,6 +253,55 @@ body {
   background: var(--color-viewport);
   z-index: 1;
 }
+[data-design="boolean"] [hidden] {
+  display: none;
+}
+[data-design="boolean"] .field-output {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.boolean-actions {
+  display: flex;
+  gap: 6px;
+}
+.boolean-actions .geom-button {
+  flex: 1;
+  min-height: 26px;
+}
+#prop-import {
+  width: min(380px, 90vw);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 18px;
+  color: var(--color-text);
+  background: var(--color-panel);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#prop-import p {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+#prop-import-source {
+  display: block;
+  color: var(--color-muted-2);
+}
+#boolean-apply, #prop-import-apply {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+#prop-import footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#prop-import .geom-button {
+  padding: 7px 12px;
+}
+#prop-import-apply[hidden] {
+  display: none;
+}
 #solver {
   width: 96vw;
   height: 91vh;
@@ -262,7 +311,7 @@ body {
   color: var(--color-text);
   background: var(--color-panel);
 }
-#solver::backdrop {
+#solver::backdrop, #prop-import::backdrop {
   background: #040913b8;
 }
 #solver[open] {
@@ -339,6 +388,9 @@ body {
   right: 16px;
   bottom: var(--viewport-toolbar-bottom);
   z-index: 4;
+}
+.viewport-toolbar,
+.model-tools {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -363,6 +415,7 @@ body {
   border-color: var(--color-border);
 }
 .viewport-tool-button.active,
+.viewport-tool-button[aria-expanded="true"],
 .viewport-tool-button[aria-pressed="true"] {
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
@@ -375,6 +428,9 @@ body {
   background-color: var(--color-text);
   mask: var(--icon) no-repeat center / contain;
   -webkit-mask: var(--icon) no-repeat center / contain;
+}
+.viewport-tool-icon[data-icon="boolean"] {
+  --icon: url("./assets/icons/boolean.svg");
 }
 .viewport-tool-icon[data-icon="cog"] {
   --icon: url("./assets/icons/cog.svg");
@@ -451,147 +507,90 @@ body {
 .panel-window.hidden {
   display: none;
 }
-.panel-window.cog-panel {
-  position: fixed;
-  top: auto;
-  left: auto;
-  right: 16px;
-  bottom: var(--viewport-navigation-clearance);
-  width: min(360px, calc(100vw - var(--sidebar-width) - 32px));
-  max-height: min(35vh, 340px);
-  font-size: 12px;
+.geom-browser.panel-window {
+  width: min(300px, calc(100vw - var(--sidebar-width) - 24px));
+  max-height: calc(100vh - var(--titlebar-height) - 40px);
 }
-.cog-panel .panel-body {
-  min-height: 0;
-  padding: 10px 12px;
-  overflow-y: auto;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+.geom-browser > .geom-header,
+.geom-browser > .geom-actions,
+.model-tools {
+  flex: none;
 }
-.mass-details {
-  font-size: 12px;
-  margin: 4px 0 10px;
-  border-top: 1px solid var(--color-border);
+.model-tools {
+  align-self: flex-start;
+  margin: 0 10px 8px;
+  padding: 2px;
+  gap: 3px;
+  border-radius: 8px;
 }
-.mass-details summary {
-  padding: 8px 0;
-  cursor: pointer;
-  font-weight: 600;
+.model-tools .viewport-tool-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
 }
-.mass-actions {
+.model-editor [hidden],
+.cog-panel .panel-title:has(+ #cog-results:empty),
+#cog-results:empty {
+  display: none;
+}
+.cog-panel .scope-field {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+#cog-bulk:not([hidden]) {
+  margin-bottom: 10px;
+}
+.model-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.mass-button {
-  background: var(--color-panel-3-glass);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  padding: 6px 8px;
-  font-size: 12px;
-  cursor: pointer;
+.model-actions .geom-button {
+  flex: 1 0 auto;
+  min-height: 26px;
 }
-.mass-button:hover {
-  background: var(--color-hover);
-}
-.mass-button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.mass-issues:empty {
-  display: none;
-}
-.mass-issues {
-  font-size: 12px;
-  border-left: 3px solid #db9535;
-  padding: 5px 8px;
-  margin-bottom: 8px;
-}
-.mass-issues button {
-  display: block;
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 3px 0;
-  text-align: left;
-  text-decoration: underline;
-  cursor: pointer;
-}
-#mass-summary, #mass-preview, #mass-rate, .mass-values {
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.6;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-.mass-values {
-  background: var(--color-panel-3-glass);
-  padding: 8px;
-  border-radius: 6px;
-}
-.mass-line {
+#cog-bulk:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin: 5px 0;
-  color: var(--color-muted);
 }
-.mass-line b {
-  display: block;
-  color: var(--color-text);
-  font-weight: 500;
+#cog-results .geom-button {
+  width: 100%;
+  margin-bottom: 6px;
+  justify-content: space-between;
+  text-align: left;
+  line-height: 1.4;
+  padding: 6px 8px;
+  gap: 8px;
 }
-.mass-values details {
-  margin-top: 6px;
-  cursor: pointer;
+#cog-results .geom-button::after {
+  content: "";
+  border: solid var(--color-muted-2);
+  border-width: 1px 1px 0 0;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  flex: none;
 }
 [data-panel="mass"] .field select {
   min-width: 0;
   width: 100%;
 }
-[data-panel="mass"] .field {
+:is([data-panel="mass"], #design-surface, #cog-results, #cog-tensors) .field {
   grid-template-columns: minmax(0, 1fr) minmax(130px, 46%);
 }
-.cog-decimal {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-muted);
+:is(#mass-tensor, #cog-tensors) .principal-axes .field {
+  grid-template-columns: 1fr minmax(0, 68%);
 }
-[data-panel="mass"] [hidden], .cog-panel [hidden] {
+#design-surface select {
+  min-width: 0;
+}
+#design-surface [hidden], .field[hidden]:has(#control-thickness),
+[data-panel="mass"] [hidden] {
   display: none;
-}
-.cog-panel .geom-select {
-  width: 100%;
-  font-size: inherit;
-}
-#cog-selection {
-  max-height: 11vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-#cog-selection label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-#cog-selection label:hover {
-  background: var(--color-hover);
-}
-#cog-selection input {
-  --checkbox-size: 16px;
-  flex: none;
 }
 #cog-results {
   font-variant-numeric: tabular-nums;
   color: var(--color-muted-2);
-  line-height: 1.5;
   user-select: text;
   overflow-wrap: anywhere;
 }
@@ -600,22 +599,10 @@ body {
   margin-top: 6px;
   padding-top: 6px;
 }
-.cog-result strong {
+.cog-result strong,
+#cog-tensors strong {
   display: block;
   color: var(--color-text);
-}
-.cog-values {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-.cog-values output {
-  display: block;
-  color: var(--color-text);
-}
-.cog-panel:not(.hidden) ~ .geom-editor,
-.cog-panel:not(.hidden) ~ .cross-section-panel {
-  bottom: calc(var(--viewport-navigation-clearance) + var(--cog-height, 0px) + 10px);
 }
 .panel-window.cross-section-panel {
   position: fixed;
@@ -716,7 +703,7 @@ body {
 .info-list a:hover {
   text-decoration: underline;
 }
-.geom-editor {
+.geom-editor, .model-editor {
   position: fixed;
   top: calc(var(--titlebar-height) + 16px);
   right: 16px;
@@ -732,8 +719,113 @@ body {
   overflow: hidden;
   z-index: 4;
 }
-.geom-editor.hidden {
+/* Model tools temporarily cover the component editor without losing its tab. */
+.geom-editor.hidden,
+.model-editor:not([open]),
+.content:has(> .model-editor[open]) > :is(.geom-editor, .cross-section-panel) {
   display: none;
+}
+.model-editor {
+  left: auto;
+  font-size: 12px;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  color: var(--color-text);
+  bottom: auto;
+  max-height: calc(100dvh - var(--titlebar-height) - 32px);
+}
+.boolean-editor form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.model-editor .editor-body {
+  flex: 1 1 auto;
+}
+.cog-panel {
+  max-height: calc(100dvh - var(--titlebar-height) - 16px - var(--viewport-navigation-clearance));
+}
+.model-editor .field select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.model-editor .field:has([data-operand], #boolean-kind) {
+  grid-template-columns: minmax(70px, 32%) minmax(0, 1fr);
+}
+#control-surface-select[aria-invalid="true"],
+#prop-import-open[aria-invalid="true"],
+.model-editor [aria-invalid="true"],
+#design-surface [aria-invalid="true"] {
+  outline: 1px solid #df9131;
+}
+[data-operand="target"] {
+  --operand-color: #f19737;
+}
+[data-operand="tool"] {
+  --operand-color: #26b4ed;
+}
+[data-operand="selection"] {
+  --operand-color: var(--color-accent);
+}
+.model-editor input[data-operand] {
+  min-width: 0;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  border-left: 3px solid var(--operand-color);
+  caret-color: transparent;
+}
+.model-editor input[data-operand]:hover,
+.model-editor input[data-operand].active {
+  border-color: var(--operand-color);
+  background: color-mix(in srgb, var(--operand-color) 12%, var(--color-panel-3-glass));
+}
+.model-editor input[data-operand].active {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--operand-color) 30%, transparent);
+}
+.content:has(> .model-editor[data-picking]) #viewport canvas {
+  cursor: crosshair;
+}
+.model-editor footer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-panel-2-glass);
+}
+@media (max-width: 757px) {
+  .geom-editor, .model-editor {
+    width: min(360px, calc(100vw - var(--sidebar-width) - 32px));
+  }
+  /* The sidebar stays reachable while a right-hand editor is open. */
+  body[data-editor-open="true"] .geom-browser,
+  .content:has(> .model-editor[open]) .geom-browser {
+    visibility: hidden;
+  }
+  /* Free the viewport and tree for a pick even when both panels do not fit. */
+  .content:has(> .model-editor[data-picking]) .geom-browser {
+    visibility: visible;
+    max-height: 32vh;
+  }
+  .model-editor[data-picking] {
+    top: auto;
+    bottom: 12px;
+    background: var(--color-panel);
+  }
+  .model-editor[data-picking] :is(.editor-header, footer),
+  .model-editor[data-picking] .editor-body > :not(:has(input.active)) {
+    display: none;
+  }
+  .model-editor[data-picking] .field:has(input.active) {
+    margin: 0;
+  }
+}
+@media (max-height: 620px) {
+  .boolean-editor form {
+    display: block;
+    overflow-y: auto;
+  }
+  .boolean-editor .editor-body {
+    overflow: visible;
+  }
 }
 .editor-header {
   display: flex;
@@ -848,11 +940,13 @@ body[data-active-editor-geom-type="prop"] .prop-airfoil-fields[data-airfoil="com
 .field.is-hidden {
   display: none;
 }
-.field label {
+.field label,
+label.field {
   font-size: 12px;
   color: var(--color-muted);
 }
-.field input {
+.field input,
+label.field output {
   width: 100%;
   border-radius: 6px;
   border: 1px solid var(--color-border);
@@ -1491,7 +1585,14 @@ input[type="range"]:focus-visible {
 .prop-curve-add {
   margin-bottom: 12px;
 }
+label.field output {
+  line-height: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 .field-output,
+label.field output.field-output,
 .field input.field-output {
   font-size: 12px;
   color: var(--color-muted-2);
@@ -1587,6 +1688,8 @@ input[type="range"]:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 .sidebar-section {
   display: flex;
@@ -1614,11 +1717,12 @@ input[type="range"]:focus-visible {
 .sidebar-button:hover {
   background: var(--color-panel-hover);
 }
-.sidebar-button.active {
+.sidebar-button.active,
+.sidebar-tool:is([aria-expanded="true"], [aria-pressed="true"]) {
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
 }
-.sidebar-button::before {
+.sidebar-button[data-icon]::before {
   content: "";
   width: 20px;
   height: 20px;
@@ -1645,9 +1749,8 @@ input[type="range"]:focus-visible {
   --icon: url("./assets/icons/github.svg");
 }
 .geom-tree {
-  padding: 10px 12px 14px;
+  padding: 10px 12px 8px 0;
   overflow: auto;
-  padding-left: 0px;
 }
 .tree-list {
   list-style: none;
@@ -1688,14 +1791,229 @@ input[type="range"]:focus-visible {
 .tree-visibility[data-visible="false"] {
   --icon: url("./assets/icons/eye-off.svg");
 }
+.tree-label.invalid {
+  color: #df9131;
+}
 .tree-item:hover {
   background: var(--color-hover);
 }
 .tree-item.selected {
   background: var(--color-accent-soft-2);
 }
+.content:has(> :is(.boolean-editor[open], .cog-panel[data-picking])) .tree-item.selected:not([data-operand], :hover) {
+  background: transparent;
+}
+.tree-item[data-operand] {
+  box-shadow: inset 3px 0 var(--operand-color);
+  background: color-mix(in srgb, var(--operand-color) 18%, transparent);
+}
 .tree-label {
   font-size: 13px;
+}
+@media (max-height: 440px) {
+  .left-sidebar {
+    padding-block: 6px;
+  }
+  .left-sidebar, .sidebar-section, .sidebar-footer {
+    gap: 4px;
+  }
+  .sidebar-button {
+    padding-block: 4px;
+  }
+}
+.modal-help {
+  float: right;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  background: var(--color-panel-3);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0;
+}
+.modal-help[aria-pressed="true"] {
+  color: var(--color-accent);
+  border-color: currentColor;
+}
+.sidebar-tool svg, .modal-help svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+.modal-help svg {
+  width: 18px;
+  height: 18px;
+}
+.notification-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  padding: 0 3px;
+  min-width: 14px;
+  border-radius: 8px;
+  background: #ef857b;
+  color: #111c29;
+  font: bold 10px/14px "Segoe UI", sans-serif;
+}
+.header-panel:not([hidden]) {
+  position: fixed;
+  z-index: 1200;
+  top: calc(var(--titlebar-height) + 16px);
+  left: calc(var(--sidebar-width) + 16px);
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - var(--sidebar-width) - 32px));
+  max-height: min(60dvh, 500px);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-panel-glass);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.header-panel .geom-header {
+  gap: 8px;
+  flex: none;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+  font-size: 13px;
+}
+.header-panel .panel-close {
+  flex: none;
+}
+#notifications-clear {
+  margin-left: auto;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+#notifications-clear:disabled {
+  opacity: .45;
+  cursor: default;
+}
+#notifications-clear:enabled:hover {
+  background: var(--color-hover);
+}
+#notifications-empty {
+  margin: 0;
+  padding: 16px 12px;
+  color: var(--color-muted);
+}
+#notifications-list {
+  padding: 10px;
+  overflow: auto;
+}
+#notifications-list:empty {
+  display: none;
+}
+.notification {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 6px;
+  background: var(--color-panel-3-glass);
+}
+.notification + .notification {
+  margin-top: 8px;
+}
+.notification.error { border-left-color: #e67870; }
+.notification.warning { border-left-color: #df9131; }
+.notification.success { border-left-color: #54ba84; }
+.notification span {
+  grid-column: 1;
+  color: var(--color-muted);
+  font-size: 12px;
+  white-space: pre-line;
+}
+.notification-remove {
+  grid-area: 1 / 2 / 3;
+  background: transparent;
+  border-color: transparent;
+}
+#help-prompt {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--color-muted);
+  letter-spacing: normal;
+}
+#help-panel {
+  position: fixed;
+  z-index: 1300;
+  width: max-content;
+  max-width: min(290px, calc(100vw - 16px));
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  color: var(--color-text);
+  background: var(--color-panel-glass);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+  overflow-wrap: anywhere;
+  text-align: left;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.help-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+#help-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#help-shortcut {
+  font: 500 11px "Segoe UI", sans-serif;
+  color: var(--color-accent);
+}
+#help-shortcut:empty {
+  display: none;
+}
+#help-text {
+  margin-top: 5px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+body.inspecting, body.inspecting * {
+  cursor: help !important;
+}
+body.inspecting .titlebar {
+  -webkit-app-region: no-drag;
+}
+.help-target {
+  outline: 2px solid var(--color-accent) !important;
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+@media (max-width: 860px) {
+  #help-prompt {
+    display: none;
+  }
 }
 .context-menu {
   position: fixed;
@@ -1775,6 +2093,12 @@ input[type="range"]:focus-visible {
   border-radius: 10px;
   box-shadow: 0 16px 35px rgba(0, 0, 0, 0.5);
   padding: 14px;
+}
+#mass-save::backdrop {
+  background: var(--color-overlay);
+}
+#mass-save input[aria-invalid="true"] {
+  outline: 1px solid #df9131;
 }
 .rename-card h3 {
   margin: 0 0 10px;

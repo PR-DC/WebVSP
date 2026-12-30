@@ -36,6 +36,7 @@ import {
 
 /** @typedef {import('./geometry-browser-panel.js').GeometryNode} GeometryNode */
 import { createEditPanelGen } from './edit-panel-gen.js';
+import { WEBVSP_SURFACE_PANEL } from './surface-panel.js';
 import { createEditPanelDesign } from './edit-panel-design.js';
 import { createEditPanelImage } from './edit-panel-image.js';
 import { createEditPanelPlan } from './edit-panel-plan.js';
@@ -158,10 +159,10 @@ class WEBVSP_EDIT_PANEL {
         return;
       }
       if(!editor.classList.contains('hidden')) {
-        const inEditor = editor.contains(target);
+        const inEditor = editor.contains(target) || target.closest?.('.model-editor, .sidebar-tool, .header-panel');
         const inBrowser = browser.contains(target);
         const inViewport = viewport ? viewport.contains(target) : false;
-        const inViewportToolbar = target.closest?.('.viewport-toolbar, .cog-panel') ?? false;
+        const inViewportToolbar = target.closest?.('.viewport-toolbar') ?? false;
         const inInputContextMenu = inputContextMenu?.contains(target) ?? false;
         const inColorPicker = (target).closest?.('.pcr-app, .pickr, .pcr-button, .pcr-color-picker') ?? false;
         if(!inEditor && !inBrowser && !inViewport && !inViewportToolbar
@@ -200,8 +201,14 @@ class WEBVSP_EDIT_PANEL {
     const imageUi = createEditPanelImage(state, geometry);
     const anthroUi = createEditPanelAnthro(state, geometry);
     const poseUi = createEditPanelPose(state, geometry);
+    const surfaceUi = new WEBVSP_SURFACE_PANEL(state, geometry, () => {
+      const entry = state.geometryById.get(state.activeGeometryId);
+      if(entry?.rocketBody) rocketUi.apply();
+      if(entry?.fuselage) xsecUi.applyXSecInputs(entry.fuselage.xsecs);
+    });
 
     return {
+      surfaceUi,
       layoutUi,
       genUi,
       planUi,
@@ -279,6 +286,7 @@ class WEBVSP_EDIT_PANEL {
      * @param {GeometryNode['type']} type
      */
     const normalizeEditorTab = (tab, type) => {
+      if(type === 'wing' && tab === 'plan') return 'design';
       if(type === 'prop') {
         if(tab === 'prop') {
           return 'design';
@@ -335,7 +343,7 @@ class WEBVSP_EDIT_PANEL {
       setActiveEditorGeomType(node.type);
       setXSecGroupVisibility(node.type);
       rocketUi.setVisible(node.type === 'rocket-body');
-      const lastTab = normalizeEditorTab(state.lastTabByNode.get(id), node.type);
+      const lastTab = normalizeEditorTab(state.lastTabByNode.get(id) ?? (node.type === 'boolean' ? 'design' : null), node.type);
       const allowedTabs = layoutUi.getTabsForType(node.type);
       const nextTab = allowedTabs.includes(lastTab ?? '') && lastTab ? lastTab : (allowedTabs[0] ?? 'gen');
       layoutUi.tabController?.activateTab?.(nextTab);
@@ -351,6 +359,9 @@ class WEBVSP_EDIT_PANEL {
       xformUi.applyXformToInputs(xform);
       geometry.applyXformToRender(id);
       geometryOpenHandlers[node.type]?.(id, node);
+      if(node.type === 'boolean') {
+        document.dispatchEvent(new CustomEvent('webvsp:boolean-select', { detail: id }));
+      }
       captureInputDefaults(document.querySelector('.editor-body') ?? document);
       scene.setSelection(id);
     };
@@ -461,6 +472,7 @@ class WEBVSP_EDIT_PANEL {
      */
     const geometryOpenHandlers = {
       wing: (id) => {
+        designUi.applyDesignInputs(id, 'wing');
         const plan = geometry.getGeometryEntry(id)?.wing?.plan;
         if(plan) {
           planUi.applyParamsToInputs(plan);
@@ -515,6 +527,7 @@ class WEBVSP_EDIT_PANEL {
         propMoreUi.applyPropMoreInputs(id);
       },
       human: (id) => {
+        designUi.applyDesignInputs(id, 'human');
         anthroUi.applyAnthroInputs(id);
         poseUi.applyPoseInputs(id);
         const params = geometry.getHumanAnthropometricParams(id);
@@ -566,6 +579,7 @@ class WEBVSP_EDIT_PANEL {
     });
 
     const browser = initGeometryBrowser({
+      booleans: geometry.booleans,
       onChangePrimitive: (node, shape) => {
         const entry = geometry.getGeometryEntry(node.id);
         if(entry?.type !== node.type || !changePrimitiveShape(entry, shape)) {
@@ -574,8 +588,15 @@ class WEBVSP_EDIT_PANEL {
         geometry.updateGeometryMesh(node.id);
         return true;
       },
-      onAddGeometry: (node) => {
-        initializeGeometryNode(node);
+      onAddGeometry: (node, pointMass) => {
+        if(pointMass) {
+          // Retain the existing meshless specified-mass representation in saved projects.
+          geometry.setExternalGeometry(node.id, { format: 'stl', fileName: null, positions: [], indices: [] });
+          geometry.getMassProps(node.id).construction = 'specified';
+          state.lastTabByNode.set(node.id, 'mass');
+        } else {
+          initializeGeometryNode(node);
+        }
         finalizeGeometryNode(node);
       },
       onSelect: (node) => {

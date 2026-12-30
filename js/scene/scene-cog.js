@@ -34,7 +34,7 @@ export class WEBVSP_SCENE_COG {
   normalOverlay = new THREE.Scene();
 
   /**
-   * Checks whether the Mass tab is editing the visible shell.
+   * Checks whether the Design tab is editing the visible skin.
    * @type {(() => boolean) | null}
    */
   showNormal = null;

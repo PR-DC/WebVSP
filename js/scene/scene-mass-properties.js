@@ -16,6 +16,7 @@ class WEBVSP_SCENE_MASS_PROPERTIES {
    * Resolves the analysis scope and updates transforms before integration.
    * @param {Map<string, import('../types.js').GeometryRender>} renderByNode Rendered components.
    * @param {import('../geometry/mass-properties.js').MassAnalysisOptions & {
+   *   includeInputs?: boolean,
    *   components: Array<Omit<import('../geometry/mass-properties.js').PhysicalComponent, 'meshes'>>
    * }} options Component metadata, units, scope, scale and calibration.
    * @returns {object} Shared mass and inertia report.
@@ -33,7 +34,8 @@ class WEBVSP_SCENE_MASS_PROPERTIES {
         continue;
       }
       const render = renderByNode.get(metadata.id);
-      if(!options.includeHidden && !render?.mesh.visible) {
+      // Construction inputs remain editable even when the model report includes hidden components.
+      if((render?.booleanInput && !options.includeInputs) || (!options.includeHidden && !render?.mesh.visible)) {
         continue;
       }
       const meshes = render ? [

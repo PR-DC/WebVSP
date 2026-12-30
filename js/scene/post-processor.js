@@ -61,7 +61,7 @@ export class WEBVSP_POST_PROCESSOR {
     if(decks.length > 1 || punches.length > 1 || decks.length + punches.length !== files.length ||
       (!decks.length && !this.model)) {
       const message = this.app.i18n.t('solver.error') + ' · DAT / BDF + PCH';
-      window.alert(message);
+      this.app.ui.notifications.add('solver.error', 'notice.solver', 'error');
       throw new Error(message);
     }
     if(decks.length) {
@@ -178,6 +178,7 @@ export class WEBVSP_POST_PROCESSOR {
       this.status.textContent = file.name + ' · ' + Math.round(performance.now() - start) + ' ms';
     } catch(error) {
       this.status.textContent = t('solver.error') + ' · ' + error.message;
+      this.app.ui.notifications.add('solver.error', 'notice.import', 'error');
       throw error;
     } finally {
       this.worker.terminate();

@@ -72,6 +72,7 @@
       <div class="titlebar-title">
         <img class="titlebar-icon" src="./assets/img/icon.svg" alt="" />
         <span data-i18n="titlebar.appName">WebVSP</span>
+        <span id="help-prompt" role="status" data-i18n="help.prompt" hidden></span>
       </div>
       <div class="titlebar-actions">
         <div class="titlebar-controls">
@@ -110,17 +111,6 @@
       <div class="viewport-toolbar" role="toolbar" data-i18n-aria-label="panel.viewportTools">
         <button
           class="viewport-tool-button"
-          id="cog-toggle"
-          type="button"
-          data-i18n-title="cog.title"
-          data-i18n-aria-label="cog.title"
-          aria-controls="cog-panel"
-          aria-pressed="false"
-        >
-          <span class="viewport-tool-icon" data-icon="cog" aria-hidden="true"></span>
-        </button>
-        <button
-          class="viewport-tool-button"
           id="cross-section-toggle"
           type="button"
           data-i18n-title="button.crossSection"
@@ -131,15 +121,16 @@
         </button>
         <button
           class="viewport-tool-button"
-            id="view-fit"
-            type="button"
-            data-i18n-title="button.fitView"
-            data-i18n-aria-label="button.fitView"
-          >
-            <span class="viewport-tool-icon" data-icon="fit-view" aria-hidden="true"></span>
-          </button>
-          <button
-            class="viewport-tool-button"
+          id="view-fit"
+          aria-keyshortcuts="F"
+          type="button"
+          data-i18n-title="button.fitView"
+          data-i18n-aria-label="button.fitView"
+        >
+          <span class="viewport-tool-icon" data-icon="fit-view" aria-hidden="true"></span>
+        </button>
+        <button
+          class="viewport-tool-button"
           id="view-reset"
           type="button"
           data-i18n-title="button.resetView"
@@ -147,53 +138,7 @@
         >
           <span class="viewport-tool-icon" data-icon="reset-view" aria-hidden="true"></span>
         </button>
-        <button
-          class="viewport-tool-button"
-          id="transform-gizmo-toggle"
-          type="button"
-          data-i18n-title="button.transformGizmo"
-          data-i18n-aria-label="button.transformGizmo"
-          aria-pressed="false"
-        >
-          <span class="viewport-tool-icon" data-icon="transform-gizmo" aria-hidden="true"></span>
-        </button>
       </div>
-      <section class="panel-window cog-panel hidden" id="cog-panel" aria-labelledby="cog-title">
-        <div class="geom-header">
-          <span id="cog-title" data-i18n="cog.title">Center of gravity</span>
-          <button class="panel-close" id="cog-close" type="button" data-i18n-aria-label="panel.close"></button>
-        </div>
-        <div class="panel-body">
-          <select class="geom-select" id="cog-scope" data-i18n-aria-label="cog.scope">
-            <option value="model" data-i18n="cog.model">Complete model (including hidden)</option>
-            <option value="selected" data-i18n="cog.selected">Selected components</option>
-            <option value="individual" data-i18n="cog.individual">Individual components</option>
-          </select>
-          <select class="geom-select" id="cog-component" data-i18n-aria-label="solver.component" hidden>
-            <option value="" data-i18n="cog.all">All components</option>
-          </select>
-          <div id="cog-selection" hidden></div>
-          <div id="cog-issues" class="mass-issues"></div>
-          <div id="cog-results" aria-live="polite"></div>
-          <details id="cog-inertia" class="mass-details">
-            <summary data-i18n="mass.inertia"></summary>
-            <div id="cog-tensors"></div>
-          </details>
-          <div id="cog-bulk" hidden>
-            <div class="field">
-              <label for="cog-thickness" data-i18n="field.thickness"></label>
-              <input type="number" id="cog-thickness" min="0" step="any" value="0" />
-            </div>
-            <button class="mass-button" id="cog-apply" data-i18n="mass.bulk" type="button"></button>
-          </div>
-          <div class="mass-actions">
-            <button class="mass-button" id="cog-load" data-i18n="mass.add" type="button"></button>
-            <button class="mass-button" id="cog-export" data-i18n="mass.export" type="button"></button>
-            <button class="mass-button" id="cog-export-selection" data-i18n="mass.selection" type="button" hidden></button>
-          </div>
-          <label class="cog-decimal"><input type="checkbox" id="cog-comma" /><span data-i18n="mass.comma"></span></label>
-        </div>
-      </section>
       <div class="panel-window cross-section-panel hidden" id="cross-section-panel">
         <div class="geom-header">
           <span data-i18n="panel.crossSection">Cross-section</span>
@@ -268,6 +213,18 @@
             type="button"
             data-i18n-aria-label="sidebar.geom"
           ></button>
+          <button id="notifications-button" class="sidebar-button sidebar-tool" type="button" aria-expanded="false"
+            aria-controls="notifications-panel" data-i18n-title="notice.open" data-i18n-aria-label="notice.open">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
+            <span class="notification-count" aria-hidden="true" hidden></span>
+          </button>
+          <button id="help-button" class="sidebar-button sidebar-tool" type="button" aria-pressed="false" aria-keyshortcuts="H" aria-controls="help-panel"
+            data-i18n-title="help.inspect" data-i18n-aria-label="help.inspect">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 18a8 8 0 1 1 8-8M9 9h1v5m-1 0h2m-1-8v.2" />
+              <path d="m13 13 9 3.4-3.8 1.5 3.1 3.1-1.3 1.3-3.1-3.1-1.5 3.8Z" fill="currentColor" stroke-width="1" />
+            </svg>
+          </button>
           <button
             class="sidebar-button"
             data-panel="io"
@@ -309,7 +266,7 @@
       </aside>
       <div class="geom-browser panel-window" id="geom-browser" data-panel="geom">
         <div class="geom-header">
-          <span data-i18n="panel.geomBrowser">Geom Browser</span>
+          <span data-i18n="panel.geomBrowser">Model</span>
           <button class="panel-close" type="button" data-panel="geom" data-i18n-aria-label="panel.close"></button>
         </div>
         <div class="geom-actions">
@@ -319,6 +276,43 @@
         </div>
         <div class="geom-tree">
           <ul class="tree-list" id="geom-tree"></ul>
+        </div>
+        <div class="model-tools" role="toolbar" data-i18n-aria-label="panel.geomBrowser">
+          <button
+            class="viewport-tool-button"
+            id="transform-gizmo-toggle"
+            type="button"
+            data-i18n-title="button.transformGizmo"
+            data-i18n-aria-label="button.transformGizmo"
+            aria-pressed="false"
+          >
+            <span class="viewport-tool-icon" data-icon="transform-gizmo" aria-hidden="true"></span>
+          </button>
+          <button
+            class="viewport-tool-button"
+            id="cog-toggle"
+            type="button"
+            tabindex="-1"
+            data-i18n-title="mass.title"
+            data-i18n-aria-label="mass.title"
+            aria-controls="cog-panel"
+            aria-pressed="false"
+          >
+            <span class="viewport-tool-icon" data-icon="cog" aria-hidden="true"></span>
+          </button>
+          <button
+            class="viewport-tool-button"
+            id="boolean-open"
+            type="button"
+            tabindex="-1"
+            data-i18n-title="boolean.title"
+            data-i18n-aria-label="boolean.title"
+            aria-haspopup="dialog"
+            aria-controls="boolean-dialog"
+            aria-expanded="false"
+          >
+            <span class="viewport-tool-icon" data-icon="boolean" aria-hidden="true"></span>
+          </button>
         </div>
       </div>
       <div class="panel-window panel-io hidden" id="io-panel" data-panel="io">
@@ -432,7 +426,7 @@
         </div>
         <div class="panel-body info-body">
           <div class="info-meta">
-            <img class="info-icon" src="./assets/img/icon.svg" alt="WebVSP" />
+            <img class="info-icon" data-help="app-icon" src="./assets/img/icon.svg" alt="WebVSP" />
             <div class="info-title">
               <div class="info-name" id="info-app-name">WebVSP</div>
               <div class="info-version" id="info-app-version">Version 0.2.0</div>
@@ -471,7 +465,6 @@
           <button class="editor-tab" data-tab="pose" data-i18n="editor.tab.pose">Pose</button>
           <button class="editor-tab" data-tab="skinning" data-i18n="editor.tab.skinning">Skinning</button>
           <button class="editor-tab" data-tab="sect" data-i18n="editor.tab.sect">Sect</button>
-          <button class="editor-tab" data-tab="plan" data-i18n="editor.tab.plan">Plan</button>
           <button class="editor-tab" data-tab="airfoil" data-i18n="editor.tab.airfoil">Airfoil</button>
           <button class="editor-tab" data-tab="control" data-i18n="editor.tab.controlSurfaces">Control Surfaces</button>
           <button class="editor-tab" data-tab="image" data-i18n="editor.tab.image">Image</button>
@@ -488,7 +481,7 @@
               <label data-i18n="field.mode">Mode</label>
               <select id="display-mode">
                 <option value="inherit">/</option>
-                <option value="solid" data-i18n="display.solid">Solid</option>
+                <option value="solid" data-i18n="display.solid">Shaded</option>
                 <option value="wireframe" data-i18n="display.wireframe">Wireframe</option>
                 <option value="shaded-wire" data-i18n="display.shadedWire">Shaded Wireframe</option>
               </select>
@@ -675,62 +668,17 @@
           </div>
           <div class="tab-panel auto-range" data-panel="mass">
             <div class="field">
-              <label for="mass-construction" data-i18n="mass.construction"></label>
-              <select id="mass-construction">
-                <option value="auto" data-i18n="mass.auto"></option>
-                <option value="solid" data-i18n="surface.solid"></option>
-                <option value="shell" data-i18n="mass.shell"></option>
+              <label for="mass-source" data-i18n="mass.source"></label>
+              <select id="mass-source">
+                <option value="density" data-i18n="field.density"></option>
+                <option value="area" data-i18n="field.massArea"></option>
+                <option value="assigned" data-i18n="mass.assigned"></option>
+                <option value="human" data-i18n="geom.type.human" hidden></option>
                 <option value="specified" data-i18n="mass.specified"></option>
                 <option value="excluded" data-i18n="mass.excluded"></option>
               </select>
             </div>
-            <div id="mass-summary"></div>
-            <div id="mass-issues" class="mass-issues" role="status"></div>
             <div id="mass-distribution">
-              <div id="mass-skin">
-                <div class="field">
-                  <label for="mass-preset" data-i18n="mass.preset"></label>
-                  <input id="mass-preset" type="checkbox" />
-                </div>
-                <div class="field">
-                  <label for="mass-thickness" data-i18n="field.thickness"></label>
-                  <input id="mass-thickness" type="number" min="0" step="any" />
-                </div>
-                <div class="field">
-                  <label for="mass-reference" data-i18n="mass.reference"></label>
-                  <select id="mass-reference">
-                    <option value="mid" data-i18n="mass.mid"></option>
-                    <option value="outer" data-i18n="mass.outer"></option>
-                    <option value="inner" data-i18n="mass.inner"></option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="mass-flip" data-i18n="mass.flip"></label>
-                  <input id="mass-flip" type="checkbox" />
-                </div>
-                <div class="field">
-                  <label for="mass-taper" data-i18n="mass.taper"></label>
-                  <select id="mass-taper">
-                    <option value="none" data-i18n="field.none"></option>
-                    <option value="x">X</option>
-                    <option value="y">Y</option>
-                    <option value="z">Z</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="mass-end" data-i18n="mass.end"></label>
-                  <input id="mass-end" type="number" min="0" step="any" />
-                </div>
-              </div>
-              <div class="field">
-                <label for="mass-source" data-i18n="mass.source"></label>
-                <select id="mass-source">
-                  <option value="density" data-i18n="field.density"></option>
-                  <option value="area" data-i18n="field.massArea"></option>
-                  <option value="assigned" data-i18n="mass.assigned"></option>
-                  <option value="human" data-i18n="geom.type.human" disabled hidden></option>
-                </select>
-              </div>
               <div class="field">
                 <label for="mass-density" data-i18n="field.density"></label>
                 <input id="mass-density" type="number" min="0" step="any" />
@@ -743,55 +691,15 @@
                 <label for="mass-assigned" data-i18n="mass.assigned"></label>
                 <input id="mass-assigned" type="number" min="0" step="any" />
               </div>
-              <div id="mass-rate"></div>
-              <div id="mass-wall">
-                <div class="field">
-                  <label for="mass-stations" data-i18n="field.wallThickness"></label>
-                  <input id="mass-stations" type="number" min="0" step="any" />
-                </div>
-                <button class="mass-button" id="mass-apply-stations" type="button" data-i18n="mass.allStations"></button>
+              <div class="field" hidden>
+                <label for="mass-rate" data-i18n="field.massArea"></label>
+                <input class="field-output" id="mass-rate" type="text" readonly />
               </div>
               <div class="field">
                 <label for="mass-priority" data-i18n="field.priority"></label>
                 <input id="mass-priority" type="number" min="0" step="any" />
               </div>
             </div>
-            <details class="mass-details">
-              <summary data-i18n="mass.project"></summary>
-              <div class="field">
-                <label for="mass-length-unit" data-i18n="field.lengthUnit"></label>
-                <select id="mass-length-unit">
-                  <option value="model" data-i18n="mass.units"></option>
-                  <option value="m">m</option>
-                  <option value="cm">cm</option>
-                  <option value="mm">mm</option>
-                  <option value="in">in</option>
-                  <option value="ft">ft</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="mass-mass-unit" data-i18n="field.massUnit"></label>
-                <select id="mass-mass-unit">
-                  <option value="model" data-i18n="mass.units"></option>
-                  <option value="kg">kg</option>
-                  <option value="g">g</option>
-                  <option value="lbm">lbm</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="mass-material" data-i18n="panel.material"></label>
-                <input id="mass-material" type="text" />
-              </div>
-              <div class="field">
-                <label for="mass-project-thickness" data-i18n="field.thickness"></label>
-                <input id="mass-project-thickness" type="number" min="0" step="any" />
-              </div>
-              <div class="field">
-                <label for="mass-project-density" data-i18n="field.density"></label>
-                <input id="mass-project-density" type="number" min="0" step="any" />
-              </div>
-              <div id="mass-preview"></div>
-            </details>
             <div id="mass-point-fields">
               <div class="panel-title" id="mass-point-title" data-i18n="mass.point"></div>
               <div class="slider-row auto-range">
@@ -888,6 +796,137 @@
           </div>
           <div class="tab-panel" data-panel="design">
             <div class="panel-title" data-i18n="panel.design">Design</div>
+            <div id="design-surface">
+              <div class="field">
+                <label for="design-surface-type" data-i18n="field.surfaceType"></label>
+                <select id="design-surface-type">
+                  <option value="solid" data-i18n="surface.solid"></option>
+                  <option value="shell" data-i18n="surface.sheet"></option>
+                  <option value="thin" data-i18n="surface.thin"></option>
+                </select>
+              </div>
+              <div id="design-skin">
+                <div class="field">
+                  <label for="design-thickness" data-i18n="field.thickness"></label>
+                  <input id="design-thickness" type="number" min="0" step="any" />
+                </div>
+                <div id="design-skin-options">
+                  <div class="panel-title" data-i18n="surface.options"></div>
+                  <div class="field">
+                    <label for="design-preset" data-i18n="mass.preset"></label>
+                    <input id="design-preset" type="checkbox" />
+                  </div>
+                  <div id="design-project-skin" hidden>
+                    <div class="panel-title" data-i18n="surface.project"></div>
+                    <div class="field">
+                      <label for="mass-material" data-i18n="panel.material"></label>
+                      <input id="mass-material" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="mass-project-thickness" data-i18n="field.thickness"></label>
+                      <input id="mass-project-thickness" type="number" min="0" step="any" />
+                    </div>
+                    <div class="field">
+                      <label for="mass-project-density" data-i18n="field.density"></label>
+                      <input id="mass-project-density" type="number" min="0" step="any" />
+                    </div>
+                    <div class="field">
+                      <label for="mass-preview" data-i18n="field.massArea"></label>
+                      <input class="field-output" id="mass-preview" type="text" readonly />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="design-reference" data-i18n="mass.reference"></label>
+                    <select id="design-reference">
+                      <option value="mid" data-i18n="mass.mid"></option>
+                      <option value="outer" data-i18n="mass.outer"></option>
+                      <option value="inner" data-i18n="mass.inner"></option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="design-flip" data-i18n="mass.flip"></label>
+                    <input id="design-flip" type="checkbox" />
+                  </div>
+                  <div class="field">
+                    <label for="design-taper" data-i18n="mass.taper"></label>
+                    <select id="design-taper">
+                      <option value="none" data-i18n="field.none"></option>
+                      <option value="x">X</option>
+                      <option value="y">Y</option>
+                      <option value="z">Z</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="design-end" data-i18n="mass.end"></label>
+                    <input id="design-end" type="number" min="0" step="any" />
+                  </div>
+                </div>
+              </div>
+              <div class="field" hidden>
+                <label for="design-wall-thickness" data-i18n="field.wallThickness"></label>
+                <input id="design-wall-thickness" type="number" min="0" step="any" data-i18n-title="mass.allStations" />
+              </div>
+            </div>
+            <div class="design-group" data-design="wing">
+              <div class="panel-title" data-i18n="panel.planform">Planform</div>
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.span">Span</span></div>
+                <div class="slider-controls">
+                  <input id="plan-span-range" type="range" min="0" max="50" step="0.1" />
+                  <input id="plan-span" type="number" min="0" step="any" data-positive />
+                </div>
+              </div>
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.rootChord">Root Chord</span></div>
+                <div class="slider-controls">
+                  <input id="plan-root-chord-range" type="range" min="0" max="20" step="0.1" />
+                  <input id="plan-root-chord" type="number" min="0" step="any" data-positive />
+                </div>
+              </div>
+              <div class="slider-row auto-range">
+                <div class="slider-label"><span data-i18n="field.tipChord">Tip Chord</span></div>
+                <div class="slider-controls">
+                  <input id="plan-tip-chord-range" type="range" min="0" max="20" step="0.1" />
+                  <input id="plan-tip-chord" type="number" min="0" step="any" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.sweepLE">Sweep (LE)</span></div>
+                <div class="slider-controls">
+                  <input id="plan-sweep-range" type="range" min="-45" max="45" step="0.5" />
+                  <input id="plan-sweep" type="number" step="0.1" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.dihedral">Dihedral</span></div>
+                <div class="slider-controls">
+                  <input id="plan-dihedral-range" type="range" min="-30" max="30" step="0.5" />
+                  <input id="plan-dihedral" type="number" step="0.1" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.twist">Twist</span></div>
+                <div class="slider-controls">
+                  <input id="plan-twist-range" type="range" min="-15" max="15" step="0.5" />
+                  <input id="plan-twist" type="number" step="0.1" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><span data-i18n="field.twistLoc">Twist Loc</span></div>
+                <div class="slider-controls">
+                  <input id="plan-twist-loc-range" type="range" min="0" max="1" step="0.01" />
+                  <input id="plan-twist-loc" type="number" step="0.01" />
+                </div>
+              </div>
+              <div class="field">
+                <label data-i18n="field.taper">Taper</label>
+                <div class="field-output" id="plan-taper">-</div>
+              </div>
+              <div class="field">
+                <label data-i18n="field.area">Area</label>
+                <div class="field-output" id="plan-area">-</div>
+              </div>
+            </div>
             <div class="design-group" data-design="fuselage">
               <div class="slider-row auto-range">
                 <div class="slider-label"><span data-i18n="field.length">Length</span></div>
@@ -895,14 +934,6 @@
                   <input id="design-length-range" type="range" min="0" max="200" step="0.1" />
                   <input id="design-length" type="number" min="0" step="any" data-positive />
                 </div>
-              </div>
-              <div class="field">
-                <label data-i18n="field.surfaceType">Surface type</label>
-                <select id="fuselage-surface-type">
-                  <option value="open" data-i18n="surface.open">Open</option>
-                  <option value="solid" data-i18n="surface.solid">Solid</option>
-                  <option value="thin" data-i18n="surface.thin">Thin wall</option>
-                </select>
               </div>
             </div>
             <div class="design-group" data-design="rocket-body">
@@ -1190,7 +1221,33 @@
                 </div>
               </div>
             </div>
+            <div class="design-group" data-design="boolean">
+              <div class="field">
+                <label for="boolean-summary" data-i18n="boolean.operation"></label>
+                <output class="field-output" id="boolean-summary"></output>
+              </div>
+              <div class="field">
+                <label for="boolean-target-name" data-i18n="boolean.target"></label>
+                <output class="field-output" id="boolean-target-name"></output>
+              </div>
+              <div class="field">
+                <label for="boolean-tool-name" data-i18n="boolean.tool"></label>
+                <output class="field-output" id="boolean-tool-name"></output>
+              </div>
+              <div class="field">
+                <label for="boolean-density" data-i18n="boolean.overrideDensity"></label>
+                <input id="boolean-density" type="number" min="0" step="any" />
+              </div>
+              <div class="boolean-actions">
+                <button type="button" class="geom-button" id="boolean-edit" data-i18n="boolean.edit"></button>
+                <button type="button" class="geom-button" id="boolean-remove" data-i18n="boolean.remove"></button>
+              </div>
+            </div>
             <div class="design-group" data-design="prop">
+              <div class="file-input">
+                <input id="prop-import-file" type="file" multiple accept=".bem,.bld,.txt,.csv,.pe0,.peo,.afl,.plr,.dat" />
+                <button class="geom-button" type="button" id="prop-import-open" data-i18n="propImport.title" data-i18n-title="propImport.companions"></button>
+              </div>
               <div class="panel-title" data-i18n="panel.modeling">Modeling</div>
               <div class="field">
                 <label data-i18n="field.propMode">Prop Mode</label>
@@ -1433,29 +1490,6 @@
             </div>
           </div>
           <div class="tab-panel" data-panel="anthro">
-            <div class="panel-title" data-i18n="panel.units">Units</div>
-            <div class="field">
-              <label data-i18n="field.lengthUnit">Length Unit</label>
-              <select id="anthro-length-unit">
-                <option value="mm">MM</option>
-                <option value="cm">CM</option>
-                <option value="m">M</option>
-                <option value="in">IN</option>
-                <option value="ft">FT</option>
-                <option value="yd">YD</option>
-              </select>
-            </div>
-            <div class="field">
-              <label data-i18n="field.massUnit">Mass Unit</label>
-              <select id="anthro-mass-unit">
-                <option value="g">G</option>
-                <option value="kg">KG</option>
-                <option value="tonne">TONNE</option>
-                <option value="lbm">LBM</option>
-                <option value="slug">SLUG</option>
-                <option value="lbfsec2in">LBFSEC2IN</option>
-              </select>
-            </div>
             <div class="panel-title" data-i18n="panel.anthropometric">Anthropometric</div>
             <div class="field">
               <label data-i18n="field.gender">Gender</label>
@@ -1718,70 +1752,6 @@
               </div>
             </div>
           </div>
-          <div class="tab-panel" data-panel="plan">
-            <div class="panel-title" data-i18n="panel.planform">Planform</div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.span">Span</span></div>
-              <div class="slider-controls">
-                <input id="plan-span-range" type="range" min="0" max="50" step="0.1" />
-                <input id="plan-span" type="number" min="0" step="any" data-positive />
-              </div>
-            </div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.rootChord">Root Chord</span></div>
-              <div class="slider-controls">
-                <input id="plan-root-chord-range" type="range" min="0" max="20" step="0.1" />
-                <input id="plan-root-chord" type="number" min="0" step="any" data-positive />
-              </div>
-            </div>
-            <div class="slider-row auto-range">
-              <div class="slider-label"><span data-i18n="field.tipChord">Tip Chord</span></div>
-              <div class="slider-controls">
-                <input id="plan-tip-chord-range" type="range" min="0" max="20" step="0.1" />
-                <input id="plan-tip-chord" type="number" min="0" step="any" />
-              </div>
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span data-i18n="field.sweepLE">Sweep (LE)</span></div>
-              <div class="slider-controls">
-                <input id="plan-sweep-range" type="range" min="-45" max="45" step="0.5" />
-                <input id="plan-sweep" type="number" step="0.1" />
-              </div>
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span data-i18n="field.dihedral">Dihedral</span></div>
-              <div class="slider-controls">
-                <input id="plan-dihedral-range" type="range" min="-30" max="30" step="0.5" />
-                <input id="plan-dihedral" type="number" step="0.1" />
-              </div>
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span data-i18n="field.twist">Twist</span></div>
-              <div class="slider-controls">
-                <input id="plan-twist-range" type="range" min="-15" max="15" step="0.5" />
-                <input id="plan-twist" type="number" step="0.1" />
-              </div>
-            </div>
-            <div class="slider-row">
-              <div class="slider-label"><span data-i18n="field.twistLoc">Twist Loc</span></div>
-              <div class="slider-controls">
-                <input id="plan-twist-loc-range" type="range" min="0" max="1" step="0.01" />
-                <input id="plan-twist-loc" type="number" step="0.01" />
-              </div>
-            </div>
-            <div class="field">
-              <label data-i18n="display.solid">Solid</label>
-              <input id="plan-solid" type="checkbox" />
-            </div>
-            <div class="field">
-              <label data-i18n="field.taper">Taper</label>
-              <div class="field-output" id="plan-taper">-</div>
-            </div>
-            <div class="field">
-              <label data-i18n="field.area">Area</label>
-              <div class="field-output" id="plan-area">-</div>
-            </div>
-          </div>
           <div class="tab-panel" data-panel="control">
             <div class="panel-title" data-i18n="panel.controlSurfaces">Control Surfaces</div>
             <div class="field">
@@ -1867,7 +1837,6 @@
                 </div>
               </div>
             </div>
-            <div class="field-output" id="control-surface-status" role="status"></div>
           </div>
           <div class="tab-panel" data-panel="sect">
             <div class="panel-title" data-i18n="panel.sections">Sections</div>
@@ -3088,6 +3057,99 @@
           </div>
         </div>
       </div>
+      <dialog class="model-editor cog-panel" id="cog-panel" aria-labelledby="cog-title">
+        <div class="editor-header">
+          <span id="cog-title" data-i18n="mass.title">Mass properties</span>
+          <button class="panel-close editor-close" id="cog-close" type="button" data-i18n-aria-label="panel.close"></button>
+        </div>
+        <div class="editor-body">
+          <div class="field scope-field">
+            <label for="cog-scope" data-i18n="cog.scope"></label>
+            <select id="cog-scope">
+              <option value="model" data-i18n="cog.model">Complete model (including hidden)</option>
+              <option value="selected" data-i18n="cog.selected">Selected components</option>
+              <option value="individual" data-i18n="cog.individual">Individual components</option>
+            </select>
+          </div>
+          <div class="field" hidden>
+            <label for="cog-selection"></label>
+            <input id="cog-selection" type="text" readonly data-operand="selection" />
+          </div>
+          <div id="cog-bulk" hidden>
+            <div class="field">
+              <label for="cog-thickness" data-i18n="field.thickness"></label>
+              <input type="number" id="cog-thickness" min="0" step="any" value="0" />
+            </div>
+            <button class="geom-button" id="cog-apply" data-i18n="mass.bulk" type="button"></button>
+          </div>
+          <div class="panel-title" data-i18n="cog.title"></div>
+          <div id="cog-results" aria-live="polite"></div>
+          <div id="cog-inertia">
+            <div class="panel-title" data-i18n="mass.inertia"></div>
+            <div id="cog-tensors"></div>
+          </div>
+        </div>
+        <footer class="model-actions">
+          <button class="geom-button" id="cog-export" data-i18n="io.section.export" type="button"></button>
+        </footer>
+      </dialog>
+      <dialog class="model-editor boolean-editor" id="boolean-dialog" aria-labelledby="boolean-heading">
+        <div class="editor-header">
+          <span id="boolean-heading" data-i18n="boolean.title"></span>
+          <button type="button" class="panel-close editor-close" id="boolean-close" data-i18n-aria-label="editor.close"></button>
+        </div>
+        <form novalidate>
+          <div class="editor-body">
+            <div class="field">
+              <label for="boolean-kind" data-i18n="boolean.operation"></label>
+              <select id="boolean-kind">
+                <option value="union" data-i18n="boolean.union"></option>
+                <option value="subtract" data-i18n="boolean.subtract"></option>
+                <option value="intersect" data-i18n="boolean.intersect"></option>
+                <option value="trim" data-i18n="boolean.trim"></option>
+                <option value="trimInside" data-i18n="boolean.trimInside"></option>
+                <option value="cap" data-i18n="boolean.cap"></option>
+                <option value="thicken" data-i18n="boolean.thicken"></option>
+              </select>
+            </div>
+            <div class="panel-title" data-i18n="boolean.components"></div>
+            <div class="field">
+              <label for="boolean-target" data-i18n="boolean.target"></label>
+              <input id="boolean-target" type="text" readonly data-operand="target" data-i18n-placeholder="boolean.pick" data-i18n-title="boolean.pickHint" />
+            </div>
+            <div class="field">
+              <label for="boolean-tool" data-i18n="boolean.tool"></label>
+              <input id="boolean-tool" type="text" readonly data-operand="tool" data-i18n-placeholder="boolean.pick" data-i18n-title="boolean.pickHint" />
+            </div>
+            <div class="field">
+              <label for="boolean-thickness" data-i18n="field.thickness"></label>
+              <input id="boolean-thickness" type="number" min="0" step="any" data-positive />
+            </div>
+          </div>
+          <footer>
+            <div class="boolean-actions">
+              <button type="button" class="geom-button" id="boolean-cancel" data-i18n="dialog.cancel"></button>
+              <button type="submit" class="geom-button" id="boolean-apply" data-i18n="boolean.apply"></button>
+            </div>
+          </footer>
+        </form>
+      </dialog>
+    </div>
+    <div id="notifications-panel" role="region" class="header-panel" aria-labelledby="notifications-title" hidden>
+      <div class="geom-header">
+        <span id="notifications-title" data-i18n="notice.open"></span>
+        <button type="button" id="notifications-clear" data-i18n="notice.clear"></button>
+        <button class="panel-close" type="button" id="notifications-close" data-i18n-aria-label="notice.close"></button>
+      </div>
+      <p id="notifications-empty" data-i18n="notice.empty"></p>
+      <div id="notifications-list" aria-live="polite" aria-relevant="additions"></div>
+    </div>
+    <div id="help-panel" role="tooltip" hidden>
+      <div class="help-heading">
+        <span id="help-title"></span>
+        <kbd id="help-shortcut"></kbd>
+      </div>
+      <div id="help-text"></div>
     </div>
     <div class="context-menu" id="geom-menu">
         <button id="menu-rename" type="button" data-i18n="context.rename">Rename</button>
@@ -3130,6 +3192,16 @@
         </div>
       </div>
     </div>
+    <dialog class="rename-card" id="mass-save" aria-labelledby="mass-save-title">
+      <form method="dialog">
+        <h3 id="mass-save-title"><label for="mass-filename" data-i18n="mass.filename"></label></h3>
+        <input id="mass-filename" type="text" required autocomplete="off" />
+        <div class="rename-actions">
+          <button type="button" data-help="mass-save-cancel" data-i18n="dialog.cancel"></button>
+          <button type="submit" data-help="mass-save-ok" value="save" data-i18n="io.section.export"></button>
+        </div>
+      </form>
+    </dialog>
     <div class="rename-dialog" id="rename-dialog">
       <div class="rename-card">
         <h3 data-i18n="dialog.renameTitle">Rename Geometry</h3>
@@ -3169,6 +3241,26 @@
       }
     </script>
     <script type="module" src="./renderer.js"></script>
+    <dialog id="prop-import" aria-labelledby="prop-import-title">
+      <form>
+        <strong id="prop-import-title" data-i18n="propImport.title"></strong>
+        <p><b id="prop-import-name"></b><span id="prop-import-source"></span></p>
+        <div id="prop-import-review">
+          <div class="field">
+            <label for="prop-import-diameter"><span data-i18n="field.diameter"></span></label>
+            <input id="prop-import-diameter" type="number" min="0" step="any" required data-positive />
+          </div>
+          <div class="field">
+            <label for="prop-import-blades" data-i18n="field.numBlades"></label>
+            <input id="prop-import-blades" type="number" min="1" step="1" required />
+          </div>
+        </div>
+        <footer>
+          <button class="geom-button" type="button" id="prop-import-cancel" data-i18n="dialog.cancel"></button>
+          <button class="geom-button" type="submit" id="prop-import-apply" data-i18n-title="propImport.replace" data-i18n="io.section.import"></button>
+        </footer>
+      </form>
+    </dialog>
     <dialog id="solver">
       <aside>
         <strong>PostNastran / PostMystran</strong>

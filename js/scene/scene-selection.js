@@ -25,6 +25,8 @@ import * as THREE from 'three';
 
 /**
  * @typedef {object} SelectionOptions
+ * @property {THREE.Scene} scene
+ * @property {(id: string) => THREE.Matrix4 | null} constructionParent
  * @property {Map<string, GeometryRender>} renderByNode
  * @property {OutlinePassLike} outlinePassLight
  * @property {EdgeCompositePassLike} edgeCompositePass
@@ -41,7 +43,12 @@ class WEBVSP_SCENE_SELECTION {
    * @returns {object}
    */
   static createSceneSelection(options) {
-    const { renderByNode, outlinePassLight, edgeCompositePass } = options;
+    const { scene, renderByNode, outlinePassLight, edgeCompositePass, constructionParent } = options;
+    const operands = new THREE.Group();
+    operands.name = 'Boolean operands';
+    const materials = [];
+    let selection = null;
+    let editing = null;
 
     /**
      * @type {Record<ThemeName, number>}
@@ -81,7 +88,8 @@ class WEBVSP_SCENE_SELECTION {
      * @param {GeometryRender | null} render
      */
     const updateOutlineSelection = (render) => {
-      const meshes = render ? collectSelectionMeshes(render) : [];
+      selection = render;
+      const meshes = render && !operands.parent ? collectSelectionMeshes(render) : [];
       outlinePassLight.selectedObjects = meshes;
       outlinePassLight.enabled = meshes.length > 0;
       updateEdgeCompositeStrength(meshes.length > 0);
@@ -106,7 +114,64 @@ class WEBVSP_SCENE_SELECTION {
       updateOutlineSelectionById(id);
     };
 
-    return { updateOutlineSelection, updateOutlineSelectionById, setSelection };
+    /**
+     * Tint both operands, including all parts and symmetry copies. Only the
+     * overlay owns these materials. Geometry remains shared with the model,
+     * and preview meshes stay outside analysis, visibility and exports.
+     * @param {{id: string, color: string}[] | null} [inputs=null] Null restores normal selection.
+     * @param {string | null} [result=null] Edited result whose sources can be picked.
+     */
+    const setOperandHighlights = (inputs = null, result = null) => {
+      operands.clear();
+      for(const material of materials) material.dispose();
+      materials.length = 0;
+      editing = result;
+      if(!inputs) {
+        operands.removeFromParent();
+        updateOutlineSelection(selection);
+        return;
+      }
+      if(!operands.parent) scene.add(operands);
+      updateOutlineSelection(selection);
+      for(const { id, color } of inputs) {
+        const render = renderByNode.get(id);
+        const parent = constructionParent(id);
+        if(!render || !parent) continue;
+        const material = new THREE.MeshBasicMaterial({
+          color, transparent: true, opacity: 0.32, depthTest: false, depthWrite: false, side: THREE.DoubleSide
+        });
+        material.forceSinglePass = true;
+        materials.push(material);
+        for(const source of collectSelectionMeshes(render)) {
+          if(!source.geometry.getAttribute('position')?.count) continue;
+          source.updateWorldMatrix(true, false);
+          const mesh = new THREE.Mesh(source.geometry, material);
+          mesh.userData.nodeId = id;
+          mesh.matrixAutoUpdate = false;
+          mesh.matrix.multiplyMatrices(parent, source.matrixWorld);
+          mesh.renderOrder = 1;
+          operands.add(mesh);
+        }
+      }
+      operands.updateMatrixWorld(true);
+    };
+
+    /**
+     * When editing a result, its normally hidden construction inputs take its
+     * place for picking only. The original result stays visible until Apply.
+     * @param {THREE.Mesh[]} meshes Visible model meshes.
+     * @returns {THREE.Mesh[]} Candidates for the viewport ray.
+     */
+    const pickMeshes = (meshes) => {
+      if(!editing) return meshes;
+      return meshes.filter((mesh) => mesh.userData.nodeId !== editing)
+        .concat(operands.children.filter((mesh) => renderByNode.get(mesh.userData.nodeId)?.booleanInput));
+    };
+
+    return {
+      updateOutlineSelection, updateOutlineSelectionById, setSelection,
+      setOperandHighlights, pickMeshes, hasOperands: () => Boolean(operands.parent)
+    };
   }
 }
 

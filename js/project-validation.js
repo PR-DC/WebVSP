@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv';
+import { migrateMassSettings } from './geometry/legacy-mass-settings.js';
 
 /**
  * One project validation diagnostic.
@@ -37,6 +38,7 @@ export class WEBVSP_PROJECT_VALIDATOR {
     } catch(error) {
       return { snapshot: null, errors: [{ path: '$', message: error.message }] };
     }
+    snapshot = migrateMassSettings(snapshot);
     const validate = WEBVSP_PROJECT_VALIDATOR.validateSchema;
     if(!validate(snapshot)) {
       const errors = validate.errors.map(({ instancePath, keyword, params, message }) => {
@@ -113,13 +115,22 @@ export class WEBVSP_PROJECT_VALIDATOR {
       }
       for(const name of Object.keys(geometry)) {
         const allowedBlocks = node.type === 'rocket-body' ? ['rocketBody'] : [node.type];
-        if(!['type', 'xform', 'appearance', 'massProps', ...allowedBlocks].includes(name)) {
+        if(!['type', 'xform', 'appearance', 'massProps', 'surfaceType', ...allowedBlocks].includes(name)) {
           report(location + '/' + name, `This component uses the "${node.type}" parameter block.`);
         }
       }
       this.checkComponent(geometry, location, report);
     }
     for(const node of nodes.values()) {
+      if(node.type === 'boolean') {
+        const recipe = snapshot.geometries[node.id]?.boolean;
+        const arity = ['cap', 'thicken'].includes(recipe?.operation) ? 1 : 2;
+        if(!recipe || node.children.length !== arity || node.children.some((child) => child.type === 'image')) {
+          report('/geometries/' + this.escape(node.id) + '/boolean', 'Supply one target for cap or thicken, or a target and a tool for a binary operation.');
+        } else if(recipe.operation === 'thicken' ? !(recipe.thickness > 0) : recipe.thickness !== 0) {
+          report('/geometries/' + this.escape(node.id) + '/boolean/thickness', 'Use a positive thickness for a wall and zero for other operations.');
+        }
+      }
       if(node.type === 'prop' && !snapshot.geometries[node.id]?.prop) {
         report('/geometries/' + this.escape(node.id) + '/prop', 'A propeller needs design, curves, sections, and folding parameters.');
       }

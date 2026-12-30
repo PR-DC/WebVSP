@@ -88,7 +88,7 @@ export const shapeTests = [
     }]),
   ['Frozen tapered wing configured in the Plan tab', async (gui) => {
     const { id } = await gui.add('wing');
-    gui.tab('plan');
+    gui.tab('design');
     for(const [field, value] of [['span', 7], ['root-chord', 3.5], ['tip-chord', 1.75],
       ['sweep', 27], ['dihedral', 6], ['twist', -3]]) {
       gui.enter('#plan-' + field, value);
@@ -166,13 +166,14 @@ export const shapeTests = [
       await compare(gui, id, 'human/' + id.replace('-', '/'));
     }
   }],
-  ['Human length units scale the rendered mesh and volume consistently', async (gui) => {
+  ['Legacy human projects preserve their original mesh and volume', async (gui) => {
     const { id } = await gui.add('human');
     const meters = (await gui.validMesh(id)).getAttribute('position').array.slice();
     const read = () => gui.app.geometry.getHumanAnthropometricParams(id);
     const cubicMeters = read().volume;
-    gui.tab('anthro');
-    gui.choose('#anthro-length-unit', 'cm');
+    const previous = gui.app.commands.getSnapshot();
+    Object.assign(previous.geometries[id].human.anthropometric, { lengthUnit: 'cm', stature: 175.5 });
+    gui.app.commands.applySnapshot(previous);
     gui.closeTo(read().stature, 175.5, 'Stature in centimeters');
     const centimeters = (await gui.validMesh(id)).getAttribute('position').array;
     gui.equal(centimeters.length, meters.length, 'Unit change preserves vertex count');

@@ -396,7 +396,7 @@ export class WEBVSP_APP {
         viewport: this.modules.getElementById('viewport'),
         statsEl: this.modules.getElementById('scene-stats'),
         onPickGeometry: (nodeId, label) => {
-          this.ui?.selectGeometryFromScene(nodeId, label);
+          if(!this.scene_manager.cogPanel.pick(nodeId)) this.ui?.selectGeometryFromScene(nodeId, label);
         },
         onTransformGizmoOpen: () => {
           this.ui?.openTransformEditor?.();

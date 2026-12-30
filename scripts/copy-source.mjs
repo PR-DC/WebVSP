@@ -22,8 +22,10 @@ class WEBVSP_SOURCE_BUILD {
     if(target === 'main') {
       const destination = path.join('dist', 'main');
       const schemaDestination = path.join('dist', 'model.schema.json');
-      await mkdir(destination, { recursive: true });
-      await Promise.all(mainFiles.map((name) => copyFile(path.join('js', name), path.join(destination, name))));
+      // Project migration and report serialization also run in the browser.
+      const shared = ['geometry/legacy-mass-settings.js', 'geometry/mass-csv.js'];
+      await mkdir(path.join(destination, 'geometry'), { recursive: true });
+      await Promise.all([...mainFiles, ...shared].map((name) => copyFile(path.join('js', name), path.join(destination, name))));
       await copyFile('model.schema.json', schemaDestination);
     } else if(target === 'renderer' || target === 'web') {
       await this.copyModules('js', path.join('dist', target), new Set(mainFiles));

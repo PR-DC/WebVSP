@@ -307,7 +307,7 @@ export class WEBVSP_GUI {
    * Activates the visible picker and supplies a fixture at the browser file-selection boundary.
    * @param {string} trigger
    * @param {string} selector
-   * @param {string} file
+   * @param {File|File[]} file
    * @returns {void}
    */
   upload(trigger, selector, file) {
@@ -327,7 +327,9 @@ export class WEBVSP_GUI {
     }
     this.actions.add(selector);
     const selection = new DataTransfer();
-    selection.items.add(file);
+    for(const item of [file].flat()) {
+      selection.items.add(item);
+    }
     input.files = selection.files;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -577,7 +579,9 @@ export class WEBVSP_GUI {
       return;
     }
     await this.panel('geom');
-    for(const { id } of [...this.children()].reverse()) {
+    // Dissolving a construction can promote its operands back to the root.
+    while(this.children().length) {
+      const { id } = this.children().at(-1);
       this.contextMenu(this.row(id));
       this.click('#menu-delete');
       await this.wait(() => !this.children().some((node) => node.id === id), 'deletion of ' + id);

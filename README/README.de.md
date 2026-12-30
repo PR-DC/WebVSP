@@ -68,7 +68,7 @@ Hol dir den neuesten Installer/Portable von der **Releases**-Seite des Repos:
 ## 🚀 Erste Schritte
 
 1. Starte WebVSP.
-2. Füge Geometrie aus dem **Geom Browser** hinzu ➕
+2. Füge Geometrie im Bereich **Modell** hinzu ➕
 3. Passe Parameter im **Geom Editor** 🎛️ an und inspiziere die Ergebnisse im Viewport 👀
 4. Exportiere **STL** oder **GLB**, wenn du bereit bist zu teilen 🔁
 

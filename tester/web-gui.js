@@ -111,27 +111,127 @@ class WEBVSP_WEB_GUI {
       await waitFor('document.fullscreenElement === null', 'fullscreen exit');
       tests.push({ name: 'Browser fullscreen button enters and exits fullscreen', passed: true });
 
+      const sidebar = await win.webContents.executeJavaScript(`[...document.querySelectorAll('.sidebar-section > button')]
+        .map((button) => [button.dataset.panel || button.id, button.offsetWidth, button.offsetHeight])`);
+      assert.deepEqual(sidebar.map(([id]) => id), ['geom', 'notifications-button', 'help-button', 'io', 'settings']);
+      assert.ok(sidebar.every(([, width, height]) => width === sidebar[0][1] && height === sidebar[0][2]));
+      await click('#help-button');
+      await click('#add-geometry');
+      await waitFor(`!document.getElementById('help-panel').hidden &&
+        document.getElementById('help-text').textContent.includes('component') &&
+        !window.app.geometry_browser.getState().root.children.length`, 'Help prevents accidental component creation');
+      await click('#view-fit');
+      await waitFor(`(() => {
+        const fit = document.getElementById('view-fit').getBoundingClientRect();
+        const popup = document.getElementById('help-panel').getBoundingClientRect();
+        return document.getElementById('help-button').getAttribute('aria-pressed') === 'true' &&
+          document.getElementById('help-shortcut').textContent === 'F' &&
+          popup.bottom <= fit.top && popup.top >= 0 && popup.right <= innerWidth &&
+          getComputedStyle(document.getElementById('help-panel')).pointerEvents === 'none';
+      })()`, 'Bottom tool keeps the tooltip inside the viewport');
+      await click('#add-geometry-type');
+      await waitFor(`(() => {
+        const field = document.getElementById('add-geometry-type').getBoundingClientRect();
+        const popup = document.getElementById('help-panel').getBoundingClientRect();
+        return Math.abs(popup.top - field.bottom - 7) < 1 && Math.abs(popup.left - field.left) < 1;
+      })()`, 'Next click moves the explanation below the new field');
+      await click('#help-button');
+      tests.push({ name: 'Info stays on across tools and pins descriptions next to each control', passed: true });
       await click('#add-geometry');
       await waitFor('window.app.scene.modules.visibility.getVisibleMeshes().some(mesh => mesh.geometry.getIndex()?.count > 0)',
         'indexed geometry generated through the browser editor');
       tests.push({ name: 'Browser Add button renders indexed geometry with WebAssembly', passed: true });
 
+      await click('.editor-tab[data-tab="design"]');
       await win.webContents.executeJavaScript(`
-        document.getElementById('mass-thickness').value = '0.002';
-        document.getElementById('mass-thickness').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        document.getElementById('design-thickness').value = '0.002';
+        document.getElementById('design-thickness').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       `);
+      const modelTools = await win.webContents.executeJavaScript(`(() => {
+        const toolbar = document.querySelector('#geom-browser .model-tools[role="toolbar"]');
+        const buttons = [...toolbar.querySelectorAll('button')];
+        const type = document.getElementById('add-geometry-type').getBoundingClientRect();
+        const rect = toolbar.getBoundingClientRect();
+        buttons[0].focus();
+        buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        return {
+          ids: buttons.map((button) => button.title && button.getAttribute('aria-label') &&
+            !button.textContent.trim() && button.offsetWidth === button.offsetHeight ? button.id : null),
+          leftAligned: Math.abs(rect.left - type.left) < 1,
+          compact: rect.height < document.querySelector('.viewport-toolbar').offsetHeight,
+          focused: document.activeElement.id,
+          tabs: buttons.filter((button) => button.tabIndex === 0).length
+        };
+      })()`);
+      assert.deepEqual(modelTools.ids, ['transform-gizmo-toggle', 'cog-toggle', 'boolean-open']);
+      assert.ok(modelTools.leftAligned && modelTools.compact && modelTools.tabs === 1 && modelTools.focused === 'cog-toggle');
+      const editorBounds = await win.webContents.executeJavaScript(`(() => {
+        const rect = document.getElementById('geom-editor').getBoundingClientRect();
+        return [rect.x, rect.y, rect.width, rect.height];
+      })()`);
+      await click('#boolean-open');
+      await waitFor('document.getElementById("boolean-dialog").open', 'Boolean tool opened from the model');
+      const booleanBounds = await win.webContents.executeJavaScript(`(() => {
+        const rect = document.getElementById('boolean-dialog').getBoundingClientRect();
+        if(document.getElementById('geom-editor').getClientRects().length) throw new Error('Overlapping editors');
+        return [rect.x, rect.y, rect.width, rect.height];
+      })()`);
+      assert.deepEqual(booleanBounds.slice(0, 3), editorBounds.slice(0, 3));
+      assert.ok(booleanBounds[3] < editorBounds[3] && booleanBounds[3] < 340);
+      await win.webContents.executeJavaScript('document.getElementById("boolean-thickness").value = "-1"');
+      await click('#boolean-apply');
+      await waitFor(`document.querySelector('#notifications-panel:not([hidden]) [role="alert"]') &&
+        document.getElementById('boolean-thickness').getAttribute('aria-invalid') === 'true' &&
+        document.querySelector('#notifications-list .notification:first-child span').textContent.includes('thickness')`, 'Invalid wall thickness explained');
+      await click('#notifications-close');
+      await waitFor(`document.getElementById('notifications-panel').hidden && document.getElementById('boolean-dialog').open &&
+        document.getElementById('boolean-target').value`, 'Dismissal preserves the selected target');
+      tests.push({ name: 'Boolean errors are dismissible without leaving the operation', passed: true });
+      await click('#notifications-button');
+      await waitFor(`!document.getElementById('notifications-panel').hidden &&
+        document.querySelector('.notification-count').textContent === '1'`, 'Bell restores history');
+      assert.ok(await win.webContents.executeJavaScript(`document.getElementById('notifications-panel').getBoundingClientRect().left >=
+        document.getElementById('left-sidebar').getBoundingClientRect().right && document.getElementById('boolean-dialog').open`));
+      await click('#notifications-clear');
+      await waitFor(`document.querySelector('.notification-count').hidden &&
+        !document.getElementById('notifications-empty').hidden`, 'Cleared history');
+      await click('#notifications-close');
+      await click('#boolean-cancel');
+      await waitFor('document.getElementById("geom-editor").getClientRects().length', 'Cancel restores the wing editor');
       await click('#cog-toggle');
-      await waitFor(`window.app.scene.modules.cog.overlay.children.length === 1 &&
+      await waitFor(`!document.getElementById('boolean-dialog').open &&
+        window.app.scene.modules.cog.overlay.children.length === 1 &&
         document.querySelectorAll('#cog-results output').length === 4 &&
-        document.getElementById('geom-editor').getBoundingClientRect().bottom <=
-        document.getElementById('cog-panel').getBoundingClientRect().top`, 'CoG marker and editor clearance');
-      const csv = (await downloadFrom('#cog-export', 'browser-model.csv')).toString('utf8');
+        !document.getElementById('geom-editor').getClientRects().length`, 'CoG marker and mass editor');
+      const massBounds = await win.webContents.executeJavaScript(`(() => {
+        const rect = document.getElementById('cog-panel').getBoundingClientRect();
+        return [rect.x, rect.y, rect.width, rect.height];
+      })()`);
+      assert.deepEqual(massBounds.slice(0, 3), editorBounds.slice(0, 3));
+      assert.ok(massBounds[3] <= editorBounds[3]);
+      await win.webContents.executeJavaScript(`
+        window.showSaveFilePicker = undefined;
+        if(document.querySelector('#cog-panel details, #mass-tensor details, #design-skin details')) {
+          throw new Error('Unexpected collapsible property group');
+        }
+        if(!document.querySelector('#cog-tensors .principal-axes output')?.getClientRects().length) {
+          throw new Error('Principal moments must use visible fields');
+        }
+        if(!document.querySelector('#cog-tensors .field output.field-output')) throw new Error('Missing inertia rows');
+      `);
+      await click('#cog-export');
+      await waitFor('document.getElementById("mass-save").open', 'Browser uses a filename dialog');
+      const csv = (await downloadFrom('#mass-save button[value="save"]', 'browser-model.csv')).toString('utf8');
       if(!csv.startsWith('\uFEFFrow_type,') || !csv.includes('\r\nMODEL,') || csv.includes('PARTIAL')) {
         throw new Error('Browser mass CSV is incomplete');
       }
+      await click('#cog-export');
+      await win.webContents.executeJavaScript('document.getElementById("mass-filename").value = "aircraft.JSON"');
+      const json = JSON.parse(await downloadFrom('#mass-save button[value="save"]', 'browser-model.json'));
+      assert.ok(json.total.mass > 0 && json.total.complete && json.components.length === 1);
       await click('#cog-close');
       await waitFor('window.app.scene.modules.cog.overlay.children.length === 0', 'CoG marker removal');
-      tests.push({ name: 'Browser CoG tool displays and removes a center without covering the editor', passed: true });
+      tests.push({ name: 'Browser CoG tool shares the editor location and removes the center on close', passed: true });
 
       await click('.sidebar-button[data-panel="io"]');
       await win.webContents.executeJavaScript(`
@@ -259,6 +359,68 @@ class WEBVSP_WEB_GUI {
       assert.deepEqual(sheet.plane.design, { width: 0.000001, height: 0.0006 });
       assert.ok(!sheet.image && !sheet.sphere);
       tests.push({ name: 'Browser converts a sphere to an editable plane and saves its dimensions', passed: true });
+
+      await click('.sidebar-button[data-panel="geom"]');
+      await win.webContents.executeJavaScript(`(() => {
+        const type = document.getElementById('add-geometry-type');
+        type.value = 'prop';
+        type.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await click('#add-geometry');
+      await click('.editor-tab[data-tab="design"]');
+      await win.webContents.executeJavaScript(`(() => {
+        const input = document.getElementById('prop-import-file');
+        const files = new DataTransfer();
+        const legacy = ['STATION CHORD PITCH PITCH PITCH SWEEP THICKNESS TWIST MAX-THICK',
+          '.5 .6 5 5 5 .3 .16 30 .096', '4 .1 5 5 5 0 .11 8 .011', 'RADIUS: 4', 'BLADES: 2'];
+        files.items.add(new File([legacy.join('\\n')], 'legacy.PE0'));
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await waitFor('document.getElementById("prop-import").open', 'propeller import review');
+      await click('#prop-import-apply');
+      await click('.sidebar-button[data-panel="io"]');
+      const imported = JSON.parse(await downloadFrom('#save-wvsp', 'propeller.wvsp'));
+      const prop = Object.values(imported.geometries).find((entry) => entry.prop).prop;
+      assert.equal(prop.design.diameter, 8);
+      assert.equal(prop.design.numBlades, 2);
+      assert.equal(prop.curves.twist.points[1].value, 8);
+      assert.equal(prop.curves.thickness.points[0].value, 0.16);
+      assert.equal(prop.curves.axial.points[0].value, 0);
+      tests.push({ name: 'Browser imports a legacy APC table without rake and saves editable blades', passed: true });
+
+      await click('.sidebar-button[data-panel="geom"]');
+      const bladeId = Object.keys(imported.geometries).find((key) => imported.geometries[key].prop);
+      await click('.tree-item[data-id="' + bladeId + '"]');
+      await click('#cog-toggle');
+      await click('#boolean-open');
+      await waitFor(`!document.getElementById('cog-panel').open &&
+        document.getElementById('boolean-dialog').open`, 'Boolean replaces the mass editor');
+      await win.webContents.executeJavaScript(`
+        const operation = document.getElementById('boolean-kind');
+        operation.value = 'cap';
+        operation.dispatchEvent(new Event('change', { bubbles: true }));`);
+      await click('#boolean-apply');
+      await waitFor('!document.getElementById("boolean-dialog").open', 'blade openings capped');
+      await win.webContents.executeJavaScript(`
+        const override = document.querySelector('[data-panel="design"] #boolean-density');
+        if(!override.getClientRects().length) throw new Error('Missing Boolean density in Design');
+        override.value = '3.25';
+        override.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      `);
+      await click('.sidebar-button[data-panel="io"]');
+      const history = JSON.parse(await downloadFrom('#save-wvsp', 'capped.wvsp'));
+      const capped = history.tree.root.children.find((item) => item.type === 'boolean');
+      assert.equal(capped.children[0].id, bladeId);
+      assert.equal(history.geometries[capped.id].boolean.operation, 'cap');
+      assert.equal(history.geometries[capped.id].massProps.density, 3.25);
+      assert.ok(!Object.hasOwn(history.geometries[capped.id].boolean, 'density'));
+      assert.ok(!history.geometries[capped.id].external);
+      const result = await win.webContents.executeJavaScript(`window.app.commands.analyzeMassProperties({includeHidden:true, scale:1})
+        .components.find((row) => row.id === ${JSON.stringify(capped.id)})`);
+      assert.ok(result.mesh.watertight && result.volume > 0);
+      assert.ok(Math.abs(result.mass - 3.25 * result.volume) < 1e-5);
+      tests.push({ name: 'Browser closes imported propeller blades and downloads the construction history', passed: true });
 
       await win.webContents.executeJavaScript(`(() => {
       const input = document.getElementById('import-solver');

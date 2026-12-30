@@ -68,7 +68,7 @@ Preuzmite najnoviji instalater sa stranice **Releases** repozitorijuma:
 ## 🚀 Prvi koraci
 
 1. Pokrenite WebVSP.
-2. Dodajte geometriju iz **Pregledača geometrije** ➕
+2. Dodajte geometriju iz prozora **Model** ➕
 3. Podesite parametre u **Izmeni geometriju** 🖋️ i pregledajte rezultate u prikazu 👀
 4. Izvezite u **STL** ili **GLB** kada ste spremni da podelite 🔁
 

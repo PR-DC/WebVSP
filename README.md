@@ -68,7 +68,7 @@ Grab the latest installer/portable build from the repo’s **Releases** page:
 ## 🚀 Getting Started
 
 1. Launch WebVSP.
-2. Add geometry from the **Geom Browser** ➕
+2. Add geometry from the **Model** panel ➕
 3. Adjust parameters in the **Geom Editor** 🎛️ and inspect results in the viewport 👀
 4. Export to **STL** or **GLB** when you are ready to share 🔁
 
@@ -76,33 +76,41 @@ Grab the latest installer/portable build from the repo’s **Releases** page:
 
 ### Zoom and grid
 
-Use the mouse wheel over a detail to zoom toward it. Press **F** or click **Fit** in the viewport toolbar to frame all visible parts. To inspect one small component, select it in the Geom Browser and press **Shift+F** or hold **Shift** while clicking **Fit**.
+Use the mouse wheel over a detail to zoom toward it. Press **F** or click **Fit** in the viewport toolbar to frame all visible parts. To inspect one small component, select it in the **Model** panel and press **Shift+F** or hold **Shift** while clicking **Fit**.
 
 The grid stays on the XY plane. Its spacing adapts to the view in both camera modes. The viewport statistics show the width of one grid square in model units.
 
 ### Mass, center of gravity and inertia
 
-Click the quartered circle in the bottom-right toolbar to open **Center of gravity**. As you edit, the panel updates each marker’s position, mass and XYZ readout. Coordinates use model units. Hover over a number for its full precision.
+In **Model**, click the quartered circle below the component tree to open **Mass properties**. As you edit, the panel updates each marker’s position, mass and XYZ readout. Coordinates use model units. Hover over a number for its full precision.
 
 * **Complete model** combines all components, including hidden ones.
-* **Selected components** starts with the active component. Check the parts you want to combine.
-* **Individual components** shows a marker for each component. Choose a name to isolate one center.
+* **Selected components** starts with the active component. Click **Components**, then pick parts in the viewport or Model tree. Pick a part again to remove it.
+* **Individual components** shows a marker for each component. Click **Component**, then pick a part in the 3D view or Model tree to isolate its center. Pick the same part again to show all centers.
 
-Open **Mass** on a component. **Recommended** uses a shell for open wings, open fuselages, planes, disks and propeller blades. Set **Thickness** in local length units. A zero thickness means unset. Choose a material density, mass per area, or the assigned mass of the distributed material. Use **Project units and skin preset** to define units and an optional preset. Its thickness and density start at zero. Only components with **Use project skin** enabled inherit it.
+Set **Surface type** in **Design**. **Solid** uses the enclosed volume. **Thin surface** shows **Thickness** in local length units. Zero means unset. Planes, disks and propeller blades show thickness directly. Under **Skin settings**, enable **Use project skin** to share a thickness and density. Both start at zero.
 
-For a fuselage in **Thin wall** mode or a rocket body, set the wall thickness at each station or apply one value to every station. For a selected group of analytical skins, use the thickness action under **Selected components** in the CoG panel.
+In **Mass**, choose density, mass per area or assigned mass. The calculation follows the component design.
 
-Expand **Inertia at CoG** for the tensor in model axes, radii of gyration and principal axes. **Add load** creates a standalone mass with local coordinates and an optional inertia tensor. A component’s additional point mass counts once, independent of symmetry.
+For a fuselage in **Thin wall** mode or a rocket body, set the wall thickness at each station or apply one value to every station. For a selected group of analytical skins, use the thickness action under **Selected components** in **Mass properties**.
 
-**Export model CSV** always includes hidden physical parts. **Export selection CSV** uses the checked components and their combined center. Review all **Partial result** warnings before relying on an export. See [mass properties](docs/mass-properties.md) for units, construction rules, offsets and spreadsheet columns.
+**Inertia at CoG** shows the tensor in model axes, radii of gyration and principal axes. To add a standalone mass, choose **Point mass** in **Model** and click **Add**. A component’s additional point mass counts once, independent of symmetry.
+
+**Export** saves the current scope. Use a `.csv` filename for a spreadsheet or `.json` for the full report. An asterisk identifies a partial result. Check the CSV notes for missing inputs. See [mass properties](docs/mass-properties.md) for construction rules, offsets and spreadsheet columns.
 
 ### Basic shapes
 
-In the **Geom Browser**, choose **Primitive**, pick **Box**, **Sphere**, **Cylinder**, **Cone**, **Disk**, **Plane**, or **Ellipsoid**, then click **+ Add**. Use **Design → Shape** to change an existing primitive in place. The new shape keeps the component's placement, appearance, material settings, and custom name.
+In the **Model** panel, choose **Primitive**, pick **Box**, **Sphere**, **Cylinder**, **Cone**, **Disk**, **Plane**, or **Ellipsoid**, then click **+ Add**. Use **Design → Shape** to change an existing primitive in place. The new shape keeps the component's placement, appearance, material settings, and custom name.
 
-**Plane** creates a two-sided rectangular surface centered at the local origin, with width along X and height along Z. It has zero thickness. Set **Mass → Thickness** to model a finite plate without changing the rendered sheet. Use **Image** for a textured reference.
+**Plane** creates a two-sided rectangular surface centered at the local origin, with width along X and height along Z. It has zero thickness. Set **Design → Thickness** to model a finite plate without changing the rendered sheet. Use **Image** for a textured reference.
 
 Project files and automation use the individual shape names. For example, a sphere uses the `sphere` type and a single positive `sphere.design.radius` in model units.
+
+### Importing a propeller
+
+Select a propeller and open **Design → Import propeller**. Choose an [OpenVSP BEM](https://openvsp.org/help_docs/latest/Propeller.html) file, a [QBlade horizontal-axis blade](https://docs.qblade.org/src/user/blade/blade.html) (`.bld`) or an extracted [APC geometry file](https://www.apcprop.com/technical-information/file-downloads/) (`.PE0`). For QBlade, select the referenced `.plr` and `.afl` files together with the blade to include the original profiles. Model the APC hub separately.
+
+Review the diameter, blade count and any substitute profiles before importing. The diameter starts at the value in the file. Edit it to match the model scale. The imported curves and sections stay editable in **Blade** and **XSec**. Undo restores the previous blades in one step.
 
 ### Wing control surfaces
 

@@ -12,7 +12,7 @@
 
 /** @typedef {import('../types.js').PropCurves} PropCurves */
 
-/** @typedef {import('../types.js').PropSection} PropSection */
+import { getAirfoilThickness } from '../geometry/geometry-airfoils.js';
 import { emitHistoryCommit } from '../history.js';
 import { approximateCurveAsCedit } from '../geometry/curve-utils.js';
 import { clonePropCurvesDefaults } from '../geometry/geometry-defaults.js';
@@ -42,37 +42,6 @@ const CURVE_KEYS = [
  * Edits spanwise blade curves and their section thickness data.
  */
 class WEBVSP_EDIT_PANEL_PROP_BLADE {
-
-  /**
-   * Returns the section thickness.
-   * @param {PropSection} section
-   * @returns {number}
-   */
-  static getSectionThickness(section) {
-    const airfoil = section.airfoil;
-    if(airfoil.type === 'point') {
-      return 0;
-    }
-    if(airfoil.type === 'circle') {
-      return 1;
-    }
-    if(airfoil.type === 'af_file' && airfoil.filePoints && airfoil.filePoints.length >= 2) {
-      let minX = airfoil.filePoints[0].x;
-      let maxX = airfoil.filePoints[0].x;
-      let minZ = airfoil.filePoints[0].z;
-      let maxZ = airfoil.filePoints[0].z;
-      for(const pt of airfoil.filePoints) {
-        minX = Math.min(minX, pt.x);
-        maxX = Math.max(maxX, pt.x);
-        minZ = Math.min(minZ, pt.z);
-        maxZ = Math.max(maxZ, pt.z);
-      }
-      const spanX = Math.max(1.0e-6, maxX - minX);
-      const spanZ = Math.max(0, maxZ - minZ);
-      return spanZ / spanX;
-    }
-    return Math.max(0, airfoil.thickness ?? 0.1);
-  }
 
   /**
    * Binds the propeller blade controls to the selected component.
@@ -188,7 +157,7 @@ class WEBVSP_EDIT_PANEL_PROP_BLADE {
         const anchors = sections.sections
           .map((section) => ({
             r: section.radiusFrac,
-            value: getSectionThickness(section)
+            value: getAirfoilThickness(section.airfoil)
           }))
           .sort((a, b) => a.r - b.r);
         curves.thickness = { type: 'pchip', points: anchors };
@@ -251,7 +220,5 @@ class WEBVSP_EDIT_PANEL_PROP_BLADE {
     return { applyPropBladeInputs, attachPropBladeHandlers };
   }
 }
-
-const { getSectionThickness } = WEBVSP_EDIT_PANEL_PROP_BLADE;
 
 export const { createEditPanelPropBlade } = WEBVSP_EDIT_PANEL_PROP_BLADE;

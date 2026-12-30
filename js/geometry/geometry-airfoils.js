@@ -146,6 +146,36 @@ class WEBVSP_GEOMETRY_AIRFOILS {
   }
 
   /**
+   * Gets the thickness-to-chord ratio used by the propeller loft and thickness curve.
+   * @param {import('../types.js').AirfoilParams} airfoil
+   * @returns {number}
+   */
+  static getAirfoilThickness(airfoil) {
+    if(airfoil.type === 'point') {
+      return 0;
+    }
+    if(airfoil.type === 'circle') {
+      return 1;
+    }
+    if(airfoil.type === 'af_file' && airfoil.filePoints && airfoil.filePoints.length >= 2) {
+      let minX = airfoil.filePoints[0].x;
+      let maxX = airfoil.filePoints[0].x;
+      let minZ = airfoil.filePoints[0].z;
+      let maxZ = airfoil.filePoints[0].z;
+      for(const pt of airfoil.filePoints) {
+        minX = Math.min(minX, pt.x);
+        maxX = Math.max(maxX, pt.x);
+        minZ = Math.min(minZ, pt.z);
+        maxZ = Math.max(maxZ, pt.z);
+      }
+      const spanX = Math.max(1.0e-6, maxX - minX);
+      const spanZ = Math.max(0, maxZ - minZ);
+      return spanZ / spanX;
+    }
+    return Math.max(0, airfoil.thickness ?? 0.1);
+  }
+
+  /**
    * Reads airfoil perimeter coordinates from imported text.
    * @param {string} text
    * @returns {object[]}
@@ -159,7 +189,8 @@ class WEBVSP_GEOMETRY_AIRFOILS {
     const rawPoints = [];
     const numberRegex = /[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?/g;
     for(const line of lines) {
-      if(!line || line.startsWith('#') || /[a-zA-Z]/.test(line)) {
+      // Keep scientific notation in numeric rows while ignoring profile names and headers.
+      if(!line || line.startsWith('#') || /[a-zA-Z]/.test(line.replace(numberRegex, ''))) {
         continue;
       }
       const matches = line.match(numberRegex);
@@ -282,6 +313,7 @@ const { binomialCoeff, cstClass, cstShape, sanitizeCstCoeffs } = WEBVSP_GEOMETRY
 export const {
   toAirfoilArray,
   buildCstAirfoilPoints,
+  getAirfoilThickness,
   parseAirfoilFile,
   parseFuseFile
 } = WEBVSP_GEOMETRY_AIRFOILS;

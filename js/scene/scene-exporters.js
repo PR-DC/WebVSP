@@ -86,6 +86,12 @@ class WEBVSP_SCENE_EXPORTERS {
         !obj.isLine2 &&
         !(obj.geometry?.isLineSegmentsGeometry || obj.geometry?.isLineGeometry);
       renderByNode.forEach((render, nodeId) => {
+        if(render.booleanInput) {
+          return;
+        }
+        if(render.booleanError && render.mesh.visible) {
+          throw new Error('Invalid Boolean result ' + nodeId + ' (' + render.booleanError + ').');
+        }
 
         /**
          * @param {THREE.Mesh} mesh

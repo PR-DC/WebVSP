@@ -9,28 +9,37 @@
 export class WEBVSP_MASS_CSV {
 
   /**
-   * Writes UTF-8 CSV with a BOM, explicit units and a final scope total.
+   * Selects the report representation from the actual destination name.
+   * @param {object} report Current component rows and their combined total.
+   * @param {string} filename Destination ending in .csv or .json, case insensitive.
+   * @returns {string} UTF-8 text ready to write.
+   */
+  static serialize(report, filename) {
+    if(/\.json$/i.test(filename)) return JSON.stringify(report, null, 2) + '\n';
+    if(/\.csv$/i.test(filename)) return WEBVSP_MASS_CSV.format(report);
+    throw new Error('Expected a .csv or .json filename.');
+  }
+
+  /**
+   * Writes UTF-8 CSV with a BOM and a final scope total.
    * An empty mass has no defined center, offsets or radii of gyration.
-   * @param {object} report Analysis in the requested length and mass units.
+   * @param {object} report Analysis at the requested output scale.
    * @param {boolean} [decimalComma=false] Use semicolon delimiters and decimal commas.
    * @returns {string} Spreadsheet-safe CSV including the header and CRLF terminators.
    */
   static format(report, decimalComma = false) {
-    const { total, components, units } = report;
-    const l = units.length;
-    const m = units.mass;
+    const { total, components } = report;
     const scope = Array.isArray(report.selection) ? 'SELECTION' : report.selection === 'all-components' ? 'MODEL' : 'VISIBLE';
     const xyz = ['x', 'y', 'z'];
     const names = ['xx', 'yy', 'zz', 'xy', 'xz', 'yz'];
-    const labels = (prefix, suffix) => xyz.map((axis) => prefix + '_' + axis + '_' + suffix);
+    const labels = (prefix) => xyz.map((axis) => prefix + '_' + axis);
     const tensors = (index) => ['shift', 'own', 'at_model_cg'].flatMap((group) =>
-      names.slice(index, index + 3).map((name) => group + '_I_' + name + '_' + m + '_' + l + '2'));
+      names.slice(index, index + 3).map((name) => group + '_I_' + name));
     const header = [
-      'row_type', 'id', 'component', 'mass_pct', 'mass_' + m,
-      ...labels('cg', l), ...labels('first', m + '_' + l), ...labels('offset', l), ...labels('radius_sq', l + '2'),
-      ...tensors(0), ...tensors(3), ...labels('gyration', l), 'mass_model', 'reference_surface',
-      'thickness_' + l, 'density_' + m + '_' + l + '3', 'mass_per_area_' + m + '_' + l + '2',
-      'area_' + l + '2', 'material_volume_' + l + '3', 'point_mass_' + m, 'note'
+      'row_type', 'id', 'component', 'mass_pct', 'mass',
+      ...labels('cg'), ...labels('first'), ...labels('offset'), ...labels('radius_sq'),
+      ...tensors(0), ...tensors(3), ...labels('gyration'), 'mass_model', 'reference_surface',
+      'thickness', 'density', 'mass_per_area', 'area', 'material_volume', 'point_mass', 'note'
     ];
     const separator = decimalComma ? ';' : ',';
     const line = (fields) => fields.map((value) => {
@@ -61,7 +70,7 @@ export class WEBVSP_MASS_CSV {
       const notes = [
         row.complete ? '' : 'PARTIAL ' + row.issues.join(' '),
         row.material,
-        thicknessRange && row.thickness === null ? 'thickness ' + thicknessRange.join('..') + ' ' + l : ''
+        thicknessRange && row.thickness === null ? 'thickness ' + thicknessRange.join('..') : ''
       ].filter(Boolean);
       const fields = [
         'COMPONENT', row.id, row.label, total.mass ? 100 * mass / total.mass : null, mass,

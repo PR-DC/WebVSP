@@ -68,7 +68,7 @@ Obtenha o instalador/portable mais recente na página **Releases** do repositór
 ## 🚀 Primeiros passos
 
 1. Inicie o WebVSP.
-2. Adicione geometria a partir do **Geom Browser** ➕
+2. Adicione geometria no painel **Modelo** ➕
 3. Ajuste os parâmetros no **Geom Editor** 🎛️ e inspecione os resultados no viewport 👀
 4. Exporte para **STL** ou **GLB** quando estiver pronto para partilhar 🔁
 

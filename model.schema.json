@@ -35,7 +35,7 @@
           ]
         },
         "massSettings": {
-          "description": "Project units and optional skin preset.",
+          "description": "Optional skin preset.",
           "allOf": [
             {
               "$ref": "#/definitions/MassSettings"
@@ -113,6 +113,10 @@
           "description": "Whether the component is drawn in the viewport.",
           "type": "boolean"
         },
+        "visibleBeforeBoolean": {
+          "description": "Previous visibility to restore when a Boolean releases this input. Newly linked inputs start hidden and can be shown independently.",
+          "type": "boolean"
+        },
         "displayMode": {
           "description": "Node override or inherit. Omission is treated as inherit.",
           "allOf": [
@@ -123,7 +127,7 @@
           "default": "inherit"
         },
         "children": {
-          "description": "Child nodes in the saved order.",
+          "description": "Child nodes in the saved order. For Boolean components the first child is the target and the optional second child is the tool.",
           "type": "array",
           "items": {
             "$ref": "#/definitions/GeometryNode"
@@ -159,7 +163,8 @@
         "duct",
         "prop",
         "image",
-        "external"
+        "external",
+        "boolean"
       ]
     },
     "DisplayModeSetting": {
@@ -209,11 +214,26 @@
             }
           ]
         },
+        "surfaceType": {
+          "description": "Optional design for closed geometry. Shell uses the skin thickness in massProps without adding triangles. Native wing and fuselage end caps remain in their own design settings. Open sheets always use a skin.",
+          "enum": [
+            "solid",
+            "shell"
+          ]
+        },
         "massProps": {
           "description": "Optional component mass and geometry measurements.",
           "allOf": [
             {
               "$ref": "#/definitions/MassProps"
+            }
+          ]
+        },
+        "boolean": {
+          "description": "Construction history for a Boolean result. Only the result contributes to the model. The original components remain editable as ordered children.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BooleanParams"
             }
           ]
         },
@@ -597,7 +617,7 @@
       "type": "object",
       "properties": {
         "construction": {
-          "description": "Recommended by geometry by default. Specified uses pointMass and the local centroidal tensor alone.",
+          "description": "Auto follows the design. Solid and shell are legacy input values migrated on load. Specified uses pointMass and the local centroidal tensor alone.",
           "enum": [
             "auto",
             "solid",
@@ -767,6 +787,39 @@
         "mass",
         "volume",
         "area"
+      ],
+      "additionalProperties": false
+    },
+    "BooleanParams": {
+      "description": "Mesh operation on ordered geometry tree children. The first child is the target and the second is the tool. Cap and thicken use only the target.",
+      "type": "object",
+      "properties": {
+        "operation": {
+          "description": "Solid combination, surface trimming, boundary closure or wall creation.",
+          "enum": [
+            "union",
+            "subtract",
+            "intersect",
+            "trim",
+            "trimInside",
+            "cap",
+            "thicken"
+          ]
+        },
+        "thickness": {
+          "description": "Physical wall width in model length units, centered on the source surface. Must be positive for thicken and zero otherwise.",
+          "type": "number",
+          "minimum": 0
+        },
+        "suppressed": {
+          "description": "Pass only the first input through, retaining all source parameters.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "operation",
+        "thickness",
+        "suppressed"
       ],
       "additionalProperties": false
     },
@@ -2776,7 +2829,7 @@
       "type": "object",
       "properties": {
         "lengthUnit": {
-          "description": "Unit selected by the Human length controls.",
+          "description": "Stature scale in legacy human records. Defaults to m.",
           "allOf": [
             {
               "$ref": "#/definitions/HumanLengthUnit"
@@ -2785,7 +2838,7 @@
           "default": "m"
         },
         "massUnit": {
-          "description": "Unit selected by the Human mass controls.",
+          "description": "Body mass scale in legacy human records. Defaults to kg.",
           "allOf": [
             {
               "$ref": "#/definitions/HumanMassUnit"
@@ -2854,8 +2907,6 @@
         }
       },
       "required": [
-        "lengthUnit",
-        "massUnit",
         "gender",
         "stature",
         "staturePct",
@@ -2882,7 +2933,7 @@
       ]
     },
     "HumanMassUnit": {
-      "description": "Display units for mass in the human editor.",
+      "description": "Mass scales supported by legacy anthropometric records.",
       "enum": [
         "g",
         "kg",
@@ -3800,29 +3851,9 @@
       "additionalProperties": false
     },
     "MassSettings": {
-      "description": "Optional project units and opt-in skin preset. Setting units declares how to interpret existing values.",
+      "description": "Optional project skin preset.",
       "type": "object",
       "properties": {
-        "lengthUnit": {
-          "description": "Length unit for geometry and local thickness. Defaults to model.",
-          "enum": [
-            "model",
-            "m",
-            "mm",
-            "cm",
-            "in",
-            "ft"
-          ]
-        },
-        "massUnit": {
-          "description": "Unit for masses and local densities. Defaults to model.",
-          "enum": [
-            "model",
-            "kg",
-            "g",
-            "lbm"
-          ]
-        },
         "material": {
           "description": "Descriptive name of the optional mass preset, independent of display material.",
           "type": "string"
@@ -3833,7 +3864,7 @@
           "minimum": 0
         },
         "density": {
-          "description": "Preset density in kg/m³ with declared units, otherwise model mass per cubic model length. Defaults to zero.",
+          "description": "Preset density in mass per cubic model length. Defaults to zero.",
           "type": "number",
           "minimum": 0
         }

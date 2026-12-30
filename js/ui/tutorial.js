@@ -46,12 +46,12 @@ class WEBVSP_TUTORIAL_FACTORY {
   }
 
   /**
-   * Opens the plan tab.
+   * Opens the design tab.
    * @returns {void}
    */
-  static openPlanTab() {
-    const planTab = document.querySelector('.editor-tab[data-tab="plan"]');
-    planTab?.click();
+  static openDesignTab() {
+    const designTab = document.querySelector('.editor-tab[data-tab="design"]');
+    designTab?.click();
   }
 
   /**
@@ -200,7 +200,7 @@ class WEBVSP_TUTORIAL_FACTORY {
         element: '#plan-span-range',
         onHighlightStarted: () => {
           ensureWingSelected();
-          openPlanTab();
+          openDesignTab();
           window.setTimeout(() => tour.refresh(), 50);
         },
         popover: {
@@ -304,7 +304,7 @@ class WEBVSP_TUTORIAL_FACTORY {
 const {
   setWelcomeFocus,
   openPanel,
-  openPlanTab,
+  openDesignTab,
   selectAddGeometryType,
   findWingId,
   ensureWingExists,

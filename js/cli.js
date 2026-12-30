@@ -155,6 +155,9 @@ export class WEBVSP_CLI {
       }
       input = path.resolve(parsed.positionals[0]);
       values = parsed.values;
+      if(format === 'report' && !values.format && values.out) {
+        values.format = path.extname(values.out).slice(1).toLowerCase();
+      }
       if(operation === 'export') {
         if(!['stl', 'glb'].includes(values.format)) {
           throw new Error('Export format must be stl or glb.');

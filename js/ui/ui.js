@@ -20,6 +20,10 @@ import { createSettingsPanel } from './settings-panel.js';
 import { initInfoPanel } from './info-panel.js';
 import { initNumberInputScrub } from './number-inputs.js';
 import { restoreTabState } from '../settings.js';
+import { WEBVSP_BOOLEAN_PANEL } from './boolean-panel.js';
+import { WEBVSP_CONTEXT_HELP } from './context-help.js';
+import { WEBVSP_NOTIFICATIONS } from './notifications.js';
+import { WEBVSP_PROP_IMPORT_PANEL } from './prop-import-panel.js';
 import { attachFileHandlers } from './io-panel.js';
 import { getGeometryNode, getGeometryState, setGeometryState, selectGeometryNode } from './geometry-browser-panel.js';
 import { createHistoryManager } from '../history.js';
@@ -114,6 +118,9 @@ class WEBVSP_UI_FACTORY {
         onStateChange: () => history?.commitNow()
       }
     );
+    const notifications = new WEBVSP_NOTIFICATIONS();
+    const help = new WEBVSP_CONTEXT_HELP();
+    const booleanPanel = new WEBVSP_BOOLEAN_PANEL(state, geometry.booleans, geomManager.browser, scene, notifications);
     const treeApi = {
       getGeometryState,
       setGeometryState,
@@ -184,13 +191,18 @@ class WEBVSP_UI_FACTORY {
       poseUi,
       controlUi
     );
-    attachFileHandlers(geometry, scene, treeApi, geomManager.collectGeometryNodes, history, options?.bridge?.file);
+    const propImport = new WEBVSP_PROP_IMPORT_PANEL(state, geometry, editPanel, history, notifications);
+    attachFileHandlers(geometry, scene, treeApi, geomManager.collectGeometryNodes, notifications, history, options?.bridge?.file);
 
     layoutUi.setEditorOpen(false);
     layoutUi.setEditorMode('vehicle');
 
     return {
       editPanel,
+      help,
+      notifications,
+      propImport,
+      booleanPanel,
       settings,
       geometryManager: geomManager,
       geometryBrowser: geomManager.browser,
@@ -199,7 +211,9 @@ class WEBVSP_UI_FACTORY {
       sessionAutoSave,
       openGeomEditor: geomManager.openGeomEditor,
       openTransformEditor,
-      selectGeometryFromScene: geomManager.selectGeometryFromScene,
+      selectGeometryFromScene: (id, label) => {
+        if(!booleanPanel.pick(id)) geomManager.selectGeometryFromScene(id, label);
+      },
       applySession
     };
   }
@@ -241,6 +255,36 @@ export class WEBVSP_UI {
     this.app = app;
     const ui = initUi(app.state, app.geometry, app.scene, { ...options, bridge: app.bridge });
     Object.assign(this, ui);
+
+    // Model tools share the component editor's space. Keep its tab and selection
+    // intact until the user explicitly opens a different editor.
+    const { cogPanel } = app.scene_manager;
+    const { booleanPanel } = ui;
+    const closeModelEditors = () => {
+      booleanPanel.close();
+      cogPanel.setOpen(false);
+    };
+    cogPanel.toggle.addEventListener('click', () => booleanPanel.close());
+    document.getElementById('boolean-open').addEventListener('click', () => cogPanel.setOpen(false));
+    document.addEventListener('editor-open-change', (event) => {
+      // Undoing a bulk thickness change rebuilds the active component editor
+      // underneath the analysis. The mass scope and component picks must stay live.
+      if(!event.detail) return;
+      booleanPanel.close();
+      if(!ui.history.isRestoring()) cogPanel.setOpen(false);
+    });
+    for(const button of document.querySelectorAll('#transform-gizmo-toggle, #cross-section-toggle, .sidebar-button:not(.sidebar-tool)')) {
+      button.addEventListener('click', closeModelEditors);
+    }
+    document.addEventListener('keydown', (event) => {
+      if(event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog:modal')
+        && document.querySelector('.model-editor[open]')) {
+        event.preventDefault();
+        if(cogPanel.picking) cogPanel.setPicking(false);
+        else closeModelEditors();
+      }
+    });
+
     this.modules = {
       editPanel: ui.editPanel,
       settings: ui.settings,

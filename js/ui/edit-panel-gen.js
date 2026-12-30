@@ -167,6 +167,7 @@ class WEBVSP_EDIT_PANEL_GEN {
       });
       if(pickr) {
         pickrButtonEl = pickr.getRoot?.().button ?? null;
+        if(pickrButtonEl) pickrButtonEl.dataset.help = input.id;
         pickr.on('change', (color) => {
           applyValue(color.toHEXA().toString(), true);
         });

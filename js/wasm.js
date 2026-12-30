@@ -26,7 +26,11 @@ class WEBVSP_WASM_FACTORY {
   static async initWasm(state, geometry) {
     try {
       const { default: createGeometryModule } = await import('./wasm/webvsp_cpp.js');
-      state.wasmApi = await createGeometryModule();
+      const { default: createManifold } = await import('./vendor/manifold/manifold.js');
+      const [native, manifold] = await Promise.all([createGeometryModule(), createManifold()]);
+      manifold.setup();
+      geometry.booleans.kernel = manifold;
+      state.wasmApi = native;
 
       const ids = Array.from(state.geometryById.keys());
       ids.forEach((id) => geometry.updateGeometryMesh(id));

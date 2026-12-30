@@ -752,7 +752,6 @@ class WEBVSP_SCENE_BUILDABILITY {
     const passed = reports.filter((report) => report.passed).length;
     return {
       schema: 'webvsp-buildability-1',
-      units: { length: 'output-unit' },
       scaleOutputUnitsPerModelUnit: scale,
       policy: { schema: 'webvsp-buildability-policy-1', requirements },
       summary: {

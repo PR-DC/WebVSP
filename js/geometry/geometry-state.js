@@ -177,7 +177,7 @@ class WEBVSP_GEOMETRY_STATE {
         endThickness: clampNonNegativeOr(incoming.endThickness, 0),
         density: clampNonNegativeOr(incoming.density, defaults.density),
         massArea: clampNonNegativeOr(incoming.massArea, defaults.massArea),
-        shell: construction === 'shell',
+        shell: construction === 'shell' || (construction === 'auto' && incoming.shell === true),
         priority: normalizePriority(incoming.priority, defaults.priority),
         pointMass: clampNonNegativeOr(incoming.pointMass, defaults.pointMass),
         cgX: normalizeFinite(incoming.cgX, defaults.cgX),

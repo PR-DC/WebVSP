@@ -12,6 +12,7 @@ import { app as electronApp, BrowserWindow, ipcMain, dialog, shell } from 'elect
 import Store from 'electron-store';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { WEBVSP_MASS_CSV } from './geometry/mass-csv.js';
 import { WEBVSP_CLI } from './cli.js';
 import { WEBVSP_PREVIEW_HOST } from './preview.js';
 import { WEBVSP_JSON_IPC_SERVER } from './json-ipc.js';
@@ -305,7 +306,7 @@ export class WEBVSP_MAIN {
     ipcMain.handle('file:save-wvsp', (event, payload) => this.saveWvsp(event, payload));
     ipcMain.handle('file:load-wvsp', (event) => this.loadWvsp(event));
     ipcMain.handle('file:export-stl', (event, payload) => this.exportBinary(event, payload, 'STL', 'stl'));
-    ipcMain.handle('file:export-csv', (event, payload) => this.exportBinary(event, payload, 'CSV', 'csv'));
+    ipcMain.handle('file:export-mass', (_event, report) => this.exportMass(report));
     ipcMain.handle('file:export-glb', (event, payload) => this.exportBinary(event, payload, 'GLB', 'glb'));
     ipcMain.handle('app:get-info', () => ({
       name: this.electron.getName(),
@@ -431,11 +432,33 @@ export class WEBVSP_MAIN {
   }
 
   /**
+   * Saves the active mass report in the format chosen by the filename.
+   * @param {object} report Combined result and component calculations.
+   * @returns {Promise<FileResult>} Save result, including cancellation.
+   */
+  async exportMass(report) {
+    if(!this.win) return { canceled: false, error: 'Main window is not available.' };
+    const result = await this.file_dialog.showSaveDialog(this.win, {
+      title: 'Export mass properties',
+      defaultPath: Array.isArray(report.selection) ? 'selection.csv' : 'model.csv',
+      filters: [{ name: 'CSV, JSON', extensions: ['csv', 'json'] }]
+    });
+    if(result.canceled || !result.filePath) return { canceled: true };
+    const outPath = path.extname(result.filePath) ? result.filePath : result.filePath + '.csv';
+    try {
+      await this.write_project_file(outPath, WEBVSP_MASS_CSV.serialize(report, outPath), 'utf8');
+      return { canceled: false, path: outPath };
+    } catch(error) {
+      return { canceled: false, path: outPath, error: String(error) };
+    }
+  }
+
+  /**
    * Prompts for an export path and writes binary geometry data.
    * @param {IpcMainInvokeEvent} _event Electron IPC invocation event.
    * @param {ArrayBuffer} payload Binary export contents.
-   * @param {'STL' | 'GLB' | 'CSV'} format Display name for the export format.
-   * @param {'stl' | 'glb' | 'csv'} extension File extension for the export format.
+   * @param {'STL' | 'GLB'} format Display name for the export format.
+   * @param {'stl' | 'glb'} extension File extension for the export format.
    * @returns {Promise<FileResult>} File-operation result.
    */
   async exportBinary(

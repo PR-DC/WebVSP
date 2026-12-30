@@ -64,14 +64,12 @@
  */
 
 /**
- * Optional project units and opt-in skin preset. Setting units declares how to interpret existing values.
+ * Optional project skin preset.
  * @typedef {object} MassSettings
- * @property {'model' | 'm' | 'mm' | 'cm' | 'in' | 'ft'} [lengthUnit] Length unit for geometry and local thickness. Defaults to model.
- * @property {'model' | 'kg' | 'g' | 'lbm'} [massUnit] Unit for masses and local densities. Defaults to model.
  * @property {string} [material] Descriptive name of the optional mass preset, independent of display material.
  * @property {number} [shellThickness] Preset in model lengths. Zero (default) means unset.
  * @jsonConstraint shellThickness {"minimum":0}
- * @property {number} [density] Preset density in kg/m³ with declared units, otherwise model mass per cubic model length. Defaults to zero.
+ * @property {number} [density] Preset density in mass per cubic model length. Defaults to zero.
  * @jsonConstraint density {"minimum":0}
  */
 
@@ -79,7 +77,7 @@
  * Component mass inputs and cached geometry measurements. The six local inertia entries
  * are used only in specified mode. Off-diagonal values are signed tensor entries.
  * @typedef {object} MassProps
- * @property {'auto' | 'solid' | 'shell' | 'specified' | 'excluded'} [construction] Recommended by geometry by default. Specified uses pointMass and the local centroidal tensor alone.
+ * @property {'auto' | 'solid' | 'shell' | 'specified' | 'excluded'} [construction] Auto follows the design. Solid and shell are legacy input values migrated on load. Specified uses pointMass and the local centroidal tensor alone.
  * @property {'density' | 'area' | 'assigned'} [massSource] Distributed mass from density (default), mass per area or assigned mass.
  * @property {number} [assignedMass] Total distributed mass over all copies, excluding the point. Defaults to zero.
  * @jsonConstraint assignedMass {"minimum":0}
@@ -138,6 +136,8 @@
 
 /**
  * @typedef {object} GeometryRender
+ * @property {boolean} [booleanInput] Exclude construction inputs from assembly mass and exports even when shown.
+ * @property {string} [booleanError] Transient evaluation failure. Visible failed results block mesh export.
  * @property {THREE.Group} group
  * @property {THREE.Group} pivot
  * @property {THREE.Mesh} mesh
@@ -524,7 +524,7 @@
  */
 
 /**
- * Display units for mass in the human editor.
+ * Mass scales supported by legacy anthropometric records.
  * @typedef {'g' | 'kg' | 'tonne' | 'lbm' | 'slug' | 'lbfsec2in'} HumanMassUnit
  */
 
@@ -541,8 +541,8 @@
 /**
  * Human body dimensions, demographic inputs, and mass settings.
  * @typedef {object} HumanAnthropometricParams
- * @property {HumanLengthUnit} lengthUnit Unit selected by the Human length controls.
- * @property {HumanMassUnit} massUnit Unit selected by the Human mass controls.
+ * @property {HumanLengthUnit} [lengthUnit] Stature scale in legacy human records. Defaults to m.
+ * @property {HumanMassUnit} [massUnit] Body mass scale in legacy human records. Defaults to kg.
  * @property {HumanGender} gender Anthropometric dataset selection.
  * @property {number} stature Standing height in the selected lengthUnit. The editor clamps it to the equivalent of 1500 to 2000 mm.
  * @property {number} staturePct Stature percentile as a fraction. The editor clamps it to 0.05 to 0.95.
@@ -943,6 +943,16 @@
  */
 
 /**
+ * Mesh operation on ordered geometry tree children. The first child is the
+ * target and the second is the tool. Cap and thicken use only the target.
+ * @typedef {object} BooleanParams
+ * @property {'union' | 'subtract' | 'intersect' | 'trim' | 'trimInside' | 'cap' | 'thicken'} operation Solid combination, surface trimming, boundary closure or wall creation.
+ * @property {number} thickness Physical wall width in model length units, centered on the source surface. Must be positive for thicken and zero otherwise.
+ * @jsonConstraint thickness {"minimum":0}
+ * @property {boolean} suppressed Pass only the first input through, retaining all source parameters.
+ */
+
+/**
  * Propeller layout, radial distributions, blade sections, and folding.
  * @typedef {object} PropGeometryData
  * @property {PropDesignParams} design Propeller disk and blade layout settings.
@@ -957,7 +967,9 @@
  * @property {GeometryType} [type] Optional explicit kind. When present it must match the corresponding tree node.
  * @property {XFormParams} [xform] Optional full component transformation. Omitting it uses the geometry type’s placement defaults.
  * @property {GeometryAppearance} [appearance] Optional component colors and shading. Omitting it uses the default material.
+ * @property {'solid' | 'shell'} [surfaceType] Optional design for closed geometry. Shell uses the skin thickness in massProps without adding triangles. Native wing and fuselage end caps remain in their own design settings. Open sheets always use a skin.
  * @property {MassProps} [massProps] Optional component mass and geometry measurements.
+ * @property {BooleanParams} [boolean] Construction history for a Boolean result. Only the result contributes to the model. The original components remain editable as ordered children.
  * @property {WingGeometryData} [wing] Parameters for a wing node.
  * @property {FuselageGeometryData} [fuselage] Parameters for a fuselage node.
  * @property {RocketBodyGeometryData} [rocketBody] Parameters for a rocket-body node.
@@ -984,7 +996,7 @@
  * @property {GeometryState} tree Hierarchy and editor metadata for the project.
  * @property {Record<string, WvspGeometryData>} geometries Component parameter records keyed by the matching tree-node ID.
  * @property {DisplayMode} [displayMode] Overall drawing mode used when a tree node and its ancestors inherit.
- * @property {MassSettings} [massSettings] Project units and optional skin preset.
+ * @property {MassSettings} [massSettings] Optional skin preset.
  * @property {number} [exportScale] Output coordinate units represented by one model length unit in mesh exports and physical-property reports.
  * @jsonConstraint exportScale {"exclusiveMinimum":0}
  */

@@ -67,6 +67,7 @@ class WEBVSP_IO_PANEL {
    * @param {ReturnType<CreateScene>} scene
    * @param {TreeApi} treeApi
    * @param {(root: GeometryNode) => GeometryNode[]} collectGeometryNodes
+   * @param {import('./notifications.js').WEBVSP_NOTIFICATIONS} notifications Shared message history.
    * @param {ReturnType<typeof createHistoryManager> | null} [history]
    * @param {object} [fileApi=window.webvsp?.file]
    * @returns {void}
@@ -76,6 +77,7 @@ class WEBVSP_IO_PANEL {
     scene,
     treeApi,
     collectGeometryNodes,
+    notifications,
     history,
     fileApi = window.webvsp?.file
   ) {
@@ -247,7 +249,7 @@ class WEBVSP_IO_PANEL {
       const payload = mergeGeometries([stlGeometry]);
       stlGeometry.dispose();
       if(!payload) {
-        window.alert('Failed to import STL.');
+        notifications.add('io.importStl', 'notice.import', 'error');
         return;
       }
       registerExternalGeometry(payload, 'stl', file.name ?? null);
@@ -271,7 +273,7 @@ class WEBVSP_IO_PANEL {
       const payload = mergeGeometries(geometries);
       geometries.forEach((geometry) => geometry.dispose());
       if(!payload) {
-        window.alert('Failed to import GLB.');
+        notifications.add('io.importGlb', 'notice.import', 'error');
         return;
       }
       registerExternalGeometry(payload, 'glb', file.name ?? null);
@@ -299,7 +301,7 @@ class WEBVSP_IO_PANEL {
     const applyWvspText = (text) => {
       const parsed = JSON.parse(text);
       if(!parsed || parsed.version !== 1) {
-        window.alert('Unsupported .wvsp file version.');
+        notifications.add('io.load', 'notice.version', 'error');
         return false;
       }
       geometry.applyWvspData(parsed, treeApi, collectGeometryNodes);
@@ -349,14 +351,14 @@ class WEBVSP_IO_PANEL {
         return;
       }
       if(!file) {
-        window.alert('Failed to load .wvsp file.');
+        notifications.add('io.load', 'notice.load', 'error');
         return;
       }
       try {
         await applyWvspFile(file);
       } catch(err) {
         console.error(err);
-        window.alert('Failed to load .wvsp file.');
+        notifications.add('io.load', 'notice.load', 'error');
       }
     });
 
@@ -367,7 +369,7 @@ class WEBVSP_IO_PANEL {
         if(fileApi) {
           const result = await fileApi.saveWvsp(payload);
           if(result?.error) {
-            window.alert('Failed to save .wvsp file.');
+            notifications.add('io.save', 'notice.save', 'error');
             return;
           }
         } else {
@@ -377,7 +379,7 @@ class WEBVSP_IO_PANEL {
         clearSessionSnapshot();
       } catch(err) {
         console.error(err);
-        window.alert('Failed to save .wvsp file.');
+        notifications.add('io.save', 'notice.save', 'error');
       }
     });
 
@@ -389,7 +391,7 @@ class WEBVSP_IO_PANEL {
             return;
           }
           if(result.error) {
-            window.alert('Failed to load .wvsp file.');
+            notifications.add('io.load', 'notice.load', 'error');
             return;
           }
           if(!result.data) {
@@ -405,7 +407,7 @@ class WEBVSP_IO_PANEL {
         await applyWvspFile(file);
       } catch(err) {
         console.error(err);
-        window.alert('Failed to load .wvsp file.');
+        notifications.add('io.load', 'notice.load', 'error');
       }
     });
 
@@ -417,20 +419,20 @@ class WEBVSP_IO_PANEL {
         }
         const data = scene.exportStlBinary(exportScale);
         if(!data) {
-          window.alert('Failed to export STL.');
+          notifications.add('io.exportStl', 'notice.export', 'error');
           return;
         }
         if(fileApi) {
           const result = await fileApi.exportStl(data);
           if(result?.error) {
-            window.alert('Failed to export STL.');
+            notifications.add('io.exportStl', 'notice.export', 'error');
           }
         } else {
           downloadBlob(data, 'model.stl', 'application/sla');
         }
       } catch(err) {
         console.error(err);
-        window.alert('Failed to export STL.');
+        notifications.add('io.exportStl', 'notice.export', 'error');
       }
     });
 
@@ -442,20 +444,20 @@ class WEBVSP_IO_PANEL {
         }
         const data = await scene.exportGlb(exportScale);
         if(!data) {
-          window.alert('Failed to export GLB.');
+          notifications.add('io.exportGlb', 'notice.export', 'error');
           return;
         }
         if(fileApi) {
           const response = await fileApi.exportGlb(data);
           if(response?.error) {
-            window.alert('Failed to export GLB.');
+            notifications.add('io.exportGlb', 'notice.export', 'error');
           }
         } else {
           downloadBlob(data, 'model.glb', 'model/gltf-binary');
         }
       } catch(err) {
         console.error(err);
-        window.alert('Failed to export GLB.');
+        notifications.add('io.exportGlb', 'notice.export', 'error');
       }
     });
 
@@ -468,7 +470,7 @@ class WEBVSP_IO_PANEL {
         await importStlFile(file);
       } catch(err) {
         console.error(err);
-        window.alert('Failed to import STL.');
+        notifications.add('io.importStl', 'notice.import', 'error');
       } finally {
         importStlInput.value = '';
       }
@@ -483,7 +485,7 @@ class WEBVSP_IO_PANEL {
         await importGlbFile(file);
       } catch(err) {
         console.error(err);
-        window.alert('Failed to import GLB.');
+        notifications.add('io.importGlb', 'notice.import', 'error');
       } finally {
         importGlbInput.value = '';
       }

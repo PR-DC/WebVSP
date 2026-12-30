@@ -395,7 +395,7 @@ export const geometryTests = [
   ['The geometry selector exposes every component', async (gui) => {
     await gui.panel('geom');
     const types = [...gui.control('#add-geometry-type').options].map(({ value }) => value);
-    gui.equal(types.join(','), 'wing,fuselage,rocket-body,primitive,pod,duct,prop,bor,human,image', 'Addable components');
+    gui.equal(types.join(','), 'wing,fuselage,rocket-body,primitive,pod,duct,prop,bor,human,image,point-mass', 'Addable components');
     gui.choose('#add-geometry-type', 'primitive');
     const shapes = [...gui.control('#add-primitive-shape').options].map(({ value }) => value);
     gui.equal(shapes.join(','), 'box,sphere,cylinder,cone,disk,plane,ellipsoid', 'Primitive shapes');
@@ -590,7 +590,7 @@ export const geometryTests = [
   }],
   ['Small wing dimensions retain a pointed tip and uniform scale', async (gui) => {
     const { id } = await gui.add('wing');
-    gui.tab('plan');
+    gui.tab('design');
     gui.enter('#plan-span', 0.003);
     gui.enter('#plan-root-chord', 0.002);
     gui.enter('#plan-tip-chord', 0);
@@ -612,7 +612,7 @@ export const geometryTests = [
     const { id: fuselage } = await gui.add('fuselage');
     gui.tab('design');
     gui.enter('#design-length', 0.004);
-    gui.choose('#fuselage-surface-type', 'thin');
+    gui.choose('#design-surface-type', 'thin');
     gui.tab('xsec');
     for(const index of [2, 3, 4]) {
       gui.enter('#xsec-index', index);
@@ -747,7 +747,7 @@ export const geometryTests = [
       }
     }
     gui.tab('design');
-    gui.choose('#fuselage-surface-type', 'solid');
+    gui.choose('#design-surface-type', 'solid');
     await gui.validMesh(id);
     const { total } = gui.app.commands.analyzeMassProperties({});
     const length = gui.app.geometry.getFuselageDesignParams(id).length;

@@ -163,6 +163,11 @@ await mkdir(postprocessingDir, { recursive: true });
 await mkdir(shadersDir, { recursive: true });
 await mkdir(utilsDir, { recursive: true });
 await mkdir(vendorDir, { recursive: true });
+const manifoldDir = path.join(vendorDir, 'manifold');
+await mkdir(manifoldDir, { recursive: true });
+for(const file of ['manifold.js', 'manifold.wasm', 'LICENSE']) {
+  await copyFile(path.join(projectRoot, 'node_modules', 'manifold-3d', file), path.join(manifoldDir, file));
+}
 await mkdir(destIconDir, { recursive: true });
 await mkdir(destImgDir, { recursive: true });
 await mkdir(exportersDir, { recursive: true });

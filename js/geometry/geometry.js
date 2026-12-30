@@ -20,6 +20,8 @@
 
 /** @typedef {typeof import('../scene/scene.js').createScene} CreateScene */
 import { WEBVSP_CONTROL_SURFACES } from './geometry-control-surface-editor.js';
+import { WEBVSP_SURFACE_TYPE } from './surface-type.js';
+import { WEBVSP_BOOLEANS } from './geometry-booleans.js';
 import { createGeometryState } from './geometry-state.js';
 import { createGeometryMesh } from './geometry-mesh-update.js';
 import { createGeometrySerialization } from './geometry-serialization.js';
@@ -67,6 +69,7 @@ class WEBVSP_GEOMETRY_FACTORY {
     const stateApi = createGeometryState(state, scene);
     const controlSurfaces = new WEBVSP_CONTROL_SURFACES(state, (id) => updateGeometryMesh(id));
     const meshApi = createGeometryMesh(state, scene, {
+      onGeometryChanged: (id) => booleans.changed(id),
       getWingSectionState: stateApi.getWingSectionState,
       getWingAirfoilsState: stateApi.getWingAirfoilsState,
       getWingControlSurfaceState: controlSurfaces.get.bind(controlSurfaces),
@@ -83,6 +86,12 @@ class WEBVSP_GEOMETRY_FACTORY {
       getPropMoreParams: stateApi.getPropMoreParams
     });
 
+    const booleans = new WEBVSP_BOOLEANS(state, scene, meshApi);
+    const clearAllGeometry = () => {
+      booleans.clear();
+      stateApi.clearAllGeometry();
+    };
+
     /**
      * @typedef {object} MeshUpdateHandler
      * @property {GeometryType} type
@@ -94,6 +103,11 @@ class WEBVSP_GEOMETRY_FACTORY {
      * @type {MeshUpdateHandler[]}
      */
     const meshUpdateHandlers = [
+      {
+        type: 'boolean',
+        hasData: (entry) => !!entry.boolean,
+        update: (id) => booleans.rebuild(id)
+      },
       {
         type: 'wing',
         hasData: (entry) => !!entry.wing?.plan,
@@ -385,7 +399,8 @@ class WEBVSP_GEOMETRY_FACTORY {
     };
 
     const serializationApi = createGeometrySerialization(state, scene, {
-      clearAllGeometry: stateApi.clearAllGeometry,
+      booleans,
+      clearAllGeometry,
       updateGeometryMesh,
       applyXformToRender: meshApi.applyXformToRender,
       normalizeWingAirfoilsState: stateApi.normalizeWingAirfoilsState,
@@ -487,6 +502,21 @@ class WEBVSP_GEOMETRY_FACTORY {
       updateGeometryMesh,
       getAppearance: stateApi.getAppearance,
       normalizeAppearanceState: stateApi.normalizeAppearanceState,
+
+      /**
+       * Rebuilds end caps only for generators whose shape depends on the
+       * surface type. Analytical changes use the current mesh immediately.
+       * @param {string} id Component ID.
+       * @param {'solid'|'shell'|'thin'} surface Design choice.
+       * @returns {void}
+       */
+      setSurfaceType: (id, surface) => {
+        const entry = state.geometryById.get(id);
+        if(!entry) return;
+        WEBVSP_SURFACE_TYPE.set(entry, surface);
+        if(entry.wing || entry.fuselage) updateGeometryMesh(id);
+        else meshApi.refreshMass(id);
+      },
       refreshMass: meshApi.refreshMass,
       getMassProps: stateApi.getMassProps,
       normalizeMassProps: stateApi.normalizeMassProps,
@@ -495,10 +525,14 @@ class WEBVSP_GEOMETRY_FACTORY {
       insertWingAirfoil: stateApi.insertWingAirfoil,
       removeWingAirfoil: stateApi.removeWingAirfoil,
       applyXformToRender: meshApi.applyXformToRender,
-      removeGeometry: stateApi.removeGeometry,
+      removeGeometry: (id) => {
+        booleans.release(id);
+        stateApi.removeGeometry(id);
+      },
       resetGeometryParams: stateApi.resetGeometryParams,
       getDefaultDesignParams: stateApi.getDefaultDesignParams,
-      clearAllGeometry: stateApi.clearAllGeometry,
+      booleans,
+      clearAllGeometry,
       getExportScale,
       setExportScale,
       buildWvspData: serializationApi.buildWvspData,

@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { WEBVSP_SURFACE_TYPE } from './surface-type.js';
 
 /**
  * @typedef {object} PhysicalComponent
@@ -17,7 +18,7 @@ import * as THREE from 'three';
 
 /**
  * @typedef {object} MassAnalysisOptions
- * @property {import('../types.js').MassSettings} [project] Declared units and optional preset.
+ * @property {import('../types.js').MassSettings} [project] Optional skin preset.
  * @property {number} [scale] Positive output lengths per model length. Defaults to one.
  * @property {number | null} [targetMass] Positive total mass for uniform closed-solid calibration.
  * @property {string[] | null} [componentIds] Selected tree IDs. Omit for the complete scope.
@@ -576,22 +577,10 @@ export class WEBVSP_MASS_PROPERTIES {
   }
 
   /**
-   * Converts an explicitly configured SI density to project mass per cubic
-   * length. Until both units are declared the preset uses model units.
-   * @param {import('../types.js').MassSettings} project Project settings.
-   * @returns {number} Density in model units.
-   */
-  static presetDensity(project) {
-    const conversion = metres[project.lengthUnit] && kg[project.massUnit]
-      ? metres[project.lengthUnit] ** 3 / kg[project.massUnit] : 1;
-    return (project.density ?? 0) * conversion;
-  }
-
-  /**
    * Selects a physical model, retaining explicit walls and keeping actuator
    * disks out of blade measurements. Empty or ambiguous shapes remain partial.
    * @param {PhysicalComponent} item Component metadata and physical mesh instances.
-   * @param {import('../types.js').MassSettings} project Project units and optional preset.
+   * @param {import('../types.js').MassSettings} project Optional skin preset.
    * @param {number} scale Output lengths per model length.
    * @returns {object} Resolved inputs, measures and actionable issue codes.
    */
@@ -605,10 +594,8 @@ export class WEBVSP_MASS_PROPERTIES {
     const open = body.some((raw) => raw.boundaryEdges);
     const issues = new Set();
     const requested = props.construction ?? (props.shell ? 'shell' : 'auto');
-    const recommended = type === 'prop' && entry.prop?.design?.propMode === 'disk' ? 'excluded'
-      : ['plane', 'disk', 'prop'].includes(type) || (type === 'wing' && !entry.wing?.plan?.solid)
-        || entry.fuselage?.design?.surfaceType === 'open' || (open && ['external', 'bor'].includes(type))
-        ? 'shell' : 'solid';
+    const design = WEBVSP_SURFACE_TYPE.resolve({ ...entry, type }, open);
+    const recommended = design === 'thin' ? 'solid' : design;
     let mode = requested === 'auto' ? recommended : requested;
     const distributed = mode !== 'excluded' && mode !== 'specified';
     if(distributed && wall) {
@@ -628,8 +615,8 @@ export class WEBVSP_MASS_PROPERTIES {
     const human = requested === 'auto' && anthro?.autoDensity && props.massSource !== 'assigned';
     const source = human ? 'assigned' : props.massSource ?? (props.shell ? 'area' : 'density');
     const areal = source === 'area';
-    const assigned = human ? anthro.mass * kg[anthro.massUnit] / (kg[project.massUnit] || 1) : props.assignedMass;
-    const density = preset ? WEBVSP_MASS_PROPERTIES.presetDensity(project) : props.density ?? 0;
+    const assigned = human ? anthro.mass * kg[anthro.massUnit ?? 'kg'] : props.assignedMass;
+    const density = preset ? project.density ?? 0 : props.density ?? 0;
     if(distributed && areal && !shell) {
       issues.add('source');
     }
@@ -670,7 +657,7 @@ export class WEBVSP_MASS_PROPERTIES {
       } else if(distributed && !raw.volume) {
         issues.add('closure');
       }
-      if(distributed && (!raw.triangles || (type === 'external' && requested === 'auto'
+      if(distributed && (!raw.triangles || (type === 'external' && !entry.surfaceType && requested === 'auto'
         && (raw.mixed || raw.nonManifoldEdges || raw.orientationErrors || raw.regions > 1)))) {
         issues.add('review');
       }
@@ -753,7 +740,7 @@ export class WEBVSP_MASS_PROPERTIES {
   /**
    * Evaluates the requested scope in common model axes.
    * @param {PhysicalComponent[]} items Components with local geometry and instance matrices.
-   * @param {MassAnalysisOptions} options Project units, output scale, scope and optional target mass.
+   * @param {MassAnalysisOptions} options Output scale, scope and optional target mass.
    * @returns {object} Mass, centroid, inertia tensor and diagnostics by component and for the assembly.
    */
   static analyze(items, options = {}) {
@@ -783,12 +770,8 @@ export class WEBVSP_MASS_PROPERTIES {
       total.mass = targetMass;
       total.density = uniformDensity;
     }
-    const length = scale === 1 ? project.lengthUnit ?? 'model' : 'output-unit';
-    const mass = project.massUnit ?? 'model';
     return {
       schema: 'webvsp-physical-properties-1',
-      units: { length, mass, area: length + '^2', volume: length + '^3',
-        density: mass + '/' + length + '^3', inertia: mass + '*' + length + '^2' },
       scaleOutputUnitsPerModelUnit: scale,
       selection: options.componentIds?.length ? options.componentIds : options.includeHidden ? 'all-components' : 'all-visible-components',
       densityAssignment: targetMass === null
@@ -799,7 +782,6 @@ export class WEBVSP_MASS_PROPERTIES {
   }
 }
 
-const metres = { m: 1, cm: 0.01, mm: 0.001, in: 0.0254, ft: 0.3048 };
 const kg = { kg: 1, g: 0.001, lbm: 0.45359237, tonne: 1000, slug: 14.593903, lbfsec2in: 175.126835 };
 const entries = [['xx', 0, 0], ['yy', 1, 1], ['zz', 2, 2], ['xy', 0, 1], ['xz', 0, 2], ['yz', 1, 2]];
 const shellRule = [

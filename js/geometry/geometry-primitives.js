@@ -86,6 +86,11 @@ class WEBVSP_GEOMETRY_PRIMITIVES {
       ellipsoid: { aRadius: length / 2, bRadius: diameter / 2, cRadius: height / 2 }
     };
     delete entry[from];
+    // Switching between a sheet and a volume starts with the new shape's native construction.
+    if(['plane', 'disk'].includes(shape) || ['plane', 'disk'].includes(from)) {
+      delete entry.surfaceType;
+      if(entry.massProps?.massSource === 'area') entry.massProps.massSource = 'density';
+    }
     entry.type = shape;
     entry[shape] = { design: next[shape] };
     return true;

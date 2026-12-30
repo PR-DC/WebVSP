@@ -5,6 +5,8 @@
  */
 
 import { WEBVSP_GUI } from './gui.js';
+import { helpTests } from './help-tests.js';
+import { booleanTests } from './boolean-tests.js';
 import { solverTests } from './solver-tests.js';
 import { appearanceTests } from './appearance-tests.js';
 import { builderTests } from './builder-tests.js';
@@ -49,8 +51,20 @@ export class WEBVSP_GUI_TESTER {
         this.gui[key].add(value);
       }
     }
+    // Catch controls that exist only during a workflow, including dynamically
+    // inserted curve points, color pickers and skinning constraints.
+    const undocumented = new Set(this.app.ui.help.check().missing);
+    const observer = new MutationObserver((changes) => {
+      for(const change of changes) {
+        for(const element of change.addedNodes) {
+          if(element.nodeType !== Node.ELEMENT_NODE || !element.isConnected) continue;
+          for(const selector of this.app.ui.help.check(element).missing) undocumented.add(selector);
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
     const filter = this.app.bridge.test.filter?.trim().toLowerCase();
-    const cases = [...solverTests, ...geometryTests, ...builderTests, ...profileTests, ...curveTests, ...propellerTests, ...skinningTests,
+    const cases = [...helpTests, ...solverTests, ...geometryTests, ...builderTests, ...booleanTests, ...profileTests, ...curveTests, ...propellerTests, ...skinningTests,
       ...shapeTests, ...editorTests, ...appearanceTests, ...fileTests, ...restoreTests]
       .filter(([label]) => !filter || label.toLowerCase().includes(filter));
     const start = resume ? cases.findIndex(([name]) => name === resume.name) : 0;
@@ -68,6 +82,8 @@ export class WEBVSP_GUI_TESTER {
           }
         }
         const result = await execute(this.gui, continuing ? resume.stage : null);
+        await Promise.resolve();
+        this.gui.ok(!undocumented.size, 'Missing control help ' + [...undocumented].join(', '));
         if(result?.reload) {
           sessionStorage.setItem(resumeKey, JSON.stringify({
             name, started, tests, stage: result.reload,
@@ -82,11 +98,13 @@ export class WEBVSP_GUI_TESTER {
         await this.gui.clear();
         tests.push({ name, passed: true, durationMs: Date.now() - started });
       } catch(error) {
+        undocumented.clear();
         console.warn('WebVSP GUI test failed', name, error.stack);
         tests.push({ name, passed: false, error: String(error), durationMs: Date.now() - started });
       }
     }
 
+    observer.disconnect();
     const closeName = 'Desktop window Close button closes the native window';
     const closeThroughGui = !filter || closeName.toLowerCase().includes(filter);
     if(closeThroughGui) {

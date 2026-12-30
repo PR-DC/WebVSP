@@ -32,13 +32,15 @@ import {
  * @property {string} label User-facing name displayed in the geometry browser.
  * @property {GeometryType} type Geometry kind that determines the matching parameter block.
  * @property {boolean} visible Whether the component is drawn in the viewport.
+ * @property {boolean} [visibleBeforeBoolean] Previous visibility to restore when a Boolean releases this input. Newly linked inputs start hidden and can be shown independently.
  * @property {DisplayModeSetting} [displayMode] Node override or inherit. Omission is treated as inherit.
- * @property {GeometryNode[]} children Child nodes in the saved order.
+ * @property {GeometryNode[]} children Child nodes in the saved order. For Boolean components the first child is the target and the optional second child is the tool.
  */
 
 /**
  * @typedef {object} GeometryBrowserOptions
- * @property {(node: GeometryNode) => void} [onAddGeometry]
+ * @property {import('../geometry/geometry-booleans.js').WEBVSP_BOOLEANS} booleans Operation evaluator.
+ * @property {(node: GeometryNode, pointMass?: boolean) => void} [onAddGeometry]
  * @property {(node: GeometryNode, shape: GeometryType) => boolean} [onChangePrimitive] Updates the design and mesh before the tree changes.
  * @property {(node: GeometryNode) => void} [onSelect]
  * @property {(node: GeometryNode) => void} [onDelete]
@@ -58,6 +60,7 @@ import {
 /**
  * @typedef {object} GeometryBrowser
  * @property {(type: GeometryType, parentId?: string, label?: string) => GeometryNode | null} addGeometry
+ * @property {(ids:string[], recipe:import('../types.js').BooleanParams & {density?: number}, id?:string) => GeometryNode} setBoolean Creates or edits an ordered construction.
  * @property {(id: string, shape: GeometryType) => boolean} setPrimitiveShape
  * @property {(id: string) => GeometryNode | null} removeGeometry
  * @property {(id: string, label: string) => GeometryNode | null} renameGeometry
@@ -247,7 +250,13 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
       return null;
     }
     const parent = findNode(state.root, parentId) ?? state.root;
-    const nextIndex = state.nextIndexByType[type] ?? 1;
+    if(parent.type === 'boolean') {
+      return null;
+    }
+    let nextIndex = state.nextIndexByType[type] ?? 1;
+    while(findNode(state.root, type + '-' + nextIndex)) {
+      nextIndex += 1;
+    }
 
     /**
      * @type {GeometryNode}
@@ -300,7 +309,11 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
       return;
     }
     const node = findNode(state.root, id);
-    parent.children = parent.children.filter((child) => child.id !== id);
+    if(parent.type === 'boolean') {
+      return;
+    }
+    // Removing an operation releases its sources and preserves every nested recipe.
+    parent.children.splice(parent.children.indexOf(node), 1, ...(node.type === 'boolean' ? node.children : []));
     state.selectedId = 'root';
     return node;
   }
@@ -331,7 +344,8 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
      */
     const apply = (node) => {
       node.visible = visible;
-      node.children.forEach(apply);
+      // Show the assembled model without also exposing its source geometry.
+      if(node.type !== 'boolean' || !visible) node.children.forEach(apply);
     };
     apply(state.root);
   }
@@ -349,7 +363,7 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
      * @param {GeometryNode} node
      * @param {HTMLElement} parentEl
      */
-    const renderNode = (node, parentEl) => {
+    const renderNode = (node, parentEl, input = false) => {
       const item = document.createElement('li');
       item.dataset.id = node.id;
       item.className = 'tree-item';
@@ -369,23 +383,7 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
         const nextVisible = !node.visible;
         if(node.type === 'vehicle') {
           setRootVisibility(nextVisible);
-
-          /**
-           * @type {GeometryNode[]}
-           */
-          const toToggle = [];
-
-          /**
-           * @param {GeometryNode} current
-           */
-          const walk = (current) => {
-            if(current.type !== 'vehicle') {
-              toToggle.push(current);
-            }
-            current.children.forEach(walk);
-          };
-          walk(node);
-          toToggle.forEach((child) => options.onToggleVisibility?.(child, nextVisible));
+          getGeometryNodes().forEach((child) => options.onToggleVisibility?.(child, child.visible));
         } else {
           node.visible = nextVisible;
           options.onToggleVisibility?.(node, nextVisible);
@@ -399,6 +397,11 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
       label.className = 'tree-label';
       label.textContent = node.label;
       item.appendChild(label);
+      const failure = options.booleans?.errors.get(node.id);
+      if(failure) {
+        label.title = t('boolean.' + failure);
+        label.classList.add('invalid');
+      }
 
       item.addEventListener('click', () => {
         state.selectedId = node.id;
@@ -412,6 +415,7 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
         state.selectedId = node.id;
         renderTree(container, options);
         options.onSelect?.(node);
+        document.getElementById('menu-delete').disabled = input;
         showMenu(event.clientX, event.clientY);
       });
 
@@ -422,7 +426,7 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
         list.className = 'tree-list';
         parentEl.appendChild(list);
         for(const child of node.children) {
-          renderNode(child, list);
+          renderNode(child, list, node.type === 'boolean');
         }
       }
     };
@@ -489,10 +493,11 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
   /**
    * Sets the geometry state.
    * @param {GeometryState} next
+   * @param {Record<string,import('../types.js').WvspGeometryData>} [geometries] Saved parameters for legacy operation names.
    * @returns {void}
    */
-  static setGeometryState(next) {
-    state.root = next.root;
+  static setGeometryState(next, geometries = {}) {
+    state.root = structuredClone(next.root);
     state.nextIndexByType = createNextIndexByType(next.nextIndexByType);
 
     /**
@@ -504,6 +509,21 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
       }
       if(!node.displayMode) {
         node.displayMode = 'inherit';
+      }
+      if(node.type === 'boolean') {
+        const recipe = geometries[node.id]?.boolean;
+        const index = Number(node.id.split('-').at(-1));
+        if(recipe && node.label === buildGeometryLabel('boolean', index)) {
+          node.label = t('boolean.' + recipe.operation) + ' ' + index;
+        }
+        // Older trees saved the pre-operation state in visible and forced
+        // all input meshes off. Keep the same initial view on first load.
+        for(const child of node.children) {
+          if(child.visibleBeforeBoolean === undefined) {
+            child.visibleBeforeBoolean = child.visible ?? true;
+            child.visible = false;
+          }
+        }
       }
       node.children.forEach(ensureVisibility);
     };
@@ -582,20 +602,72 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
     renameOptions = options;
     renameContainer = treeEl;
 
+    const restoreInput = (input) => {
+      input.visible = input.visibleBeforeBoolean ?? true;
+      delete input.visibleBeforeBoolean;
+      options.onToggleVisibility?.(input, input.visible);
+    };
+
     /**
      * @type {GeometryBrowser}
      */
     const browser = {
       addGeometry: (type, parentId = 'root', label) => {
-        const node = addGeometry(type, parentId, label);
+        const pointMass = type === 'point-mass';
+        const node = pointMass ? addGeometry('external', parentId, label ?? t('mass.pointMass'), true)
+          : addGeometry(type, parentId, label);
         if(!node) {
           return null;
         }
-        options.onAddGeometry?.(node);
+        options.onAddGeometry?.(node, pointMass);
         options.onStateChange?.();
         if(treeEl) {
           renderTree(treeEl, options);
         }
+        return node;
+      },
+      setBoolean: (ids, { density, ...recipe }, id) => {
+        if(density !== undefined && (!Number.isFinite(density) || density < 0)) {
+          throw new RangeError('density');
+        }
+        const current = id ? getGeometryNode(id) : null;
+        const operands = ids.map(getGeometryNode);
+        // Only roots and this operation's own children can be consumed.
+        // An ancestor of the edit target would introduce a dependency cycle.
+        if((id && current?.type !== 'boolean') || operands.some((node) => !node || node.type === 'vehicle'
+          || (findParent(state.root, node.id)?.type !== 'vehicle' && !current?.children.includes(node))
+          || (id && findNode(node, id)))) {
+          throw new Error('inputs');
+        }
+        const data = options.booleans.evaluate(recipe, ids);
+        options.onStateChange?.();
+        const previous = options.booleans.settings(id)?.operation;
+        const node = current ?? addGeometry('boolean', 'root', undefined, true);
+        const suffix = Number(node.label.split(' ').at(-1));
+        if(!current || (previous !== recipe.operation && Number.isInteger(suffix) && suffix > 0
+          && node.label === t('boolean.' + previous) + ' ' + suffix)) {
+          const prefix = t('boolean.' + recipe.operation) + ' ';
+          const names = new Set(getGeometryNodes().map((item) => item.label));
+          let index = 1;
+          while(names.has(prefix + index)) index++;
+          node.label = prefix + index;
+        }
+        const released = node.children.filter((child) => !operands.includes(child));
+        released.forEach(restoreInput);
+        for(const input of operands) {
+          if(!node.children.includes(input)) {
+            input.visibleBeforeBoolean = input.visible;
+            input.visible = false;
+          }
+        }
+        state.root.children = state.root.children.filter((child) => !operands.includes(child)).concat(released);
+        node.children = operands;
+        state.selectedId = node.id;
+        options.booleans.install(node, recipe, data, density);
+        options.onRename?.(node);
+        options.onSelect?.(node);
+        renderTree(treeEl, options);
+        options.onStateChange?.();
         return node;
       },
       setPrimitiveShape: (id, shape) => {
@@ -625,6 +697,7 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
         if(!node) {
           return null;
         }
+        if(node.type === 'boolean') node.children.forEach(restoreInput);
         options.onDelete?.(node);
         options.onStateChange?.();
         if(treeEl) {
@@ -653,7 +726,7 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
         }
         if(node.type === 'vehicle') {
           setRootVisibility(visible);
-          getGeometryNodes().forEach((child) => options.onToggleVisibility?.(child, visible));
+          getGeometryNodes().forEach((child) => options.onToggleVisibility?.(child, child.visible));
         } else {
           node.visible = visible;
           options.onToggleVisibility?.(node, visible);
@@ -680,6 +753,31 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
       return browser;
     }
 
+    document.addEventListener('webvsp:boolean-status', () => renderTree(treeEl, options));
+    // Keep one tab stop for the toolbar. Arrow keys move focus without
+    // toggling the gizmo or changing the active inspector.
+    const toolbar = document.querySelector('#geom-browser .model-tools');
+    const buttons = [...toolbar.querySelectorAll('button')];
+    toolbar.addEventListener('focusin', (event) => {
+      for(const button of buttons) {
+        button.tabIndex = button === event.target ? 0 : -1;
+      }
+    });
+    toolbar.addEventListener('keydown', (event) => {
+      const index = buttons.indexOf(event.target);
+      if(index < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+      const next = {
+        ArrowRight: (index + 1) % buttons.length,
+        ArrowLeft: (index + buttons.length - 1) % buttons.length,
+        Home: 0,
+        End: buttons.length - 1
+      };
+      if(Object.hasOwn(next, event.key)) {
+        event.preventDefault();
+        buttons[next[event.key]].focus();
+      }
+    });
+
     const addTypeSelect = document.getElementById('add-geometry-type');
     const addShapeSelect = document.getElementById('add-primitive-shape');
     const designShapeSelect = document.getElementById('design-primitive-shape');
@@ -701,6 +799,9 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
       }
     };
     fillOptions(addTypeSelect, menuTypes);
+    const point = new Option(t('mass.pointMass'), 'point-mass');
+    point.dataset.i18n = 'mass.pointMass';
+    addTypeSelect.add(point);
     fillOptions(addShapeSelect, primitiveShapes);
     fillOptions(designShapeSelect, primitiveShapes);
     addTypeSelect.addEventListener('change', () => {
@@ -748,8 +849,8 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
       hideMenu();
     });
 
-    document.addEventListener('click', () => {
-      hideMenu();
+    document.addEventListener('click', (event) => {
+      if(!event.target.closest('#help-button')) hideMenu();
     });
 
     document.addEventListener('keydown', (event) => {

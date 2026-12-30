@@ -169,7 +169,7 @@ class WEBVSP_HELPERS {
   /**
    * Selects a length increment for the active unit system.
    * @param {HumanAnthropometricParams['lengthUnit']} unit
-   * @returns {1 | 0.1 | 0.01}
+   * @returns {1 | 0.1 | 0.01 | 0.001}
    */
   static getLengthStep(unit) {
     switch(unit) {
@@ -178,7 +178,7 @@ class WEBVSP_HELPERS {
       case 'cm':
         return 0.1;
       case 'm':
-        return 0.01;
+        return 0.001;
       case 'in':
         return 0.1;
       case 'ft':
@@ -489,10 +489,9 @@ class WEBVSP_HELPERS {
       }
     });
     input.addEventListener('focus', () => {
-      const value = parseNumber(input.value);
-      if(value !== null) {
-        lastValue = value;
-      }
+      // A blank field can represent mixed values across stations. In that
+      // case re-entering the previous common value must still commit it.
+      lastValue = parseNumber(input.value);
     });
     input.addEventListener('blur', commit);
     input.addEventListener('keydown', (event) => {

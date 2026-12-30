@@ -156,7 +156,7 @@ class WEBVSP_INPUT_CONTEXT_MENU {
       hide();
     });
     document.addEventListener('pointerdown', (event) => {
-      if(!menu.contains(event.target)) hide();
+      if(!menu.contains(event.target) && !event.target.closest('#help-button')) hide();
     });
     document.addEventListener('keydown', (event) => {
       if(event.key === 'Escape') hide();

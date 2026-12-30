@@ -7,12 +7,13 @@ import { t } from '../i18n.js';
 import { WEBVSP_MASS_PANEL } from './mass-panel.js';
 import { WEBVSP_MASS_CSV } from '../geometry/mass-csv.js';
 import { downloadBlob } from './io-panel.js';
-import { addExternalGeometry, getGeometryNodes } from './geometry-browser-panel.js';
+import { getGeometryNodes } from './geometry-browser-panel.js';
 
 /**
  * @typedef {object} CogResult
  * @property {string} [label] Component name, omitted for combined results.
  * @property {number} mass Mass in project units.
+ * @property {boolean} complete Whether all physical inputs are available.
  * @property {number[] | null} centerOfMass World XYZ in model length units when mass is positive.
  * @property {string} [construction] Resolved component construction.
  * @property {{size: number[]}} bounds Mesh extents in model length units.
@@ -24,8 +25,8 @@ import { addExternalGeometry, getGeometryNodes } from './geometry-browser-panel.
 export class WEBVSP_COG_PANEL {
 
   /**
-   * Floating inspector above the navigation controls.
-   * @type {HTMLElement}
+   * Modeless editor for model and component mass properties.
+   * @type {HTMLDialogElement}
    */
   panel = document.getElementById('cog-panel');
 
@@ -42,14 +43,14 @@ export class WEBVSP_COG_PANEL {
   scope = document.getElementById('cog-scope');
 
   /**
-   * Empty value shows all individual centers.
-   * @type {HTMLSelectElement}
+   * Individual component to isolate. Null shows a separate center for each part.
+   * @type {string | null}
    */
-  component = document.getElementById('cog-component');
+  individualId = null;
 
   /**
-   * Component checklist for a combined center.
-   * @type {HTMLElement}
+   * Shared model and viewport picker for individual and combined centers.
+   * @type {HTMLInputElement}
    */
   selection = document.getElementById('cog-selection');
 
@@ -72,16 +73,16 @@ export class WEBVSP_COG_PANEL {
   scene;
 
   /**
-   * Last editor selection.
-   * @type {string | null}
+   * Indicates when viewport and tree picks belong to the mass inspector.
+   * @type {boolean}
    */
-  activeId = null;
+  picking = false;
 
   /**
-   * Checked IDs, or null to follow the editor selection.
+   * Picked IDs, or null to follow the editor selection.
    * @type {Set<string> | null}
    */
-  checked = null;
+  pickedIds = null;
 
   /**
    * Components in the current scope, including hidden ones.
@@ -90,17 +91,16 @@ export class WEBVSP_COG_PANEL {
   rows = [];
 
   /**
-   * Binds the inspector and reserves space below an open component editor.
+   * Binds the controls for the live mass inspector.
    * @param {import('../win-app.js').WEBVSP_APP} app Owning application.
    * @param {import('../scene/scene.js').Scene} scene Viewport scene.
    */
   constructor(app, scene) {
     this.app = app;
     this.scene = scene;
-    this.toggle.addEventListener('click', () => this.setOpen(this.panel.classList.contains('hidden')));
+    this.toggle.addEventListener('click', () => this.setOpen(!this.panel.open));
     document.getElementById('cog-close').addEventListener('click', () => this.setOpen(false));
-    document.getElementById('cog-export').addEventListener('click', () => this.exportCsv(false));
-    document.getElementById('cog-export-selection').addEventListener('click', () => this.exportCsv(true));
+    document.getElementById('cog-export').addEventListener('click', () => this.exportReport());
     document.getElementById('cog-apply').addEventListener('click', () => {
       const thickness = Number(document.getElementById('cog-thickness').value);
       if(!(thickness > 0)) return;
@@ -114,61 +114,163 @@ export class WEBVSP_COG_PANEL {
       }
       app.history.commitNow();
     });
-    document.getElementById('cog-load').addEventListener('click', () => {
-      const node = addExternalGeometry(t('mass.specified'));
-      if(!node) return;
-      app.geometry.setExternalGeometry(node.id, { format: 'stl', fileName: null, positions: [], indices: [] });
-      app.commands.setComponentMassSettings(node.id, { construction: 'specified' });
-      this.edit(node.id);
-      app.history.commitNow();
-    });
-    this.scope.addEventListener('change', () => this.refresh());
-    this.component.addEventListener('change', () => this.refresh());
-    this.selection.addEventListener('change', () => {
-      this.checked = new Set([...this.selection.querySelectorAll('input:checked')].map((input) => input.value));
+    this.scope.addEventListener('change', () => {
+      this.setPicking(false);
       this.refresh();
     });
+    this.selection.addEventListener('click', () => this.setPicking(!this.picking));
+    this.selection.addEventListener('keydown', (event) => {
+      if(event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        this.selection.click();
+      }
+    });
+    this.panel.addEventListener('pointerdown', (event) => {
+      if(!event.target.closest('.field:has(#cog-selection)')) this.setPicking(false);
+    });
+    document.getElementById('geom-tree').addEventListener('click', (event) => {
+      const row = event.target.closest('.tree-item');
+      if(row && !event.target.closest('.tree-visibility') && this.pick(row.dataset.id)) {
+        event.stopPropagation();
+      }
+    }, true);
     window.addEventListener('webvsp:language-change', () => {
-      if(!this.panel.classList.contains('hidden')) {
+      if(this.panel.open) {
         this.refresh();
       }
     });
-    new ResizeObserver(() => {
-      this.panel.parentElement.style.setProperty('--cog-height', this.panel.offsetHeight + 'px');
-    }).observe(this.panel);
   }
 
   /**
-   * Opens the component's Mass tab from an unresolved row.
+   * Opens the component editor for the missing design or mass input.
    * @param {string} id Geometry identifier.
+   * @param {string} [tab='mass'] Component editor tab.
    * @returns {void}
    */
-  edit(id) {
+  edit(id, tab = 'mass') {
     this.app.commands.selectGeometry(id);
-    this.app.edit_panel.layoutUi.tabController.activateTab('mass');
+    this.app.edit_panel.layoutUi.tabController.activateTab(tab);
   }
 
   /**
-   * Recalculates the requested scope in project units at save time.
-   * @param {boolean} selection Use only the checked components.
+   * Routes tree and viewport clicks to the current scope while the field is active.
+   * @param {boolean} active Capture tree and viewport component picks.
+   * @returns {void}
+   */
+  setPicking(active) {
+    if(this.picking === active) return;
+    this.picking = active;
+    this.panel.toggleAttribute('data-picking', active);
+    this.selection.classList.toggle('active', active);
+    this.highlight();
+  }
+
+  /**
+   * Updates temporary highlights without changing model visibility or selection.
+   * @returns {void}
+   */
+  highlight() {
+    // The unfiltered individual report includes every part but has no active pick.
+    const individual = this.scope.value === 'individual';
+    const ids = new Set(this.picking && (!individual || this.individualId) ? this.rows.map((row) => row.id) : []);
+    for(const row of document.querySelectorAll('#geom-tree .tree-item')) {
+      if(ids.has(row.dataset.id)) row.dataset.operand = 'selection';
+      else if(row.dataset.operand === 'selection') delete row.dataset.operand;
+    }
+    if(document.getElementById('boolean-dialog').open) return;
+    const color = getComputedStyle(this.selection).getPropertyValue('--operand-color').trim();
+    this.scene.setOperandHighlights(this.picking ? [...ids].map((id) => ({ id, color })) : null);
+  }
+
+  /**
+   * Toggles one physical component, including a hidden one picked in the tree.
+   * @param {string} id Picked geometry ID.
+   * @returns {boolean} Whether the inspector consumed this pick.
+   */
+  pick(id) {
+    if(!this.picking || !this.panel.open) return false;
+    const entry = this.app.state.geometryById.get(id);
+    if(!entry || entry.type === 'image' || this.app.geometry.booleans.owners.has(id)) return true;
+    if(this.scope.value === 'individual') {
+      this.individualId = this.individualId === id ? null : id;
+      this.setPicking(false);
+    } else {
+      this.pickedIds ??= new Set(this.rows.map((row) => row.id));
+      if(!this.pickedIds.delete(id)) this.pickedIds.add(id);
+    }
+    this.refresh();
+    return true;
+  }
+
+  /**
+   * Asks for the filename before download in browsers without a native save picker.
+   * @param {string} suggestedName Initial filename.
+   * @returns {Promise<string|null>} CSV or JSON destination, or null after cancel.
+   */
+  static downloadName(suggestedName) {
+    const dialog = document.getElementById('mass-save');
+    const input = document.getElementById('mass-filename');
+    const form = dialog.querySelector('form');
+    form.querySelector('[data-help="mass-save-cancel"]').onclick = () => dialog.close();
+    input.value = suggestedName;
+    input.removeAttribute('aria-invalid');
+    input.oninput = () => input.removeAttribute('aria-invalid');
+    form.onsubmit = (event) => {
+      const name = input.value.trim();
+      if(!name || /[\\/]/.test(name) || (name.includes('.') && !/^.+\.(csv|json)$/i.test(name))) {
+        event.preventDefault();
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
+      input.value = name.includes('.') ? name : name + '.csv';
+    };
+    dialog.returnValue = '';
+    dialog.showModal();
+    input.setSelectionRange(0, suggestedName.lastIndexOf('.'));
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'save' ? input.value : null), { once: true });
+    });
+  }
+
+  /**
+   * Exports the displayed scope at model scale, including any hidden components.
    * @returns {Promise<void>}
    */
-  async exportCsv(selection) {
-    if(selection && !this.rows.length) return;
+  async exportReport() {
+    if(!this.rows.length) return;
+    const subset = this.scope.value === 'selected' || (this.scope.value === 'individual' && !!this.individualId);
+    const suggestedName = subset ? 'selection.csv' : 'model.csv';
     try {
       const report = this.app.commands.analyzeMassProperties({
-        scale: 1, includeHidden: true, componentIds: selection ? this.rows.map((row) => row.id) : null
+        scale: 1, includeHidden: true, componentIds: subset ? this.rows.map((row) => row.id) : null
       });
-      const text = WEBVSP_MASS_CSV.format(report, document.getElementById('cog-comma').checked);
       if(this.app.bridge.file) {
-        const result = await this.app.bridge.file.exportCsv(new TextEncoder().encode(text).buffer);
+        const result = await this.app.bridge.file.exportMass(report);
         if(result?.error) throw new Error(result.error);
+        return;
+      }
+      if(window.showSaveFilePicker) {
+        const handle = await window.showSaveFilePicker({
+          suggestedName, excludeAcceptAllOption: true,
+          types: [
+            { description: 'CSV', accept: { 'text/csv': ['.csv'] } },
+            { description: 'JSON', accept: { 'application/json': ['.json'] } }
+          ]
+        });
+        const data = WEBVSP_MASS_CSV.serialize(report, handle.name);
+        const stream = await handle.createWritable();
+        await stream.write(data);
+        await stream.close();
       } else {
-        downloadBlob(text, selection ? 'selection.csv' : 'model.csv', 'text/csv;charset=utf-8');
+        const name = await WEBVSP_COG_PANEL.downloadName(suggestedName);
+        if(name) downloadBlob(WEBVSP_MASS_CSV.serialize(report, name), name,
+          /\.json$/i.test(name) ? 'application/json' : 'text/csv;charset=utf-8');
       }
     } catch(error) {
-      console.warn('Mass CSV export failed', error);
-      document.getElementById('cog-issues').textContent = t('mass.failed');
+      if(error.name === 'AbortError') return;
+      console.warn('Mass export failed', error);
+      this.app.ui.notifications.add('mass.title', 'mass.failed', 'error');
     }
   }
 
@@ -178,91 +280,64 @@ export class WEBVSP_COG_PANEL {
    * @returns {void}
    */
   setOpen(open) {
+    if(open === this.panel.open) return;
     this.toggle.setAttribute('aria-pressed', String(open));
-    this.panel.classList.toggle('hidden', !open);
     const cog = this.scene.modules.cog;
     if(open) {
-      this.activeId = this.app.state.activeGeometryId;
+      this.panel.show();
       cog.onChange = () => this.refresh();
       this.refresh();
     } else {
+      this.setPicking(false);
       cog.onChange = null;
       cog.setCenters([]);
-      this.checked = null;
+      this.pickedIds = null;
       this.rows = [];
-      this.component.value = '';
-      this.toggle.focus();
-    }
-  }
-
-  /**
-   * Updates choices after component or language changes without stealing focus on edits.
-   * @param {import('./geometry-browser-panel.js').GeometryNode[]} nodes Current components.
-   * @returns {void}
-   */
-  syncChoices(nodes) {
-    const activeId = this.app.state.activeGeometryId;
-    const individual = this.scope.value === 'individual';
-    this.component.hidden = !individual || !nodes.length;
-    this.selection.hidden = this.scope.value !== 'selected' || !nodes.length;
-    const labels = nodes.map((node) => node.visible ? node.label : node.label + ' (' + t('cog.hidden') + ')');
-    const options = this.component.options;
-    if(options.length !== nodes.length + 1 || nodes.some(({ id }, i) =>
-      options[i + 1].value !== id || options[i + 1].text !== labels[i])) {
-      const current = this.component.value;
-      this.component.replaceChildren(options[0]);
-      this.selection.replaceChildren();
-      nodes.forEach(({ id }, index) => {
-        this.component.add(new Option(labels[index], id));
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.value = id;
-        const label = document.createElement('label');
-        label.append(input, labels[index]);
-        this.selection.append(label);
-      });
-      this.component.value = nodes.some(({ id }) => id === current) ? current : '';
-      if(this.checked) {
-        this.checked = new Set(nodes.filter(({ id }) => this.checked.has(id)).map(({ id }) => id));
-      }
-    }
-    if(individual && this.activeId !== activeId) {
-      this.component.value = activeId ?? '';
-    }
-    this.activeId = activeId;
-    for(const input of this.selection.querySelectorAll('input')) {
-      input.checked = this.checked ? this.checked.has(input.value) : input.value === activeId;
+      this.individualId = null;
+      this.panel.close();
     }
   }
 
   /**
    * Computes in model units, independent of export scale and drawing visibility.
-   * An empty checklist must not fall back to the analysis engine's whole-model default.
+   * An empty selection must not fall back to the analysis engine's whole-model default.
    * @returns {void}
    */
   refresh() {
-    const nodes = getGeometryNodes().filter((node) => node.type !== 'image');
-    this.syncChoices(nodes);
+    const nodes = getGeometryNodes().filter((node) => node.type !== 'image' && !this.app.geometry.booleans.owners.has(node.id));
     const individual = this.scope.value === 'individual';
-    const selected = nodes.filter(({ id }) => {
-      if(this.scope.value === 'selected') {
-        return this.checked ? this.checked.has(id) : id === this.activeId;
+    const selection = this.scope.value === 'selected';
+    const ids = new Set(nodes.map((node) => node.id));
+    if(!ids.has(this.individualId)) this.individualId = null;
+    if(this.pickedIds) {
+      for(const id of this.pickedIds) {
+        if(!ids.has(id)) this.pickedIds.delete(id);
       }
-      return !individual || !this.component.value || id === this.component.value;
+    }
+    const selected = nodes.filter(({ id }) => {
+      if(selection) return this.pickedIds ? this.pickedIds.has(id) : id === this.app.state.activeGeometryId;
+      return !individual || !this.individualId || id === this.individualId;
     });
+    this.selection.closest('.field').hidden = !(individual || selection) || !nodes.length;
+    this.selection.labels[0].textContent = t(individual ? 'solver.component' : 'mass.components');
+    this.selection.placeholder = t(individual ? 'cog.all' : 'mass.pick');
+    const names = selection || (individual && this.individualId)
+      ? selected.map((node) => node.visible ? node.label : node.label + ' (' + t('cog.hidden') + ')').join(', ') : '';
+    this.selection.value = names;
+    this.selection.title = (names ? names + '\n' : '') + t(individual ? 'mass.pickOneHint' : 'mass.pickHint');
     const cog = this.scene.modules.cog;
     this.rows = [];
-    const issues = document.getElementById('cog-issues');
     const tensors = document.getElementById('cog-tensors');
-    issues.replaceChildren();
+    this.results.replaceChildren();
+    this.results.removeAttribute('title');
     tensors.replaceChildren();
-    const selection = this.scope.value === 'selected';
-    document.getElementById('cog-export').disabled = !nodes.length;
-    document.getElementById('cog-export-selection').hidden = !selection || !selected.length;
+    document.getElementById('cog-export').disabled = !selected.length;
     document.getElementById('cog-bulk').hidden = true;
-    document.getElementById('cog-inertia').hidden = !selected.length;
+    const inertia = document.getElementById('cog-inertia');
+    inertia.hidden = true;
     if(!selected.length) {
-      this.results.textContent = t(nodes.length ? 'cog.choose' : 'cog.empty');
+      if(this.picking) this.highlight();
+      this.results.title = t(nodes.length ? 'cog.choose' : 'cog.empty');
       cog.setCenters([]);
       return;
     }
@@ -272,32 +347,35 @@ export class WEBVSP_COG_PANEL {
     try {
       const report = this.scene.analyzeMassProperties({ components, includeHidden: true, project: this.app.state.massSettings });
       this.rows = report.components;
+      if(this.picking) this.highlight();
       document.getElementById('cog-bulk').hidden = !selection || !this.rows.some((row) => row.construction === 'shell');
-      if(!report.total.complete) {
-        issues.append(t('mass.partial') + ' (' + report.total.unresolved.length + ')');
-        for(const row of this.rows.filter((row) => !row.complete)) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = row.label + ' · ' + row.issues.map((issue) => t('mass.issue.' + issue)).join(' ');
-          button.addEventListener('click', () => this.edit(row.id));
-          issues.append(button);
-        }
-      }
       const results = individual ? report.components : [report.total];
       const centers = [];
-      this.results.replaceChildren();
       for(const result of results) {
         const valid = result.mass > 0 && Number.isFinite(result.mass) && result.centerOfMass.every(Number.isFinite);
         if(valid) {
           centers.push(result.centerOfMass);
+          tensors.append(WEBVSP_MASS_PANEL.tensor(result, false));
         }
-        this.showResult(result, valid);
-        tensors.append(WEBVSP_MASS_PANEL.tensor(result, this.app.state.massSettings));
+        if(valid || result.complete) this.showResult(result, valid);
       }
+      for(const row of this.rows.filter((item) => !item.complete)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'geom-button';
+        button.dataset.help = 'mass-issue';
+        button.textContent = row.label;
+        button.title = row.issues.map((issue) => t('mass.issue.' + issue)).join(' ');
+        const design = row.issues.some((issue) => ['wall', 'thickness', 'closure', 'taper', 'normals'].includes(issue));
+        button.addEventListener('click', () => this.edit(row.id, design ? 'design' : 'mass'));
+        this.results.append(button);
+      }
+      inertia.hidden = !centers.length;
       cog.setCenters(centers);
     } catch(error) {
       console.warn('CoG analysis failed', error);
-      this.results.textContent = t('cog.unavailable');
+      this.results.textContent = '—';
+      this.results.title = t('cog.unavailable');
       cog.setCenters([]);
     }
   }
@@ -317,27 +395,11 @@ export class WEBVSP_COG_PANEL {
       row.append(name);
     }
     if(valid) {
-      const values = document.createElement('div');
-      values.className = 'cog-values';
-      const numbers = [result.mass, ...result.centerOfMass];
-      // Float32 mesh coordinates leave small residuals on symmetry planes.
-      // Scale the display tolerance with the mesh so tiny models retain detail.
-      const tolerance = Math.max(...result.bounds.size) * 1e-8;
-      const { massUnit, lengthUnit } = this.app.state.massSettings;
-      const mass = massUnit && massUnit !== 'model' ? ' (' + massUnit + ')' : '';
-      const length = lengthUnit && lengthUnit !== 'model' ? ' (' + lengthUnit + ')' : '';
-      [t('field.mass') + mass, 'X' + length, 'Y' + length, 'Z' + length].forEach((label, index) => {
-        const cell = document.createElement('span');
-        const output = document.createElement('output');
-        const value = numbers[index];
-        output.value = index > 0 && Math.abs(value) < tolerance ? '0' : String(Number(value.toPrecision(7)));
-        output.title = String(numbers[index]);
-        cell.append(label, output);
-        values.append(cell);
-      });
-      row.append(values);
+      row.append(WEBVSP_MASS_PANEL.reading(t('field.mass'), result.mass, 0, !result.complete),
+        ...WEBVSP_MASS_PANEL.coordinates(result));
     } else {
-      row.append(t(result.construction === 'excluded' ? 'mass.excluded' : 'cog.noMass'));
+      row.append(result.construction === 'excluded' ? t('mass.excluded') : '0');
+      row.title = t('cog.noMass');
     }
     this.results.append(row);
   }

@@ -76,8 +76,7 @@ export const appearanceTests = [
     const disk = await gui.add('disk');
     gui.tab('design');
     gui.enter('#design-disk-diameter', 2);
-    gui.tab('mass');
-    gui.enter('#mass-thickness', 0.125);
+    gui.enter('#design-thickness', 0.125);
     const cylinder = await gui.add('cylinder');
     gui.tab('design');
     gui.enter('#design-cylinder-diameter', 2);
@@ -92,8 +91,7 @@ export const appearanceTests = [
     gui.tab('design');
     gui.enter('#design-plane-width', 2);
     gui.enter('#design-plane-height', 1);
-    gui.tab('mass');
-    gui.enter('#mass-thickness', 0.125);
+    gui.enter('#design-thickness', 0.125);
     const first = row(id);
     match(first, row(box.id));
     gui.tab('xform');
@@ -124,6 +122,47 @@ export const appearanceTests = [
     commands.setComponentMassSettings(id, { massSource: 'assigned', assignedMass: 8 });
     gui.closeTo(row(id).mass, 8, 'Assignment shared across mirrored copies');
   }],
+  ['CoG export uses the requested extension and allows cancellation', async (gui) => {
+    const { id } = await gui.add('box');
+    gui.click('#cog-toggle');
+    gui.choose('#cog-scope', 'individual');
+    gui.click('#cog-selection');
+    gui.click(gui.row(id));
+    const { bridge } = gui.app;
+    const file = bridge.file;
+    const picker = window.showSaveFilePicker;
+    try {
+      // Exercise both browser save paths through the renderer's file boundary.
+      bridge.file = null;
+      window.showSaveFilePicker = undefined;
+      gui.click('#cog-export');
+      gui.enter('#mass-filename', 'results.txt');
+      gui.click('#mass-save button[value="save"]');
+      gui.equal(gui.control('#mass-filename').getAttribute('aria-invalid'), 'true', 'Reject unsupported extension');
+      gui.click('#mass-save [data-help="mass-save-cancel"]');
+      gui.ok(!gui.find('#mass-save') && gui.find('#cog-panel'), 'Cancel keeps the results open');
+      const files = [];
+      window.showSaveFilePicker = async () => ({
+        name: files.length ? 'data.CSV' : 'data.json',
+        createWritable: async () => ({
+          write: async (data) => files.push(data),
+          close: async () => {}
+        })
+      });
+      gui.click('#cog-export');
+      await gui.wait(() => files.length === 1, 'JSON report saved');
+      gui.closeTo(JSON.parse(files[0]).total.mass, 105, 'File extension selects JSON');
+      gui.equal(JSON.parse(files[0]).selection[0], id, 'Individual export contains only the chosen box');
+      gui.choose('#cog-scope', 'model');
+      gui.click('#cog-export');
+      await gui.wait(() => files.length === 2, 'CSV report saved');
+      gui.ok(files[1].includes('MODEL,,,100,105,'), 'File extension selects CSV');
+    } finally {
+      window.showSaveFilePicker = picker;
+      bridge.file = file;
+      if(gui.find('#cog-panel')) gui.click('#cog-close');
+    }
+  }],
   ['CoG finite plate, a separate load and CSV parallel-axis terms', async (gui) => {
     const { commands, scene } = gui.app;
     const { id } = await gui.add('plane');
@@ -138,46 +177,58 @@ export const appearanceTests = [
       gui.click('#cog-export');
       const partial = new TextDecoder().decode(await gui.artifact('csv'));
       gui.equal(partial.match(/PARTIAL/g)?.length, 2, 'Component and total both flagged');
-      gui.click('#cog-issues button');
-      gui.click('[data-panel="mass"] details.mass-details summary');
-      for(const unit of ['model', 'cm', 'in', 'ft', 'mm', 'm']) gui.choose('#mass-length-unit', unit);
-      for(const unit of ['model', 'g', 'lbm', 'kg']) gui.choose('#mass-mass-unit', unit);
+      gui.click('#cog-results button');
+      gui.control('#design-thickness');
+      gui.tab('mass');
+      gui.ok(!document.querySelector('#mass-length-unit, #mass-mass-unit'), 'Mass has no unit selectors');
+      gui.equal(gui.control('#mass-density').labels[0].textContent, 'Density', 'Density has no unit suffix');
+      gui.tab('design');
+      gui.assertHidden('#mass-project-thickness');
+      gui.equal(plate().mass, 0, 'A project preset never applies implicitly');
+      gui.click('#design-preset');
       gui.enter('#mass-material', 'Al');
       gui.enter('#mass-project-density', 2700);
       gui.enter('#mass-project-thickness', 0.002);
-      gui.equal(plate().mass, 0, 'A project preset never applies implicitly');
-      gui.click('#mass-preset');
       gui.closeTo(plate().mass, 10.8, 'Density times area times thickness');
       gui.closeTo(plate().inertiaAtCenterOfMass.ixx, 0.9000036, 'Through-thickness term', 1e-9);
-      gui.choose('#mass-length-unit', 'mm');
-      gui.closeTo(plate().mass, 10.8e-9, 'Preset SI density conversion', 1e-16);
-      gui.choose('#mass-length-unit', 'm');
-      gui.click('#mass-preset');
+      const previous = commands.getSnapshot();
+      const old = structuredClone(previous);
+      Object.assign(old.massSettings, { lengthUnit: 'mm', massUnit: 'kg' });
+      commands.applySnapshot(old);
+      gui.closeTo(plate().mass, 10.8e-9, 'Preserve an old preset on load', 1e-16);
+      gui.ok(!('lengthUnit' in commands.getSnapshot().massSettings), 'Retired settings are omitted on save');
+      commands.applySnapshot(previous);
+      gui.tab('design');
+      gui.click('#design-preset');
+      gui.tab('mass');
       gui.enter('#mass-density', 2700);
-      gui.enter('#mass-thickness', 0.002);
+      gui.tab('design');
+      gui.enter('#design-thickness', 0.002);
       for(const ref of ['outer', 'inner']) {
-        gui.choose('#mass-reference', ref);
+        gui.choose('#design-reference', ref);
         const y = plate().centerOfMass[1];
         gui.closeTo(Math.abs(y), 0.001, 'Offset by half the gauge', 1e-9);
-        gui.click('#mass-flip');
+        gui.click('#design-flip');
         gui.closeTo(plate().centerOfMass[1], -y, 'Flip local normal', 1e-9);
       }
-      gui.choose('#mass-reference', 'mid');
-      for(const axis of ['y', 'z', 'x']) gui.choose('#mass-taper', axis);
-      gui.enter('#mass-end', 0.004);
+      gui.choose('#design-reference', 'mid');
+      for(const axis of ['y', 'z', 'x']) gui.choose('#design-taper', axis);
+      gui.enter('#design-end', 0.004);
       gui.closeTo(plate().mass, 16.2, 'Linearly varying gauge');
       gui.closeTo(plate().centerOfMass[0], 1 / 9, 'Tapered centroid');
-      gui.choose('#mass-taper', 'none');
+      gui.choose('#design-taper', 'none');
+      gui.tab('mass');
       gui.choose('#mass-source', 'assigned');
       gui.enter('#mass-assigned', 11);
       gui.closeTo(plate().mass, 11, 'Fixed distributed mass');
       gui.choose('#mass-source', 'density');
-      gui.choose('#mass-construction', 'excluded');
+      gui.choose('#mass-source', 'excluded');
       gui.equal(plate().mass, 0, 'Explicit exclusion');
-      gui.choose('#mass-construction', 'solid');
-      gui.ok(plate().issues.includes('closure'), 'Open sheet cannot be a filled solid');
-      gui.choose('#mass-construction', 'auto');
-      gui.click('#cog-load');
+      gui.choose('#mass-source', 'density');
+      gui.equal(plate().construction, 'shell', 'A plane always uses its surface');
+      gui.ok(!gui.find('#mass-construction'), 'Mass cannot override the surface type');
+      gui.choose('#add-geometry-type', 'point-mass');
+      gui.click('#add-geometry');
       gui.enter('#mass-point', 1.2);
       gui.enter('#mass-cg-x', 2);
       gui.enter('#mass-cg-y', 1);
@@ -193,24 +244,26 @@ export const appearanceTests = [
       gui.closeTo(report.total.mass, 12, 'Total mass');
       const expected = [2.2500036, 9.09, 9.0000036, -2.16, -1.08, -0.54];
       Object.values(report.total.inertiaAtCenterOfMass).forEach((v, i) => gui.closeTo(v, expected[i], 'Tensor ' + i, 1e-8));
+      gui.click('#cog-toggle');
       gui.closeTo(scene.modules.cog.overlay.children[0].position.x, 0.2, 'Transformed point and plate CoG');
       gui.click('#cog-export');
       const rows = new TextDecoder().decode(await gui.artifact('csv')).trim().split('\r\n').map((line) => line.split(','));
       gui.ok(rows.every((row) => row.length === 47), 'Stable CSV columns');
       gui.equal(rows[3][0], 'MODEL', 'Complete-model row');
-      gui.equal(rows[0][23], 'at_model_cg_I_xx_kg_m2', 'Unit and reference');
+      gui.equal(rows[0][23], 'at_model_cg_I_xx', 'Reference without a unit suffix');
       for(const [i, column] of [23, 24, 25, 32, 33, 34].entries()) {
         gui.closeTo(Number(rows[3][column]), expected[i], 'Combined CSV tensor ' + column, 1e-8);
       }
       gui.choose('#cog-scope', 'individual');
       for(const row of report.components) {
-        gui.choose('#cog-component', row.id);
+        gui.click('#cog-selection');
+        gui.click(gui.row(row.id));
         gui.closeTo(Number(gui.find('#cog-results output').value), row.mass, 'Individual load or plate');
       }
       gui.choose('#cog-scope', 'selected');
-      if(!gui.find('#cog-selection input[value="' + id + '"]').checked) {
-        gui.click('#cog-selection input[value="' + id + '"]');
-      }
+      gui.click('#cog-selection');
+      gui.click(gui.row(id));
+      gui.click('#cog-selection');
       gui.enter('#cog-thickness', 0.003);
       gui.click('#cog-apply');
       gui.closeTo(plate().mass, 16.2, 'Bulk thickness');
@@ -219,14 +272,13 @@ export const appearanceTests = [
       commands.redo();
       gui.closeTo(plate().mass, 16.2, 'Redo restores bulk thickness');
       scene.renderFrame();
-      gui.click('#cog-comma');
-      gui.click('#cog-export-selection');
-      const selected = new TextDecoder().decode(await gui.artifact('csv'));
-      gui.ok(selected.includes('SELECTION;') && selected.includes('16,2'), 'Selection CSV with decimal commas');
-      gui.click('#cog-comma');
+      gui.click('#cog-export');
+      const selected = JSON.parse(new TextDecoder().decode(await gui.artifact('json')));
+      gui.ok(selected.selection.includes(id), 'Selected scope in JSON');
+      gui.closeTo(selected.total.mass, selected.components.reduce((sum, row) => sum + row.mass, 0), 'Selected JSON total');
       gui.choose('#cog-scope', 'model');
     } finally {
-      gui.click('#cog-close');
+      if(gui.find('#cog-panel')) gui.click('#cog-close');
     }
   }],
   ['CoG wall material, blade-only area and independent wing control skins', async (gui) => {
@@ -241,15 +293,21 @@ export const appearanceTests = [
     gui.ok(closed.complete && open.complete && closed.mass > open.mass && open.mass > 0, 'Closed material volumes');
     const body = await gui.add('fuselage');
     gui.tab('design');
-    gui.choose('#fuselage-surface-type', 'thin');
+    gui.choose('#design-surface-type', 'thin');
     gui.equal(row(body.id).mass, 0, 'Unset station thickness is never a solid');
-    gui.tab('mass');
-    gui.enter('#mass-stations', 0.01);
-    gui.click('#mass-apply-stations');
+    gui.enter('#design-wall-thickness', 0.01);
     gui.ok(row(body.id).complete && row(body.id).mass > 0 && row(body.id).mass < 3, 'Use true wall volume');
+    gui.tab('xsec');
+    gui.enter('#xsec-index', 3);
+    gui.enter('#xsec-wall-thickness', 0.02);
+    gui.tab('design');
+    gui.equal(gui.control('#design-wall-thickness').value, '', 'Varied station thicknesses have no common value');
+    gui.enter('#design-wall-thickness', 0.01);
+    gui.ok(gui.app.geometry.getFuselageXSecState(body.id).sections.every((section) => section.wallThickness === 0.01),
+      'Reapplying a common wall thickness updates varied stations');
     const prop = await gui.add('prop');
-    gui.tab('mass');
-    gui.enter('#mass-thickness', 0.02);
+    gui.tab('design');
+    gui.enter('#design-thickness', 0.02);
     const blades = row(prop.id);
     gui.tab('design');
     gui.choose('#prop-mode', 'both');
@@ -257,14 +315,14 @@ export const appearanceTests = [
     gui.choose('#prop-mode', 'disk');
     gui.equal(row(prop.id).mass, 0, 'Proxy only');
     const wing = await gui.add('wing');
-    gui.tab('plan');
-    gui.click('#plan-solid');
+    gui.tab('design');
+    gui.choose('#design-surface-type', 'solid');
     gui.tab('control');
     gui.click('#control-surface-add');
     gui.ok(row(wing.id).mesh.watertight, 'Solid wing and cut faces close independently');
-    gui.tab('mass');
-    gui.choose('#mass-construction', 'shell');
-    gui.enter('#mass-thickness', 0.01);
+    gui.tab('design');
+    gui.choose('#design-surface-type', 'shell');
+    gui.enter('#design-thickness', 0.01);
     const uniform = row(wing.id);
     gui.tab('control');
     gui.enter('#control-thickness', 0.02);
@@ -274,15 +332,16 @@ export const appearanceTests = [
     gui.closeTo(row(wing.id).mass, heavier.mass, 'Deflection preserves mass', 1e-5);
     gui.ok(Math.abs(row(wing.id).centerOfMass[2] - heavier.centerOfMass[2]) > 1e-5, 'Deflected material follows its part');
     gui.enter('#control-thickness', 0);
-    gui.tab('mass');
-    gui.choose('#mass-taper', 'x');
-    gui.enter('#mass-end', 0.03);
+    gui.tab('design');
+    gui.choose('#design-taper', 'x');
+    gui.enter('#design-end', 0.03);
     const tapered = row(wing.id);
     gui.tab('control');
     gui.enter('#control-deflection', 0);
     gui.closeTo(row(wing.id).mass, tapered.mass, 'Tapered gauge moves with the flap', 1e-5);
   }],
-  ['CoG toolbar shows individual, checked and complete model centers in both projections', async (gui) => {
+  ['CoG model tool shows individual, checked and complete model centers in both projections', async (gui) => {
+    await gui.panel('geom');
     const { scene, commands } = gui.app;
     const markers = scene.modules.cog.overlay.children;
     const original = scene.controls.object.isPerspectiveCamera ? 'perspective' : 'orthographic';
@@ -303,30 +362,63 @@ export const appearanceTests = [
       gui.enter('#xform-xloc', 10);
       gui.tab('mass');
       gui.enter('#mass-density', 3);
+      gui.click('#cog-toggle');
       checkCenter(420, 10);
       const c = await gui.add('box');
       gui.tab('xform');
       gui.enter('#xform-xloc', 30);
       gui.click(gui.row(c.id) + ' .tree-visibility');
+      gui.click('#cog-toggle');
       checkCenter(525, 14.5);
       gui.closeTo(commands.analyzeMassProperties({ scale: 1 }).total.mass, 420, 'Visible-only report');
       gui.click(gui.row(b.id));
+      gui.click('#cog-toggle');
       gui.choose('#cog-scope', 'selected');
       checkCenter(315, 12.5);
-      const check = (id) => gui.click('#cog-selection input[value="' + CSS.escape(id) + '"]');
-      check(a.id);
+      gui.click('#cog-selection');
+      const check = (id) => gui.click(gui.row(id));
+      gui.click('#view-fit');
+      scene.renderFrame();
+      const mesh = scene.getGeometryRender(a.id).mesh;
+      mesh.geometry.computeBoundingBox();
+      const point = mesh.geometry.boundingBox.getCenter(mesh.position.clone());
+      point.applyMatrix4(mesh.matrixWorld).project(scene.controls.object);
+      const rect = scene.renderer.domElement.getBoundingClientRect();
+      scene.pickNodeId({
+        clientX: rect.left + (1 + point.x) * rect.width / 2,
+        clientY: rect.top + (1 - point.y) * rect.height / 2
+      });
+      gui.ok(gui.control('#cog-selection').value.includes(a.label), 'Viewport picked the first box');
+      gui.equal(gui.control(gui.row(a.id)).dataset.operand, 'selection', 'Tree highlights the viewport pick');
       checkCenter(420, 10);
       check(b.id);
       checkCenter(105, 2.5);
       check(a.id);
-      gui.equal(markers.length, 0, 'Clearing the checklist does not show a whole-model marker');
+      gui.equal(markers.length, 0, 'Removing the final component clears the marker');
+      gui.ok(gui.find('#cog-export').disabled, 'No exporting an empty set');
+      gui.click('#cog-selection');
+      gui.ok(!scene.modules.selection.hasOperands(), 'Leaving the picker clears its highlight');
       gui.choose('#cog-scope', 'individual');
-      gui.choose('#cog-component', '');
       gui.equal(markers.length, 3, 'One center per component');
-      for(const [index, component] of [a, b, c].entries()) {
-        gui.choose('#cog-component', component.id);
-        checkCenter([105, 315, 105][index], [2.5, 12.5, 32.5][index]);
+      gui.ok(!document.querySelector('#cog-component, #cog-panel details'), 'Fixed headings and no part dropdown');
+      gui.click('#cog-selection');
+      gui.ok(!gui.control(gui.row(a.id)).dataset.operand, 'All centers does not preselect every component');
+      scene.pickNodeId({
+        clientX: rect.left + (1 + point.x) * rect.width / 2,
+        clientY: rect.top + (1 - point.y) * rect.height / 2
+      });
+      checkCenter(105, 2.5);
+      gui.equal(gui.control('#cog-selection').value, a.label, 'Individual viewport pick');
+      gui.ok(!scene.modules.selection.hasOperands(), 'One pick finishes the individual selection');
+      for(const [index, component] of [b, c].entries()) {
+        gui.click('#cog-selection');
+        check(component.id);
+        checkCenter([315, 105][index], [12.5, 32.5][index]);
       }
+      gui.click('#cog-selection');
+      check(c.id);
+      gui.equal(markers.length, 3, 'Picking the same hidden part again restores all centers');
+      gui.equal(gui.control('#cog-selection').value, '', 'The individual field is cleared');
       gui.choose('#cog-scope', 'model');
       for(const mode of ['perspective', 'orthographic']) {
         commands.setCameraMode(mode);
@@ -358,34 +450,47 @@ export const appearanceTests = [
     gui.tab('mass');
     gui.click('#cog-toggle');
     try {
+      gui.choose('#cog-scope', 'individual');
+      gui.click('#cog-selection');
+      gui.click(gui.row(id));
+      gui.closeTo(Number(gui.control('#cog-results output').value), 210, 'Both copies in individual scope');
       gui.choose('#cog-scope', 'model');
       const markers = scene.modules.cog.overlay.children;
       gui.closeTo(markers[0].position.y, 0, 'Symmetric distributed mass');
+      gui.click('#cog-close');
       gui.enter('#mass-density', 0);
+      gui.click('#cog-toggle');
       scene.renderFrame();
       gui.equal(markers.length, 0, 'Zero mass has no defined center');
+      gui.click('#cog-close');
       gui.enter('#mass-point', 2);
       gui.enter('#mass-cg-x', 1);
       gui.tab('xform');
       gui.enter('#xform-zrot', 90);
+      gui.click('#cog-toggle');
       scene.renderFrame();
       gui.closeTo(markers[0].position.y, 5, 'Point follows component rotation and translation');
+      gui.click('#cog-close');
       gui.tab('mass');
-      gui.choose('#mass-construction', 'shell');
+      gui.tab('design');
+      gui.choose('#design-surface-type', 'shell');
+      gui.tab('mass');
       gui.choose('#mass-source', 'area');
       gui.enter('#mass-area', 0.5);
+      const displayedMass = Number(gui.find('#mass-output').value);
+      gui.click('#cog-toggle');
       scene.renderFrame();
       const mass = 2 * (5 * 7 + 5 * 3 + 7 * 3) + 2;
       gui.closeTo(markers[0].position.y, 10 / mass, 'Shell and single point center');
       const report = commands.analyzeMassProperties({ componentIds: [id], scale: 0.01 });
       gui.closeTo(report.total.mass, mass, 'Symmetry does not duplicate the point');
       gui.closeTo(report.total.centerOfMass[1], 0.1 / mass, 'Scaled analysis agrees with marker');
-      gui.closeTo(Number(gui.find('#mass-output').value), mass, 'Mass tab agrees with marker');
+      gui.closeTo(displayedMass, mass, 'Mass tab agrees with marker');
       await gui.clear();
       scene.renderFrame();
       gui.equal(markers.length, 0, 'Deleting the component clears the display');
     } finally {
-      gui.click('#cog-toggle');
+      if(gui.find('#cog-panel')) gui.click('#cog-close');
     }
   }],
 
@@ -714,6 +819,7 @@ export const appearanceTests = [
     assertRightDialogClearance(gui, 'Geometry dialog');
     gui.click('#editor-close');
     const transformButton = gui.control('#transform-gizmo-toggle');
+    gui.ok(transformButton.closest('#geom-browser .model-tools'), 'Move and rotate belongs to the model tools');
     const transformButtonRect = transformButton.getBoundingClientRect();
     await gui.clickAt(transformButton, {
       x: transformButtonRect.left + transformButtonRect.width * 0.5,
