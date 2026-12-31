@@ -69,7 +69,7 @@ class WEBVSP_SCENE_GRID {
      * overlap between levels prevents flicker near a spacing boundary.
      * @param {number} viewHeight Visible height at the orbit target in model units.
      * @param {number} pixels Viewport height in CSS pixels.
-     * @param {THREE.Vector3} target Current orbit target in world coordinates.
+     * @param {THREE.Vector3} target World point around which to center the XY lattice.
      */
     const updateScale = (viewHeight, pixels, target) => {
       if(!(viewHeight > 0) || !Number.isFinite(viewHeight) || !(pixels > 0)) {

@@ -111,6 +111,7 @@ export class WEBVSP_RENDER_TREE {
       if(this.setup.job) return;
       this.workspace.setOpen(true);
       this.setup.select(record);
+      if(record) this.setup.reveal(record);
       this.workspace.inspector.show(light ? 'light' : 'camera');
     });
     return item;

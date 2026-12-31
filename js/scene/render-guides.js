@@ -95,6 +95,7 @@ export class WEBVSP_RENDER_GUIDES {
     const ortho = lens.projection === 'orthographic';
     const fullFrame = item === setup.shot && setup.showFrame;
     const depth = fullFrame ? new THREE.Vector3(...item.position).distanceTo(new THREE.Vector3(...item.target)) : setup.span * 0.2;
+    marker.iconDepth = item.projection && !fullFrame ? depth : 0;
     const halfHeight = item.projection ? depth * Math.tan(THREE.MathUtils.degToRad(lens.fov / 2)) / lens.zoom : item.height / 2;
     const halfWidth = item.projection ? halfHeight * (size ? size[0] / size[1] : aspect) : item.width / 2;
     const corners = (z) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) =>
@@ -156,13 +157,16 @@ export class WEBVSP_RENDER_GUIDES {
       const depth = -marker.label.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
       marker.label.visible = depth > camera.near;
       marker.pixel = scale * (camera.isPerspectiveCamera ? depth : 1);
+      // Give the camera icon a readable minimum size. The actual shot
+      // frame and physical light dimensions always stay at world scale.
+      marker.lines.scale.setScalar(marker.iconDepth ? Math.max(1, 40 * marker.pixel / marker.iconDepth) : 1);
       marker.label.scale.set(marker.width * marker.pixel, 22 * marker.pixel, 1);
     }
   }
 
   /**
    * Selects a source through its label, center or frame with a CSS pixel tolerance.
-   * @param {PointerEvent} event Pointer on the shared scene canvas.
+   * @param {PointerEvent|WheelEvent} event Pointer on the shared scene canvas.
    * @param {THREE.Camera} camera Active editor camera.
    * @returns {RenderObject|undefined} Closest matching item.
    */

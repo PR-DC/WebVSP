@@ -92,6 +92,7 @@ class WEBVSP_SCENE_FACTORY {
       orthoCamera,
       defaultCameraTarget,
       getCameraTarget: () => controls.target,
+      isGridVisible: () => grid.getGridObject().visible,
       getViewportSize,
       getFitWidth: (width) => renderView.setup?.active ? renderView.setup.panelSpace(width).width : width,
       getVisibleBounds: (id) => {
@@ -221,10 +222,13 @@ class WEBVSP_SCENE_FACTORY {
       viewport,
       controls,
       camera,
+      grid,
       getActiveCamera,
       getViewportSize,
       getVisibleBounds,
       getVisibleMeshes,
+      getZoomGuide: (event) => renderView.setup?.active
+        ? renderView.setup.guides.pick(event, getActiveCamera()) : undefined,
       defaultCameraPosition,
       defaultCameraTarget
     });

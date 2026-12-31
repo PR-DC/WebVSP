@@ -166,6 +166,57 @@ class WEBVSP_WEB_GUI {
       })()`, 'Next click moves the explanation below the new field');
       await click('#help-button');
       await pass('Info stays on across tools and pins descriptions next to each control');
+
+      await click('#workspace-render');
+      await click('#render-add');
+      await waitFor('window.app.scene.modules.renderSetup.shot', 'Camera in an empty scene');
+      for(const mode of ['perspective', 'orthographic']) {
+        const result = await win.webContents.executeJavaScript(`(() => {
+          const { scene, commands } = window.app;
+          const { camera, grid, renderSetup } = scene.modules;
+          commands.setCameraMode('${mode}');
+          scene.fitToVisible();
+          scene.renderFrame();
+          const eye = camera.getCamera();
+          const canvas = scene.renderer.domElement;
+          const rect = canvas.getBoundingClientRect();
+          const origin = grid.getOriginObject();
+          const plane = grid.getGridObject();
+          const start = origin.position.clone().project(eye);
+          const before = grid.getSpacing();
+          for(let i = 0; i < 40; i++) {
+            canvas.dispatchEvent(new WheelEvent('wheel', {
+              clientX: rect.left + (1 + start.x) * rect.width / 2,
+              clientY: rect.top + (1 - start.y) * rect.height / 2,
+              deltaY: -120, bubbles: true, cancelable: true
+            }));
+            scene.renderFrame();
+          }
+          const end = origin.position.clone().project(eye);
+          const spacing = grid.getSpacing();
+          const inside = (point) => point.toArray().every((value) => Math.abs(value) < 1);
+          return {
+            visible: inside(start) && inside(end) && origin.visible && plane.visible,
+            drift: Math.hypot(start.x - end.x, start.y - end.y),
+            refined: spacing < before / 100,
+            covered: Math.max(Math.abs(plane.position.x), Math.abs(plane.position.y)) < 50 * spacing,
+            offscreen: !inside(eye.position.clone().fromArray(renderSetup.shot.position).project(eye))
+          };
+        })()`);
+        assert.ok(result.visible && result.refined && result.covered && result.drift < 0.001 && result.offscreen,
+          mode + ' camera-only zoom ' + JSON.stringify(result));
+        await click('#render-camera .tree-item.selected');
+        await waitFor(`(() => {
+          const { camera, renderSetup } = window.app.scene.modules;
+          const eye = camera.getCamera();
+          return eye.position.clone().fromArray(renderSetup.shot.position).project(eye)
+            .toArray().every(value => Math.abs(value) < 1);
+        })()`, 'Return to the offscreen camera from the Scene tree');
+      }
+      await click('#render-delete');
+      await click('#workspace-design');
+      await pass('Camera-only scenes keep the origin and grid in view during deep zoom');
+
       await click('#add-geometry');
       await waitFor('window.app.scene.modules.visibility.getVisibleMeshes().some(mesh => mesh.geometry.getIndex()?.count > 0)',
         'indexed geometry generated through the browser editor');

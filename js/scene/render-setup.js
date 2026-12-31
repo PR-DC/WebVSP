@@ -189,10 +189,14 @@ export class WEBVSP_RENDER_SETUP {
    * @returns {THREE.Box3|null} Bounds including the camera and light markers.
    */
   includeGuides(bounds) {
+    // A scene containing only guides still has a world origin. Include it
+    // in editor Fit and clipping even when all cameras aim elsewhere.
+    if(!bounds && (this.cameras.items.length || this.lights.length)) {
+      bounds = new THREE.Box3().expandByPoint(new THREE.Vector3());
+    }
     for(const item of [...this.cameras.items, ...this.lights]) {
       const center = new THREE.Vector3(...item.position);
       const size = item.width ? Math.hypot(item.width, item.height) : this.span * 0.3;
-      bounds ??= new THREE.Box3();
       bounds.union(new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3().setScalar(size)));
     }
     return bounds;
@@ -211,6 +215,25 @@ export class WEBVSP_RENDER_SETUP {
     offset.applyAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
     if(Math.abs(offset.z) > offset.length() * 0.9) offset.set(1.4, -1, 0.85);
     eye.position.copy(core.controls.target).add(offset);
+    this.scene.fitToVisible();
+  }
+
+  /**
+   * Recovers a camera or light that was left outside the usable viewport
+   * after navigation. Selecting a visible object preserves the current view.
+   * @param {RenderCamera|RenderLight} item Object chosen in the Scene tree.
+   * @returns {void}
+   */
+  reveal(item) {
+    const eye = this.scene.modules.camera.getCamera();
+    eye.updateMatrixWorld();
+    const point = new THREE.Vector3(...item.position).project(eye);
+    const canvas = this.view.design;
+    const { width, offset } = this.panelSpace(canvas.clientWidth);
+    const x = point.x * canvas.clientWidth / 2 + offset;
+    const y = point.y * canvas.clientHeight / 2;
+    if(Math.abs(point.z) <= 1 && Math.abs(x) < width / 2 - 12 && Math.abs(y) < canvas.clientHeight / 2 - 12) return;
+    this.scene.modules.view.stopMotion();
     this.scene.fitToVisible();
   }
 

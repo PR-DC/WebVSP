@@ -22,6 +22,7 @@ import * as THREE from 'three';
  * @property {THREE.OrthographicCamera} orthoCamera
  * @property {THREE.Vector3} defaultCameraTarget
  * @property {() => THREE.Vector3} [getCameraTarget]
+ * @property {() => boolean} isGridVisible Whether the XY plane participates in navigation.
  * @property {() => { width: number; height: number }} getViewportSize
  * @property {(width:number) => number} [getFitWidth] Unobstructed width in CSS pixels for the Fit command.
  * @property {(id?: string) => THREE.Box3 | null} getVisibleBounds
@@ -65,6 +66,7 @@ class WEBVSP_SCENE_CAMERA {
     let afterMoveCallback = null;
     const boundsSphere = new THREE.Sphere();
     const cameraSpaceCenter = new THREE.Vector3();
+    const gridCenter = new THREE.Vector3();
 
     const getCamera = () => activeCamera;
 
@@ -184,8 +186,26 @@ class WEBVSP_SCENE_CAMERA {
       }
     };
 
+    /**
+     * In an orthographic view the orbit target can be well above or below
+     * the XY plane. Keep the grid around the actual view intersection and
+     * inside the clip range without changing the orbit pivot or model bounds.
+     * @returns {void}
+     */
     const updateCameraClippingForVisible = () => {
       updateCameraClipping(getVisibleBounds());
+      const target = getTarget();
+      gridCenter.copy(target);
+      if(!activeCamera.isOrthographicCamera || !options.isGridVisible() || !target.z) return;
+      const forward = activeCamera.getWorldDirection(cameraSpaceCenter);
+      if(Math.abs(forward.z) < 1e-6) return;
+      const offset = -target.z / forward.z;
+      gridCenter.addScaledVector(forward, offset);
+      const depth = activeCamera.position.distanceTo(target) + offset;
+      const margin = 8 * getViewHeight();
+      activeCamera.near = Math.min(activeCamera.near, depth - margin);
+      activeCamera.far = Math.max(activeCamera.far, depth + margin);
+      activeCamera.updateProjectionMatrix();
     };
 
     const updateCameraAfterMove = () => {
@@ -253,6 +273,7 @@ class WEBVSP_SCENE_CAMERA {
     return {
       getCamera,
       getViewHeight,
+      getGridCenter: () => gridCenter,
       applyCameraMode,
       updateOrthoFrustum,
       updateCameraAfterMove,

@@ -128,7 +128,7 @@ class WEBVSP_SCENE_FRAME {
         lastObserver.copy(observer.matrixWorld);
         lastProjection.copy(observer.projectionMatrix);
       }
-      grid.updateScale(camera.getViewHeight(), renderer.getSize(size).y, controls.target);
+      grid.updateScale(camera.getViewHeight(), renderer.getSize(size).y, camera.getGridCenter());
       sceneStats.tick();
       outlineComposer.render();
       edgeCompositePass.uniforms.tEdge1.value = outlineLightData.renderTargetEdgeBuffer1.texture;
