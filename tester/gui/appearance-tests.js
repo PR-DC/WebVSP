@@ -22,7 +22,10 @@ class WEBVSP_APPEARANCE_TESTS {
     const previousTarget = controls.target.clone();
     const previousEye = controls.object.position.clone();
     let stableSamples = 0;
-    await gui.wait(() => {
+    await gui.wait(async () => {
+      // ViewHelper updates its pick targets during render. Multiple timer
+      // ticks before a paint can otherwise count the same stale frame.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
       const movement = previousTarget.distanceTo(controls.target) + previousEye.distanceTo(controls.object.position);
       previousTarget.copy(controls.target);
       previousEye.copy(controls.object.position);

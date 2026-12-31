@@ -6,6 +6,7 @@
 
 import { WEBVSP_GUI } from './gui.js';
 import { helpTests } from './help-tests.js';
+import { workspaceTests } from './workspace-tests.js';
 import { booleanTests } from './boolean-tests.js';
 import { solverTests } from './solver-tests.js';
 import { appearanceTests } from './appearance-tests.js';
@@ -65,7 +66,7 @@ export class WEBVSP_GUI_TESTER {
     observer.observe(document.body, { childList: true, subtree: true });
     const filter = this.app.bridge.test.filter?.trim().toLowerCase();
     const cases = [...helpTests, ...solverTests, ...geometryTests, ...builderTests, ...booleanTests, ...profileTests, ...curveTests, ...propellerTests, ...skinningTests,
-      ...shapeTests, ...editorTests, ...appearanceTests, ...fileTests, ...restoreTests]
+      ...shapeTests, ...editorTests, ...appearanceTests, ...fileTests, ...workspaceTests, ...restoreTests]
       .filter(([label]) => !filter || label.toLowerCase().includes(filter));
     const start = resume ? cases.findIndex(([name]) => name === resume.name) : 0;
     this.gui.ok(start >= 0, 'Could not resume workflow ' + resume?.name);

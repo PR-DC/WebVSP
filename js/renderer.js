@@ -22,7 +22,7 @@ class WEBVSP_PROJECT_OUTPUT {
    * Produces a PNG screenshot, STL/GLB mesh, physical-property report, or buildability report.
    * @param {import('./types.js').WvspFile} snapshot Validated project.
    * @param {{format: 'png' | 'stl' | 'glb' | 'report' | 'buildability', width: number, height: number,
-   *   axis: string | null, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
+   *   axis: string | null, camera?: string, overrideSize?: boolean, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
    *   policy?: object, csv?: boolean, decimalComma?: boolean, includeHidden?: boolean}} options Output request.
    * @returns {Promise<ArrayBuffer | object | string>} Output bytes, physical properties, or buildability report.
    */
@@ -83,13 +83,32 @@ class WEBVSP_PROJECT_OUTPUT {
     viewport.style.width = width + 'px';
     viewport.style.height = height + 'px';
     scene.renderer.setPixelRatio(1);
-    commands.setCameraMode(axis ? 'orthographic' : 'perspective');
-    commands.resetView();
-    if(axis) {
-      commands.setViewAxis(axis);
+    if(options.camera) {
+      const view = scene.modules.renderView;
+      view.setActive(true);
+      if(!commands.recallRenderCamera(options.camera)) throw new Error('Unknown render camera.');
+      if(options.overrideSize) view.resolution = 'viewport';
+      scene.resize();
+      scene.renderFrame(false);
+      if(view.empty || view.unavailable) throw new Error('The saved camera cannot render this scene on this device.');
+      view.toggle();
+      // Hidden windows can throttle animation frames to one per second.
+      // Drive the same worker handshake as the live viewport.
+      while(view.tracing && !view.unavailable && view.status !== 'done') {
+        scene.renderFrame(false);
+        if(view.status !== 'done') await new Promise((resolve) => setTimeout(resolve, view.compiling ? 50 : 4));
+      }
+      if(view.status !== 'done') throw new Error('The saved render did not complete.');
+      const image = await view.capture();
+      if(!image) throw new Error('WebVSP could not capture the scene.');
+      return image.arrayBuffer();
+    } else {
+      commands.setCameraMode(axis ? 'orthographic' : 'perspective');
+      commands.resetView();
+      if(axis) commands.setViewAxis(axis);
+      scene.resize();
+      commands.fitToVisible();
     }
-    scene.resize();
-    commands.fitToVisible();
     scene.renderFrame(false);
     return new Promise((resolve, reject) => {
       scene.renderer.domElement.toBlob((png) => {

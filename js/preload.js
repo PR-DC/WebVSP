@@ -31,6 +31,9 @@ class WEBVSP_PRELOAD {
       saveWvsp: (data, title) => ipcRenderer.invoke('file:save-wvsp', data, title),
       loadWvsp: (title) => ipcRenderer.invoke('file:load-wvsp', title),
       exportStl: (data, title) => ipcRenderer.invoke('file:export-stl', data, title),
+      exportZip: (data, title) => ipcRenderer.invoke('file:export-zip', data, title),
+      exportApng: (data, title) => ipcRenderer.invoke('file:export-apng', data, title),
+      exportPng: (data, title) => ipcRenderer.invoke('file:export-png', data, title),
       exportMass: (data, title) => ipcRenderer.invoke('file:export-mass', data, title),
       exportGlb: (data, title) => ipcRenderer.invoke('file:export-glb', data, title)
     },

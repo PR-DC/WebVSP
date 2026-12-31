@@ -48,6 +48,7 @@ class WEBVSP_WEB_GUI {
     const location = await waitFor(`(() => {
     const control = document.querySelector(${JSON.stringify(selector)});
     if(!control?.getClientRects().length || control.disabled) return false;
+    control.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     const { x, y, width, height } = control.getBoundingClientRect();
     return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
   })()`, selector);
@@ -82,7 +83,7 @@ class WEBVSP_WEB_GUI {
     const watchdog = setTimeout(() => {
       console.error('Browser GUI tester timed out');
       app.exit(1);
-    }, 30000);
+    }, 60000);
     try {
       await app.whenReady();
       win = new BrowserWindow({
@@ -102,6 +103,12 @@ class WEBVSP_WEB_GUI {
       await win.loadFile(path.join(dist, 'web', 'index.html'));
       await waitFor('window.app?.status === "ready" && !document.getElementById("splash")', 'browser editor startup');
       assert.equal(await win.webContents.executeJavaScript('typeof window.webvsp'), 'undefined');
+      const header = await win.webContents.executeJavaScript(`(() => {
+        const background = (selector) => getComputedStyle(document.querySelector(selector)).backgroundColor;
+        return [background('.titlebar'), background('.left-sidebar'), document.getElementById('workspace-analysis').textContent.trim()];
+      })()`);
+      assert.equal(header[0], header[1]);
+      assert.equal(header[2], 'Analysis');
       await win.webContents.executeJavaScript(`
         window.testNotifications = new (${WEBVSP_NOTIFICATION_CHECKS})(window.app.ui.notifications);
         void 0;
@@ -130,7 +137,7 @@ class WEBVSP_WEB_GUI {
       await waitFor('document.fullscreenElement === null', 'fullscreen exit');
       await pass('Browser fullscreen button enters and exits fullscreen');
 
-      const sidebar = await win.webContents.executeJavaScript(`[...document.querySelectorAll('.sidebar-section > button')]
+      const sidebar = await win.webContents.executeJavaScript(`[...document.querySelectorAll('.sidebar-section > button')].filter(button => button.offsetWidth)
         .map((button) => [button.dataset.panel || button.id, button.offsetWidth, button.offsetHeight])`);
       assert.deepEqual(sidebar.map(([id]) => id), ['geom', 'notifications-button', 'help-button', 'io', 'settings']);
       assert.ok(sidebar.every(([, width, height]) => width === sidebar[0][1] && height === sidebar[0][2]));
@@ -163,6 +170,67 @@ class WEBVSP_WEB_GUI {
       await waitFor('window.app.scene.modules.visibility.getVisibleMeshes().some(mesh => mesh.geometry.getIndex()?.count > 0)',
         'indexed geometry generated through the browser editor');
       await pass('Browser Add button renders indexed geometry with WebAssembly');
+
+      await click('#workspace-render');
+      await waitFor('window.app.scene.modules.renderView.active && !document.getElementById("render-panel").hidden', 'Render workspace');
+      const renderSidebar = await win.webContents.executeJavaScript(`[...document.querySelectorAll('.sidebar-section > button')].filter(button => button.offsetWidth)
+        .map((button) => [button.dataset.panel || button.id, button.offsetWidth, button.offsetHeight])`);
+      assert.equal(await win.webContents.executeJavaScript('document.querySelector("#geom-browser .geom-header span").textContent'), 'Scene');
+      assert.deepEqual(renderSidebar, sidebar, 'The same sidebar buttons remain available across workspaces');
+      await click('#render-tab-output');
+      await win.webContents.executeJavaScript(`
+        document.getElementById('render-name').value = 'Three quarter';
+        for(const [id, value] of [['render-resolution', 'hd'], ['render-samples', '2']]) {
+          const field = document.getElementById(id);
+          field.value = value;
+          field.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      `);
+      await click('#render-tab-camera');
+      await click('#render-add');
+      await waitFor('window.app.commands.getSnapshot().renderCameras?.[0].name === "Three quarter"', 'Browser camera added');
+      await waitFor('document.querySelector(".viewport-toolbar #render-look") && document.getElementById("render-preview").hidden',
+        'Camera overlay starts hidden');
+      await click('#render-tab-light');
+      await click('#render-create-light');
+      await waitFor('window.app.scene.modules.renderSetup.guides.markers.size === 2 && window.app.commands.getSnapshot().renderLights?.length === 1',
+        'Scene setup shows the new area light');
+      await click('#render-camera .tree-item[data-name="Three quarter"]');
+      await waitFor('document.querySelector("#render-camera .selected") && !document.getElementById("render-page-camera").hidden',
+        'Scene tree selects a camera');
+      await click('#render-source .tree-item');
+      await waitFor('document.querySelector("#render-source .selected") && !document.getElementById("render-page-light").hidden',
+        'Scene tree selects a light');
+      await click('#render-action');
+      await waitFor('window.app.scene.modules.renderView.status === "done"', 'Fast render without path tracer compilation');
+      await waitFor('!document.getElementById("render-preview").hidden && window.app.scene.modules.transformGizmo.isVisible()',
+        'Rendering keeps the editable scene behind the camera view');
+      await click('#render-look');
+      await waitFor('document.getElementById("render-preview").hidden', 'Camera view toggles independently');
+      const png = await downloadFrom('#render-save', 'model.png');
+      assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+      assert.equal(png.readUInt32BE(16), 1280);
+      assert.equal(png.readUInt32BE(20), 720);
+      await click('#render-tab-output');
+      const zip = await downloadFrom('#render-batch', 'cameras.zip');
+      assert.equal(zip.readUInt32LE(0), 0x04034b50);
+      assert.ok(zip.includes('001-Three quarter.png'));
+      await win.webContents.executeJavaScript(`
+        for(const [key, value] of [['resolution', 'custom'], ['pixels-x', '96'], ['pixels-y', '64'], ['frames', '3']]) {
+          const field = document.getElementById('render-' + key);
+          field.value = value;
+          field.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      `);
+      const turntable = await downloadFrom('#render-turntable', 'turntable.apng');
+      assert.equal(turntable.readUInt32BE(16), 96);
+      assert.equal(turntable.readUInt32BE(20), 64);
+      assert.equal(turntable.readUInt32BE(41), 3);
+      await click('#workspace-design');
+      await waitFor('!window.app.scene.modules.renderView.active && document.getElementById("geom-editor").getClientRects().length',
+        'Design editor restored');
+      assert.equal(await win.webContents.executeJavaScript('document.querySelector("#geom-browser .geom-header span").textContent'), 'Model');
+      await pass('Browser switches workspaces and downloads the current render without editing the model');
 
       await click('.editor-tab[data-tab="design"]');
       await win.webContents.executeJavaScript(`
@@ -248,6 +316,7 @@ class WEBVSP_WEB_GUI {
         throw new Error('Browser mass CSV is incomplete');
       }
       await click('#cog-export');
+      await waitFor('document.getElementById("mass-save").open', 'Filename dialog ready for the JSON export');
       await win.webContents.executeJavaScript('document.getElementById("mass-filename").value = "aircraft.JSON"');
       const json = JSON.parse(await downloadFrom('#mass-save button[value="save"]', 'browser-model.json'));
       assert.ok(json.total.mass > 0 && json.total.complete && json.components.length === 1);
@@ -265,6 +334,9 @@ class WEBVSP_WEB_GUI {
       const saved = JSON.parse(source);
       assert.equal(saved.version, 1);
       assert.equal(saved.exportScale, 0.01);
+      assert.equal(saved.renderCameras[0].name, 'Three quarter');
+      assert.equal(saved.renderCameras[0].resolution, 'hd');
+      assert.equal(saved.renderLights[0].intensity, 12);
       assert.equal(saved.tree.root.children.length, 1);
       await click('.sidebar-button[data-panel="geom"]');
       await click('#add-geometry');

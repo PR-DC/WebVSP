@@ -11,7 +11,13 @@ export const tools = {
     title: 'Workspace and Info',
     description: 'Open panels from the sidebar. Info keeps inspecting until you press Escape or click its icon again. It intercepts clicks so you can inspect a destructive action safely.',
     commands: ['listTools', 'describeTool', 'describeField', 'describeControl', 'describeCommand', 'searchHelp', 'startTutorial'],
-    related: ['settings', 'notifications', 'model']
+    related: ['settings', 'notifications', 'model', 'render']
+  },
+  render: {
+    title: 'Render a model',
+    description: 'Render keeps the Design viewport, grid and navigation. Open Scene to browse Cameras and Area lights. Current view follows the viewport. The plus button beside Cameras saves the current framing and render settings. The plus button beside Area lights adds a source. Select a row to edit it or use the eye to switch a light on or off. Select a saved camera to keep the shot fixed while orbiting. Update stores the name, lens and output settings. Select a camera or rectangular light in 3D and drag the same arrows and rotation balls used in Design. Each drag updates the saved object on release. Fit includes the cameras and lights. All cameras share the area lights. Use the camera icon on the bottom-right toolbar to show or hide the preview over the scene. Click the image to enlarge it or shrink it again. Start render uses fast progressive shading by default. Path tracing adds reflected light and can take over a minute to compile. Pause preserves samples. Stop returns to preview. Save PNG captures the visible result at the chosen pixel dimensions without guides. Choose Clear glass in the component material or set transmission and refractive index directly. Use the camera frame and Aim at surface to place a shot. Pick a focus point, set a nonzero aperture and render multiple perspective samples. Import a Radiance HDR panorama or rotate a procedural sky. Save a lighting setup to reuse the area lights and environment. Choose transparent background with shadows only for compositing. Custom sizes are in pixels. A positive noise threshold can end the render early. Output exports all saved cameras as a ZIP of PNGs or a single looping APNG around the current target.',
+    commands: ['fitToVisible', 'setCameraMode', 'setViewAxis', 'saveRenderCamera', 'recallRenderCamera', 'removeRenderCamera'],
+    related: ['view', 'model', 'settings']
   },
   notifications: {
     title: 'Notifications',

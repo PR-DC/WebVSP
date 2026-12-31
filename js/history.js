@@ -47,7 +47,12 @@ class WEBVSP_HISTORY {
    * @returns {WvspFile}
    */
   static cloneSnapshot(data) {
-    return JSON.parse(JSON.stringify(data));
+    // Panorama strings are immutable. Keep their references across undo
+    // steps instead of serializing megabytes for every camera adjustment.
+    const { renderEnvironments, ...model } = data;
+    const copy = JSON.parse(JSON.stringify(model));
+    if(renderEnvironments) copy.renderEnvironments = renderEnvironments.map((env) => ({ ...env }));
+    return copy;
   }
 
   /**
@@ -75,7 +80,7 @@ class WEBVSP_HISTORY {
      */
     const capture = () => {
       const snapshot = geometry.buildWvspData(treeApi.getGeometryState(), collectGeometryNodes);
-      const serialized = JSON.stringify(snapshot);
+      const serialized = JSON.stringify({ ...snapshot, renderEnvironments: undefined });
       return { data: snapshot, serialized };
     };
 
@@ -86,8 +91,10 @@ class WEBVSP_HISTORY {
       if(restoring) {
         return;
       }
-      if(index >= 0 && entries[index]?.serialized === entry.serialized) {
-        return;
+      if(index >= 0 && entries[index].serialized === entry.serialized) {
+        const old = entries[index].data.renderEnvironments ?? [];
+        const next = entry.data.renderEnvironments ?? [];
+        if(old.length === next.length && old.every((env, i) => env.name === next[i].name && env.data === next[i].data)) return;
       }
       entries = entries.slice(0, index + 1);
       entries.push({ data: cloneSnapshot(entry.data), serialized: entry.serialized });
@@ -218,5 +225,5 @@ export const { emitHistoryCommit, emitHistorySchedule, createHistoryManager } = 
 /**
  * @typedef {object} HistoryEntry
  * @property {WvspFile} data
- * @property {string} serialized
+ * @property {string} serialized Snapshot excluding embedded panoramas, which are compared separately.
  */

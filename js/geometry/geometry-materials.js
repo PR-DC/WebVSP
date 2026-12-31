@@ -11,10 +11,40 @@
 /** @typedef {import('../types.js').GeometryMaterial} GeometryMaterial */
 import { clamp01 } from '../helpers.js';
 
+const metals = new Set(['Brass', 'Bronze', 'Chrome', 'Copper', 'Gold', 'Silver', 'Aluminum', 'Shiny Gold']);
+
 /**
  * Resolves material presets and validates stored surface colors.
  */
 class WEBVSP_GEOMETRY_MATERIALS {
+
+  /**
+   * Resolves the physical surface shared by the material editor and render worker.
+   * @param {Partial<GeometryMaterial>} [material] Existing preset or component surface.
+   * @returns {{roughness:number,metalness:number,transmission:number,ior:number}} Render coefficients.
+   */
+  static physicalSurface(material = {}) {
+    return {
+      roughness: material.roughness ?? Math.max(0.12, Math.pow(2 / ((material.shininess ?? 32) + 2), 0.25)),
+      metalness: material.metalness ?? (metals.has(material.name) ? 0.88 : 0),
+      transmission: material.transmission ?? 0,
+      ior: material.ior ?? 1.5
+    };
+  }
+
+  /**
+   * Keeps optional fields absent for unchanged older materials.
+   * @param {Partial<GeometryMaterial>} material Stored values.
+   * @returns {Partial<GeometryMaterial>} Valid physical overrides.
+   */
+  static overrides(material) {
+    const result = {};
+    for(const key of ['roughness', 'metalness', 'transmission', 'ior']) {
+      if(!Number.isFinite(material[key])) continue;
+      result[key] = key === 'ior' ? Math.min(2.333, Math.max(1, material[key])) : clamp01(material[key]);
+    }
+    return result;
+  }
 
   /**
    * Constructs an RGB value from the supplied channels.
@@ -43,6 +73,7 @@ class WEBVSP_GEOMETRY_MATERIALS {
    */
   static cloneMaterial(material) {
     return {
+      ...overrides(material),
       name: material.name,
       ambient: { ...material.ambient },
       diffuse: { ...material.diffuse },
@@ -78,6 +109,7 @@ class WEBVSP_GEOMETRY_MATERIALS {
     }
     const fallback = DEFAULT_MATERIAL;
     return {
+      ...overrides(incoming),
       name: typeof incoming.name === 'string' && incoming.name.length > 0 ? incoming.name : fallback.name,
       ambient: normalizeColor(incoming.ambient, fallback.ambient),
       diffuse: normalizeColor(incoming.diffuse, fallback.diffuse),
@@ -89,9 +121,9 @@ class WEBVSP_GEOMETRY_MATERIALS {
   }
 }
 
-const { makeColor, normalizeColor } = WEBVSP_GEOMETRY_MATERIALS;
+const { makeColor, normalizeColor, overrides } = WEBVSP_GEOMETRY_MATERIALS;
 
-export const { findMaterialPreset, cloneMaterial, normalizeMaterial } = WEBVSP_GEOMETRY_MATERIALS;
+export const { physicalSurface, findMaterialPreset, cloneMaterial, normalizeMaterial } = WEBVSP_GEOMETRY_MATERIALS;
 
 /**
  * @type {GeometryMaterial}
@@ -362,6 +394,19 @@ export const MATERIAL_DATABASE = [
     emissive: makeColor(0.0, 0.0, 0.0),
     alpha: 1.0,
     shininess: 10.0
+  },
+  {
+    name: 'Clear Glass',
+    ambient: makeColor(0.04, 0.04, 0.04),
+    diffuse: makeColor(0.96, 0.99, 1),
+    specular: makeColor(1, 1, 1),
+    emissive: makeColor(0, 0, 0),
+    alpha: 1,
+    shininess: 100,
+    roughness: 0.04,
+    metalness: 0,
+    transmission: 1,
+    ior: 1.5
   },
   {
     name: 'Glass Light',

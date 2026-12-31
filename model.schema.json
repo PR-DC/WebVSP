@@ -42,6 +42,34 @@
             }
           ]
         },
+        "renderCameras": {
+          "description": "Named render setups in menu order. Missing or empty means no saved cameras. Opening a project does not override the current view.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RenderCamera"
+          }
+        },
+        "renderEnvironments": {
+          "description": "Embedded HDR images shared by name across shots and presets.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RenderEnvironment"
+          }
+        },
+        "renderPresets": {
+          "description": "Reusable project lighting rigs.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RenderPreset"
+          }
+        },
+        "renderLights": {
+          "description": "Rectangular light sources shared by all cameras. Missing or empty uses only the chosen environment.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RenderLight"
+          }
+        },
         "exportScale": {
           "description": "Output coordinate units represented by one model length unit in mesh exports and physical-property reports.",
           "type": "number",
@@ -569,6 +597,30 @@
           "description": "Phong highlight exponent. Higher values produce a smaller highlight.",
           "type": "number",
           "minimum": 0
+        },
+        "roughness": {
+          "description": "Render microfacet roughness from polished to matte. Defaults to an estimate from shininess.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "metalness": {
+          "description": "Metallic fraction. Defaults to 0.88 on metal presets and zero elsewhere.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "transmission": {
+          "description": "Light transmitted through glass, independent of alpha. Defaults to zero.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "ior": {
+          "description": "Refractive index for dielectric surfaces. Defaults to 1.5.",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 2.333
         }
       },
       "required": [
@@ -3869,6 +3921,359 @@
           "minimum": 0
         }
       },
+      "additionalProperties": false
+    },
+    "RenderCamera": {
+      "description": "Named camera and its render settings. The current model supplies the visible surfaces and materials.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Unique nonblank camera name in this project.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "\\S"
+        },
+        "position": {
+          "description": "Eye position in world X, Y, Z model units. Must differ from target.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "target": {
+          "description": "Orbit center in world X, Y, Z model units.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "up": {
+          "description": "Nonzero camera up direction in world coordinates.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "projection": {
+          "description": "Perspective or orthographic lens.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CameraMode"
+            }
+          ]
+        },
+        "fov": {
+          "description": "Vertical field of view in degrees. Also defines the unzoomed orthographic span at the target.",
+          "type": "number",
+          "minimum": 10,
+          "maximum": 120
+        },
+        "zoom": {
+          "description": "Positive magnification relative to that span.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "resolution": {
+          "description": "Canvas pixels or fixed 1280 × 720, 1920 × 1080, 1080 × 1080 or 1080 × 1920 pixels. Custom uses options.width and options.height.",
+          "enum": [
+            "viewport",
+            "hd",
+            "full",
+            "square",
+            "portrait",
+            "custom"
+          ]
+        },
+        "engine": {
+          "description": "Progressive shaded rendering with soft shadows or GPU path tracing.",
+          "enum": [
+            "studio",
+            "path"
+          ]
+        },
+        "light": {
+          "description": "Lighting environment.",
+          "enum": [
+            "studio",
+            "day",
+            "sunset"
+          ]
+        },
+        "exposure": {
+          "description": "Brightness in stops relative to the environment.",
+          "type": "number",
+          "minimum": -4,
+          "maximum": 4
+        },
+        "floor": {
+          "description": "Whether to include a ground plane below the model.",
+          "type": "boolean"
+        },
+        "options": {
+          "description": "Optional custom output, lighting, focus and sampling settings.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RenderOptions"
+            }
+          ]
+        },
+        "samples": {
+          "description": "Target samples per pixel before the render stops.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        }
+      },
+      "required": [
+        "name",
+        "position",
+        "target",
+        "up",
+        "projection",
+        "fov",
+        "zoom",
+        "resolution",
+        "engine",
+        "light",
+        "exposure",
+        "floor",
+        "samples"
+      ],
+      "additionalProperties": false
+    },
+    "CameraMode": {
+      "description": "Projection used by the viewport or a saved camera.",
+      "enum": [
+        "perspective",
+        "orthographic"
+      ]
+    },
+    "RenderOptions": {
+      "description": "Optional rendering controls for version 1 projects.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "Custom output width in pixels. Defaults to 1920.",
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "height": {
+          "description": "Custom output height in pixels. Defaults to 1080.",
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "aspect": {
+          "description": "Ratio used to couple custom size edits. Defaults to free.",
+          "enum": [
+            "free",
+            "16:9",
+            "4:3",
+            "1:1",
+            "9:16"
+          ]
+        },
+        "background": {
+          "description": "Backdrop behind the model. Defaults to preset.",
+          "enum": [
+            "preset",
+            "color",
+            "transparent",
+            "environment"
+          ]
+        },
+        "backdrop": {
+          "description": "Solid sRGB background in #RRGGBB notation. Defaults to white.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "shadow": {
+          "description": "Receive only shadows on the enabled ground plane. Defaults to false.",
+          "type": "boolean"
+        },
+        "rotation": {
+          "description": "Environment rotation about world Z in degrees. Defaults to zero.",
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "brightness": {
+          "description": "Environment intensity multiplier. Defaults to one.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "hdr": {
+          "description": "Name in renderEnvironments or empty for procedural lighting.",
+          "type": "string"
+        },
+        "aperture": {
+          "description": "Lens diameter in model units. Zero disables depth of field.",
+          "type": "number",
+          "minimum": 0
+        },
+        "focus": {
+          "description": "Perspective focal distance in model units. Zero focuses at the target.",
+          "type": "number",
+          "minimum": 0
+        },
+        "noise": {
+          "description": "Stop at this percentage RMS image change across two successive measurements. Zero disables adaptive stopping.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false
+    },
+    "RenderEnvironment": {
+      "description": "Embedded Radiance panorama shared by camera and lighting presets.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Unique file label.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "data": {
+          "description": "Base64 Radiance RGBE (.hdr) image, up to 16 MiB decoded and 4096 by 2048 pixels.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 22369624
+        }
+      },
+      "required": [
+        "name",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "RenderPreset": {
+      "description": "Named lighting rig. Applying one replaces the current project emitters in a single undo step.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Unique lighting setup name.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "lights": {
+          "description": "Independent emitter placements.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RenderLight"
+          }
+        },
+        "light": {
+          "description": "Base lighting environment.",
+          "enum": [
+            "studio",
+            "day",
+            "sunset"
+          ]
+        },
+        "options": {
+          "description": "Environment brightness, rotation, panorama and backdrop settings.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RenderOptions"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "lights",
+        "light",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "RenderLight": {
+      "description": "Rectangular emitter shared by all project cameras. The front faces the target along local negative Z.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Unique nonblank light name within the project.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "\\S"
+        },
+        "position": {
+          "description": "Center in world X, Y, Z model units. Must differ from target.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "target": {
+          "description": "Point in world X, Y, Z model units defining the direction of emission.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "up": {
+          "description": "Nonzero direction defining the vertical edge and roll.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "color": {
+          "description": "Emitted sRGB color in six-digit hexadecimal notation with a leading #.",
+          "type": "string",
+          "pattern": "^#[a-fA-F0-9]{6}$"
+        },
+        "intensity": {
+          "description": "Radiance multiplier from 0 through 1000. New lights use 12.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "width": {
+          "description": "Positive horizontal size in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "description": "Positive vertical size in model units.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "enabled": {
+          "description": "Include the emitter in preview, rendering and named camera exports.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "position",
+        "target",
+        "up",
+        "color",
+        "intensity",
+        "width",
+        "height",
+        "enabled"
+      ],
       "additionalProperties": false
     }
   }

@@ -23,6 +23,7 @@ import { restoreTabState } from '../settings.js';
 import { WEBVSP_BOOLEAN_PANEL } from './boolean-panel.js';
 import { WEBVSP_CONTEXT_HELP } from './context-help.js';
 import { WEBVSP_NOTIFICATIONS } from './notifications.js';
+import { WEBVSP_WORKSPACES } from './workspaces.js';
 import { WEBVSP_PROP_IMPORT_PANEL } from './prop-import-panel.js';
 import { attachFileHandlers } from './io-panel.js';
 import { getGeometryNode, getGeometryState, setGeometryState, selectGeometryNode } from './geometry-browser-panel.js';
@@ -120,6 +121,7 @@ class WEBVSP_UI_FACTORY {
     );
     const notifications = new WEBVSP_NOTIFICATIONS();
     const help = new WEBVSP_CONTEXT_HELP();
+    const workspaces = new WEBVSP_WORKSPACES(scene.app, notifications);
     const booleanPanel = new WEBVSP_BOOLEAN_PANEL(state, geometry.booleans, geomManager.browser, scene, notifications);
     const treeApi = {
       getGeometryState,
@@ -201,6 +203,7 @@ class WEBVSP_UI_FACTORY {
       editPanel,
       help,
       notifications,
+      workspaces,
       propImport,
       booleanPanel,
       settings,

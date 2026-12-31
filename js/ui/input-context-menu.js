@@ -163,7 +163,8 @@ class WEBVSP_INPUT_CONTEXT_MENU {
     });
     document.addEventListener('editor-tab-change', () => {
       window.queueMicrotask(() => {
-        captureInputDefaults(document.querySelector('.editor-body .tab-panel.active') ?? document);
+        const tab = document.querySelector('#geom-editor .editor-body .tab-panel.active');
+        if(tab) captureInputDefaults(tab);
       });
     });
   }

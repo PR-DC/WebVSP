@@ -47,8 +47,8 @@ class WEBVSP_SCENE_GRID {
     const updateTheme = (theme) => {
       const config =
         theme === 'light'
-          ? { color1: 0x4f5b6b, color2: 0x8c98a6, opacity: 0.35, axesOpacity: 0.65 }
-          : { color1: 0xbec7d1, color2: 0x8793a0, opacity: 0.6, axesOpacity: 1 };
+          ? { color1: 0x4f5b6b, color2: 0x8c98a6, opacity: 0.35, axes: [0xb32b43, 0x24723b, 0x235ab8] }
+          : { color1: 0xbec7d1, color2: 0x8793a0, opacity: 0.6, axes: [0xff5269, 0x81d963, 0x599fff] };
       const major = new THREE.Color(config.color1);
       const minor = new THREE.Color(config.color2);
       const colors = grid.geometry.getAttribute('color');
@@ -59,8 +59,7 @@ class WEBVSP_SCENE_GRID {
       }
       colors.needsUpdate = true;
       grid.material.opacity = config.opacity;
-      axesMaterial.transparent = config.axesOpacity !== 1;
-      axesMaterial.opacity = config.axesOpacity;
+      axesHelper.setColors(...config.axes);
     };
 
     updateTheme('dark');

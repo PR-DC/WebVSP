@@ -12,6 +12,7 @@ import * as THREE from 'three';
  * @typedef {object} FrameOptions
  * @property {HTMLElement | null} viewport
  * @property {THREE.WebGLRenderer} renderer
+ * @property {import('./render-view.js').WEBVSP_RENDER_VIEW} renderView
  * @property {import('./scene-cog.js').WEBVSP_SCENE_COG} cog
  * @property {{ setSize: (width: number, height: number) => void; render: () => void }} composer
  * @property {{ setSize: (width: number, height: number) => void; render: () => void }} outlineComposer
@@ -61,18 +62,37 @@ class WEBVSP_SCENE_FRAME {
     } = options;
     const clock = new THREE.Clock();
     const size = new THREE.Vector2();
+    const lastObserver = new THREE.Matrix4();
+    const lastProjection = new THREE.Matrix4();
+    let resized = true;
 
     const resize = () => {
       if(!viewport) {
         return;
       }
-      const { width, height } = viewport.getBoundingClientRect();
-      activeSection.setResolution(width, height);
-      renderer.setSize(Math.max(1, width), Math.max(1, height));
-      composer.setSize(Math.max(1, width), Math.max(1, height));
-      outlineComposer.setSize(Math.max(1, width), Math.max(1, height));
-      outlinePassLight.setSize(Math.max(1, width), Math.max(1, height));
+      const { width, height } = getViewportSize();
+      resized = true;
+      const canvas = renderer.domElement;
+      const { renderView } = options;
+      if(renderView.active) renderView.resize(width, height, renderer.getPixelRatio());
+      if(!renderView.active || renderView.setup.active) {
+        renderer.getSize(size);
+        if(size.x !== width || size.y !== height) renderer.setSize(width, height);
+        else {
+          canvas.style.width = width + 'px';
+          canvas.style.height = height + 'px';
+        }
+        activeSection.setResolution(width, height);
+        composer.setSize(width, height);
+        outlineComposer.setSize(width, height);
+        outlinePassLight.setSize(width, height);
+      }
       const activeCamera = getActiveCamera();
+      // Only the observer follows the free space between panels. The
+      // orientation widget stays anchored above the viewport toolbar.
+      const offset = renderView.setup?.active ? renderView.setup.panelSpace(width).offset : 0;
+      if(offset) activeCamera.setViewOffset(width, height, offset, 0, width, height);
+      else if(activeCamera.view?.enabled) activeCamera.clearViewOffset();
       if(activeCamera instanceof THREE.PerspectiveCamera) {
         activeCamera.aspect = width / Math.max(1, height);
         activeCamera.updateProjectionMatrix();
@@ -84,11 +104,30 @@ class WEBVSP_SCENE_FRAME {
     /** @param {boolean} [showViewHelper=true] Draw the orientation widget and interactive annotations. */
     const renderFrame = (showViewHelper = true) => {
       const delta = clock.getDelta();
-      transformGizmo.sync();
+      const setup = options.renderView.setup;
       const animating = viewHelper.tick(delta);
       controls.enabled = !animating && !transformGizmo.isDragging();
       controls.update();
       camera.updateCameraClippingForVisible();
+      transformGizmo.sync();
+      if(options.renderView.active) {
+        // CLI previews have no interactive scene. In the workspace the shot
+        // is independent of the regular Design passes and orbit controller.
+        if(!setup.active) {
+          options.renderView.draw(getActiveCamera());
+          return;
+        }
+        const observer = getActiveCamera();
+        // The image is composited by the browser. Repainting a stationary
+        // WebGL viewport for every sample can starve the worker's GPU queue.
+        const repaint = resized || animating || setup.guides.dirty || options.renderView.dirty ||
+          !lastObserver.equals(observer.matrixWorld) || !lastProjection.equals(observer.projectionMatrix);
+        setup.draw(observer);
+        if(!repaint && options.renderView.tracing) return;
+        resized = false;
+        lastObserver.copy(observer.matrixWorld);
+        lastProjection.copy(observer.projectionMatrix);
+      }
       grid.updateScale(camera.getViewHeight(), renderer.getSize(size).y, controls.target);
       sceneStats.tick();
       outlineComposer.render();
@@ -96,7 +135,7 @@ class WEBVSP_SCENE_FRAME {
       edgeCompositePass.uniforms.tEdge2.value = outlineLightData.renderTargetEdgeBuffer2.texture;
       composer.render();
       if(showViewHelper) {
-        cog.render(renderer, getActiveCamera(), size.y);
+        if(!options.renderView.active) cog.render(renderer, getActiveCamera(), size.y);
         viewHelper.render();
       }
     };

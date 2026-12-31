@@ -37,7 +37,7 @@ import {
   rgbToHex,
   setRangePairValue
 } from '../helpers.js';
-import { MATERIAL_DATABASE, cloneMaterial, findMaterialPreset } from '../geometry/geometry-materials.js';
+import { MATERIAL_DATABASE, cloneMaterial, findMaterialPreset, physicalSurface } from '../geometry/geometry-materials.js';
 import { normalizeAppearance } from '../geometry/geometry-appearance.js';
 import { emitHistorySchedule } from '../history.js';
 
@@ -248,6 +248,7 @@ class WEBVSP_EDIT_PANEL_GEN {
     const materialSelect = document.getElementById('material-select');
     const tessChordRange = document.getElementById('gen-tess-chord-range');
     const tessChordInput = document.getElementById('gen-tess-chord');
+    const physical = ['roughness', 'metalness', 'transmission', 'ior'];
     const alphaRange = document.getElementById('mat-alpha-range');
     const alphaInput = document.getElementById('mat-alpha');
     const shininessRange = document.getElementById('mat-shininess-range');
@@ -390,6 +391,7 @@ class WEBVSP_EDIT_PANEL_GEN {
       diffuseControl?.setEnabled(enabled);
       specularControl?.setEnabled(enabled);
       emissiveControl?.setEnabled(enabled);
+      for(const key of physical) document.getElementById('mat-' + key).disabled = !enabled;
       if(materialSelect) {
         materialSelect.disabled = !enabled;
       }
@@ -429,6 +431,8 @@ class WEBVSP_EDIT_PANEL_GEN {
         diffuseControl?.setValue(rgbToHex(material.diffuse));
         specularControl?.setValue(rgbToHex(material.specular));
         emissiveControl?.setValue(rgbToHex(material.emissive));
+        const surface = physicalSurface(material);
+        for(const key of physical) document.getElementById('mat-' + key).value = Number(surface[key].toPrecision(6));
         setRangePairValue(alphaRange, alphaInput, material.alpha);
         setRangePairValue(shininessRange, shininessInput, material.shininess);
         syncMaterialSelect(materialSelect, material.name);
@@ -567,6 +571,26 @@ class WEBVSP_EDIT_PANEL_GEN {
         }
         geometry.setChordDivisions(state.activeGeometryId, value);
       });
+
+      for(const key of physical) {
+        const input = document.getElementById('mat-' + key);
+        const apply = () => {
+          const appearance = state.activeGeometryId && geometry.getAppearance(state.activeGeometryId);
+          if(!appearance) return;
+          const surface = physicalSurface(appearance.material);
+          if(input.validity.valid && Number.isFinite(input.valueAsNumber)) {
+            surface[key] = input.valueAsNumber;
+            Object.assign(appearance.material, surface, { name: customMaterialName });
+            geometry.setAppearance(state.activeGeometryId, appearance);
+            syncMaterialSelect(materialSelect, appearance.material.name);
+          }
+          input.value = Number(surface[key].toPrecision(6));
+        };
+        input.addEventListener('change', apply);
+        input.addEventListener('keydown', (event) => {
+          if(event.key === 'Enter') apply();
+        });
+      }
 
       bindRangePair(
         alphaRange,

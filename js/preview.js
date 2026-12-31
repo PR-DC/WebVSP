@@ -18,7 +18,7 @@ export class WEBVSP_PREVIEW_HOST {
    * @param {import('electron').App} app Electron application.
    * @param {import('./types.js').WvspFile} snapshot Project to render.
    * @param {{format: 'png' | 'stl' | 'glb' | 'report' | 'buildability', width?: number, height?: number,
-   *   axis?: string | null, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
+   *   axis?: string | null, camera?: string, overrideSize?: boolean, scale?: number, targetMass?: number | null, componentIds?: string[] | null,
    *   policy?: object, csv?: boolean, decimalComma?: boolean, includeHidden?: boolean, out?: string}} options Output request.
    * @returns {Promise<unknown>}
    */
@@ -48,13 +48,16 @@ export class WEBVSP_PREVIEW_HOST {
         win.loadFile(path.join(app.getAppPath(), 'dist', 'renderer', 'index.html'), { hash: 'preview' })
           .then(() => win.webContents.executeJavaScript(
             `window.webvspProjectOutput(JSON.parse(${JSON.stringify(JSON.stringify(snapshot))}), ${JSON.stringify({
-              format, width, height, axis, scale: options.scale, targetMass: options.targetMass,
+              format, width, height, axis, camera: options.camera, overrideSize: options.overrideSize,
+              scale: options.scale, targetMass: options.targetMass,
               csv: options.csv, decimalComma: options.decimalComma, includeHidden: options.includeHidden,
               componentIds: options.componentIds, policy: options.policy
             })})`
           )),
         new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error(`WebVSP ${format.toUpperCase()} output timed out.`)), 30000);
+          // Named shots use the saved sample budget and have their own progress watchdog.
+          const timeout = options.camera ? 3600000 : 30000;
+          timer = setTimeout(() => reject(new Error(`WebVSP ${format.toUpperCase()} output timed out.`)), timeout);
           win.webContents.once('render-process-gone', (_event, details) => {
             reject(new Error(`WebVSP renderer stopped (${details.reason}).`));
           });

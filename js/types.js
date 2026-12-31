@@ -18,6 +18,7 @@
  */
 
 /**
+ * Projection used by the viewport or a saved camera.
  * @typedef {'perspective' | 'orthographic'} CameraMode
  */
 
@@ -48,6 +49,14 @@
  * @jsonConstraint alpha {"minimum":0,"maximum":1}
  * @property {number} shininess Phong highlight exponent. Higher values produce a smaller highlight.
  * @jsonConstraint shininess {"minimum":0}
+ * @property {number} [roughness] Render microfacet roughness from polished to matte. Defaults to an estimate from shininess.
+ * @jsonConstraint roughness {"minimum":0,"maximum":1}
+ * @property {number} [metalness] Metallic fraction. Defaults to 0.88 on metal presets and zero elsewhere.
+ * @jsonConstraint metalness {"minimum":0,"maximum":1}
+ * @property {number} [transmission] Light transmitted through glass, independent of alpha. Defaults to zero.
+ * @jsonConstraint transmission {"minimum":0,"maximum":1}
+ * @property {number} [ior] Refractive index for dielectric surfaces. Defaults to 1.5.
+ * @jsonConstraint ior {"minimum":1,"maximum":2.333}
  */
 
 /**
@@ -990,6 +999,99 @@
  */
 
 /**
+ * Optional rendering controls for version 1 projects.
+ * @typedef {object} RenderOptions
+ * @property {number} [width] Custom output width in pixels. Defaults to 1920.
+ * @property {number} [height] Custom output height in pixels. Defaults to 1080.
+ * @property {'free' | '16:9' | '4:3' | '1:1' | '9:16'} [aspect] Ratio used to couple custom size edits. Defaults to free.
+ * @property {'preset' | 'color' | 'transparent' | 'environment'} [background] Backdrop behind the model. Defaults to preset.
+ * @property {string} [backdrop] Solid sRGB background in #RRGGBB notation. Defaults to white.
+ * @property {boolean} [shadow] Receive only shadows on the enabled ground plane. Defaults to false.
+ * @property {number} [rotation] Environment rotation about world Z in degrees. Defaults to zero.
+ * @property {number} [brightness] Environment intensity multiplier. Defaults to one.
+ * @property {string} [hdr] Name in renderEnvironments or empty for procedural lighting.
+ * @property {number} [aperture] Lens diameter in model units. Zero disables depth of field.
+ * @property {number} [focus] Perspective focal distance in model units. Zero focuses at the target.
+ * @property {number} [noise] Stop at this percentage RMS image change across two successive measurements. Zero disables adaptive stopping.
+ * @jsonConstraint width {"type":"integer","minimum":16,"maximum":4096}
+ * @jsonConstraint height {"type":"integer","minimum":16,"maximum":4096}
+ * @jsonConstraint backdrop {"pattern":"^#[0-9a-fA-F]{6}$"}
+ * @jsonConstraint rotation {"minimum":-360,"maximum":360}
+ * @jsonConstraint brightness {"minimum":0,"maximum":100}
+ * @jsonConstraint aperture {"minimum":0}
+ * @jsonConstraint focus {"minimum":0}
+ * @jsonConstraint noise {"minimum":0,"maximum":10}
+ */
+
+/**
+ * Embedded Radiance panorama shared by camera and lighting presets.
+ * @typedef {object} RenderEnvironment
+ * @property {string} name Unique file label.
+ * @property {string} data Base64 Radiance RGBE (.hdr) image, up to 16 MiB decoded and 4096 by 2048 pixels.
+ * @jsonConstraint name {"minLength":1,"maxLength":160}
+ * @jsonConstraint data {"minLength":1,"maxLength":22369624}
+ */
+
+/**
+ * Named lighting rig. Applying one replaces the current project emitters in a single undo step.
+ * @typedef {object} RenderPreset
+ * @property {string} name Unique lighting setup name.
+ * @property {RenderLight[]} lights Independent emitter placements.
+ * @property {'studio' | 'day' | 'sunset'} light Base lighting environment.
+ * @property {RenderOptions} options Environment brightness, rotation, panorama and backdrop settings.
+ * @jsonConstraint name {"minLength":1,"maxLength":80}
+ */
+
+/**
+ * Named camera and its render settings. The current model supplies the visible surfaces and materials.
+ * @typedef {object} RenderCamera
+ * @property {string} name Unique nonblank camera name in this project.
+ * @property {number[]} position Eye position in world X, Y, Z model units. Must differ from target.
+ * @property {number[]} target Orbit center in world X, Y, Z model units.
+ * @property {number[]} up Nonzero camera up direction in world coordinates.
+ * @property {CameraMode} projection Perspective or orthographic lens.
+ * @property {number} fov Vertical field of view in degrees. Also defines the unzoomed orthographic span at the target.
+ * @property {number} zoom Positive magnification relative to that span.
+ * @property {'viewport' | 'hd' | 'full' | 'square' | 'portrait' | 'custom'} resolution Canvas pixels or fixed 1280 × 720, 1920 × 1080, 1080 × 1080 or 1080 × 1920 pixels. Custom uses options.width and options.height.
+ * @property {'studio' | 'path'} engine Progressive shaded rendering with soft shadows or GPU path tracing.
+ * @property {'studio' | 'day' | 'sunset'} light Lighting environment.
+ * @property {number} exposure Brightness in stops relative to the environment.
+ * @property {boolean} floor Whether to include a ground plane below the model.
+ * @property {RenderOptions} [options] Optional custom output, lighting, focus and sampling settings.
+ * @property {number} samples Target samples per pixel before the render stops.
+ * @jsonConstraint name {"minLength":1,"maxLength":80,"pattern":"\\S"}
+ * @jsonConstraint position {"minItems":3,"maxItems":3}
+ * @jsonConstraint target {"minItems":3,"maxItems":3}
+ * @jsonConstraint up {"minItems":3,"maxItems":3}
+ * @jsonConstraint fov {"minimum":10,"maximum":120}
+ * @jsonConstraint zoom {"exclusiveMinimum":0}
+ * @jsonConstraint exposure {"minimum":-4,"maximum":4}
+ * @jsonConstraint samples {"type":"integer","minimum":1,"maximum":4096}
+ */
+
+/**
+ * Rectangular emitter shared by all project cameras. The front faces the target along local negative Z.
+ * @typedef {object} RenderLight
+ * @property {string} name Unique nonblank light name within the project.
+ * @property {number[]} position Center in world X, Y, Z model units. Must differ from target.
+ * @property {number[]} target Point in world X, Y, Z model units defining the direction of emission.
+ * @property {number[]} up Nonzero direction defining the vertical edge and roll.
+ * @property {string} color Emitted sRGB color in six-digit hexadecimal notation with a leading #.
+ * @property {number} intensity Radiance multiplier from 0 through 1000. New lights use 12.
+ * @property {number} width Positive horizontal size in model units.
+ * @property {number} height Positive vertical size in model units.
+ * @property {boolean} enabled Include the emitter in preview, rendering and named camera exports.
+ * @jsonConstraint name {"minLength":1,"maxLength":80,"pattern":"\\S"}
+ * @jsonConstraint position {"minItems":3,"maxItems":3}
+ * @jsonConstraint target {"minItems":3,"maxItems":3}
+ * @jsonConstraint up {"minItems":3,"maxItems":3}
+ * @jsonConstraint color {"pattern":"^#[a-fA-F0-9]{6}$"}
+ * @jsonConstraint intensity {"minimum":0,"maximum":1000}
+ * @jsonConstraint width {"exclusiveMinimum":0}
+ * @jsonConstraint height {"exclusiveMinimum":0}
+ */
+
+/**
  * Versioned WebVSP project. The geometry tree provides hierarchy, names, visibility, and rendering overrides.
  * @typedef {object} WvspFile
  * @property {1} version Native project format version, currently 1.
@@ -997,6 +1099,10 @@
  * @property {Record<string, WvspGeometryData>} geometries Component parameter records keyed by the matching tree-node ID.
  * @property {DisplayMode} [displayMode] Overall drawing mode used when a tree node and its ancestors inherit.
  * @property {MassSettings} [massSettings] Optional skin preset.
+ * @property {RenderCamera[]} [renderCameras] Named render setups in menu order. Missing or empty means no saved cameras. Opening a project does not override the current view.
+ * @property {RenderEnvironment[]} [renderEnvironments] Embedded HDR images shared by name across shots and presets.
+ * @property {RenderPreset[]} [renderPresets] Reusable project lighting rigs.
+ * @property {RenderLight[]} [renderLights] Rectangular light sources shared by all cameras. Missing or empty uses only the chosen environment.
  * @property {number} [exportScale] Output coordinate units represented by one model length unit in mesh exports and physical-property reports.
  * @jsonConstraint exportScale {"exclusiveMinimum":0}
  */

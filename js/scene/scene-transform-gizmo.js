@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 
 /**
- * @typedef {'geometry' | 'section'} TransformGizmoMode
+ * @typedef {'geometry' | 'section' | 'render'} TransformGizmoMode
  */
 
 /**
@@ -19,6 +19,7 @@ import * as THREE from 'three';
  * @property {THREE.Matrix4} matrix World-space handle frame. Its origin is the move/rotate pivot.
  * @property {number} radius World-space size used to keep the handles readable.
  * @property {(matrix: THREE.Matrix4) => void} onChange Receives every preview matrix during a drag.
+ * @property {(cancelled: boolean) => void} [onFinish] Completes one undoable gesture after the final preview.
  */
 
 /**
@@ -65,7 +66,7 @@ class WEBVSP_SCENE_TRANSFORM_GIZMO {
       toneMapped: false
     });
     const originMaterial = new THREE.MeshBasicMaterial({
-      color: 0xf3f6fa,
+      color: 0x52647b,
       depthTest: false,
       depthWrite: false,
       toneMapped: false
@@ -109,7 +110,7 @@ class WEBVSP_SCENE_TRANSFORM_GIZMO {
 
     /** @type {{ handle: { axis: 'x' | 'y' | 'z'; kind: 'move' | 'rotate' }; matrix: THREE.Matrix4;
      * origin: THREE.Vector3; orientation: THREE.Quaternion; direction: THREE.Vector3; start: number;
-     * vector?: THREE.Vector3; screenAngle: number } | null} */
+     * vector?: THREE.Vector3; screenAngle: number; owner: TransformGizmoTarget } | null} */
     let drag = null;
 
     const canvas = renderer.domElement;
@@ -273,6 +274,7 @@ class WEBVSP_SCENE_TRANSFORM_GIZMO {
       const center = project(originPoint);
       drag = {
         handle,
+        owner: target,
         matrix: target.matrix.clone(),
         origin: originPoint,
         orientation,
@@ -317,7 +319,9 @@ class WEBVSP_SCENE_TRANSFORM_GIZMO {
           .multiply(drag.orientation);
         next.compose(drag.origin, rotation, new THREE.Vector3(1, 1, 1));
       }
-      target.onChange(next);
+      // The frame loop refreshes the target for drawing. Keep the original
+      // transform and callbacks for the whole gesture, including cancellation.
+      drag.owner.onChange(next);
       event.preventDefault();
       event.stopImmediatePropagation();
       return true;
@@ -327,10 +331,12 @@ class WEBVSP_SCENE_TRANSFORM_GIZMO {
       if(!drag) {
         return false;
       }
-      if(event.type === 'pointercancel' && target) {
-        target.onChange(drag.matrix.clone());
+      const owner = drag.owner;
+      if(event.type === 'pointercancel') {
+        owner.onChange(drag.matrix.clone());
       }
       drag = null;
+      owner.onFinish?.(event.type === 'pointercancel');
       if(canvas.hasPointerCapture(event.pointerId)) {
         canvas.releasePointerCapture(event.pointerId);
       }
@@ -354,6 +360,7 @@ class WEBVSP_SCENE_TRANSFORM_GIZMO {
       pointerMove,
       pointerUp,
       getHandles: () => handles,
+      updateTheme: (theme) => originMaterial.color.setHex(theme === 'light' ? 0x34465c : 0x9faec1),
       isVisible: () => handles.visible,
       isDragging: () => drag !== null,
       dispose: () => {

@@ -165,6 +165,8 @@ export class WEBVSP_REFERENCE_BUILDER {
   static linkFields(catalog) {
     const groups = {
       version: 'files', geometries: 'files', tree: 'model', type: 'model', massSettings: 'surface',
+      'renderCameras[]': 'render', 'renderLights[]': 'render',
+      'renderPresets[]': 'render', 'renderEnvironments[]': 'render',
       xform: 'transform', appearance: 'appearance', massProps: 'mass', boolean: 'boolean',
       wing: 'wing', 'wing.sections': 'panels', 'wing.airfoils': 'airfoil', 'wing.controlSurfaces': 'control-surfaces',
       fuselage: 'fuselage', 'fuselage.xsecs': 'sections', rocketBody: 'rocket', bor: 'revolution', 'bor.xsecs': 'sections',

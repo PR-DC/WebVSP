@@ -240,6 +240,34 @@ export class WEBVSP_APP_COMMANDS {
   }
 
   /**
+   * Saves the active camera, lens, lighting and output settings in this project.
+   * @param {string} name Unique camera name, up to 80 characters.
+   * @param {string} [replace] Existing camera name to update or rename.
+   * @returns {boolean} False if the name conflicts or the camera to update is missing.
+   */
+  saveRenderCamera(name, replace) {
+    return this.app.scene.modules.renderCameras.save(name, replace);
+  }
+
+  /**
+   * Restores a saved camera and its render settings without starting a render.
+   * @param {string} name Name from getSnapshot().renderCameras.
+   * @returns {boolean} Whether the camera was found.
+   */
+  recallRenderCamera(name) {
+    return this.app.scene.modules.renderCameras.recall(name);
+  }
+
+  /**
+   * Removes a saved camera without changing the visible model or view.
+   * @param {string} name Name of the camera to delete.
+   * @returns {boolean} Whether the camera was removed.
+   */
+  removeRenderCamera(name) {
+    return this.app.scene.modules.renderCameras.remove(name);
+  }
+
+  /**
    * Shows or hides the scene grid.
    * @param {boolean} visible Requested grid visibility.
    * @returns {void}

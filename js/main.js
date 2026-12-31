@@ -306,6 +306,9 @@ export class WEBVSP_MAIN {
     ipcMain.handle('file:save-wvsp', (event, payload, title) => this.saveWvsp(event, payload, title));
     ipcMain.handle('file:load-wvsp', (event, title) => this.loadWvsp(event, title));
     ipcMain.handle('file:export-stl', (event, payload, title) => this.exportBinary(event, payload, 'STL', 'stl', title));
+    ipcMain.handle('file:export-zip', (event, payload, title) => this.exportBinary(event, payload, 'ZIP', 'zip', title));
+    ipcMain.handle('file:export-apng', (event, payload, title) => this.exportBinary(event, payload, 'APNG', 'apng', title));
+    ipcMain.handle('file:export-png', (event, payload, title) => this.exportBinary(event, payload, 'PNG', 'png', title));
     ipcMain.handle('file:export-mass', (_event, report, title) => this.exportMass(report, title));
     ipcMain.handle('file:export-glb', (event, payload, title) => this.exportBinary(event, payload, 'GLB', 'glb', title));
     ipcMain.handle('app:get-info', () => ({
@@ -457,11 +460,11 @@ export class WEBVSP_MAIN {
   }
 
   /**
-   * Prompts for an export path and writes binary geometry data.
+   * Prompts for an export path and writes geometry or image data.
    * @param {IpcMainInvokeEvent} _event Electron IPC invocation event.
    * @param {ArrayBuffer} payload Binary export contents.
-   * @param {'STL' | 'GLB'} format Display name for the export format.
-   * @param {'stl' | 'glb'} extension File extension for the export format.
+   * @param {'STL' | 'GLB' | 'PNG' | 'APNG' | 'ZIP'} format Display name for the export format.
+   * @param {'stl' | 'glb' | 'png' | 'apng' | 'zip'} extension File extension for the export format.
    * @param {string} title Localized native dialog title supplied by the renderer.
    * @returns {Promise<FileResult>} File-operation result.
    */

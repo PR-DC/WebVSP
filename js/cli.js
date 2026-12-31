@@ -27,7 +27,7 @@ export class WEBVSP_CLI {
     '              [--offset <index>] [--limit <1-100>]',
     '  webvsp validate <model.wvsp> [--json] [--out <report.json>]',
     '  webvsp list-components <model.wvsp> [--out <components.json>]',
-    '  webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right] [--out <image.png>]',
+    '  webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right | --camera <name>] [--out <image.png>]',
     '                 [--width <pixels>] [--height <pixels>]',
     '  webvsp export <model.wvsp> --format stl|glb [--scale <output-units-per-unit>] [--out <mesh>]',
     '  webvsp analyze <model.wvsp> [--scale <output-units-per-unit>]',
@@ -183,8 +183,8 @@ export class WEBVSP_CLI {
           : operation === 'export'
             ? { out: { type: 'string' }, scale: { type: 'string' }, format: { type: 'string' } }
           : format === 'png'
-          ? { out: { type: 'string' }, view: { type: 'string', default: 'iso' },
-              width: { type: 'string', default: '1200' }, height: { type: 'string', default: '800' } }
+          ? { out: { type: 'string' }, view: { type: 'string' }, camera: { type: 'string' },
+              width: { type: 'string' }, height: { type: 'string' } }
           : format === 'stl' || format === 'glb' ? { out: { type: 'string' }, scale: { type: 'string' } }
             : format === 'report'
               ? { out: { type: 'string' }, scale: { type: 'string' }, components: { type: 'string' },
@@ -220,6 +220,19 @@ export class WEBVSP_CLI {
         reportPath = this.outputPath(input, values.out, '.json');
       }
       if(format === 'png') {
+        if(values.camera !== undefined) {
+          if(values.view !== undefined || !values.camera.trim()) {
+            throw new Error('Specify a camera name or a standard view.');
+          }
+          if((values.width === undefined) !== (values.height === undefined)) {
+            throw new Error('Specify both width and height to override the saved camera resolution.');
+          }
+          options.camera = values.camera.trim();
+          options.overrideSize = values.width !== undefined;
+        }
+        values.view ??= 'iso';
+        values.width ??= '1200';
+        values.height ??= '800';
         if(!Object.hasOwn(this.views, values.view)) {
           throw new Error(`Unknown view ${values.view}.`);
         }
@@ -315,6 +328,9 @@ export class WEBVSP_CLI {
         return 0;
       }
       if(options) {
+        if(options.camera && !snapshot.renderCameras?.some((item) => item.name.trim() === options.camera)) {
+          throw new Error('Unknown project camera ' + options.camera + '.');
+        }
         if(!render) {
           const { default: electronPath } = await import('electron');
           return await new Promise((resolve, reject) => {
@@ -326,7 +342,9 @@ export class WEBVSP_CLI {
               outputArgs.push('--out', options.out);
             }
             if(options.format === 'png') {
-              outputArgs.push('--view', values.view, '--width', values.width, '--height', values.height);
+              if(options.camera) outputArgs.push('--camera=' + options.camera);
+              else outputArgs.push('--view', values.view);
+              if(!options.camera || options.overrideSize) outputArgs.push('--width', values.width, '--height', values.height);
             }
             if(options.scale !== undefined) {
               outputArgs.push('--scale', String(options.scale));

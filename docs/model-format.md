@@ -18,6 +18,10 @@ Use `"version": 1` for new projects.
 - `geometries`. Component parameter records keyed by the matching tree-node ID.
 - `displayMode`. Overall drawing mode used when a tree node and its ancestors inherit.
 - `massSettings`. Optional skin preset.
+- `renderCameras`. Named render setups in menu order. Missing or empty means no saved cameras. Opening a project does not override the current view.
+- `renderEnvironments`. Embedded HDR images shared by name across shots and presets.
+- `renderPresets`. Reusable project lighting rigs.
+- `renderLights`. Rectangular light sources shared by all cameras. Missing or empty uses only the chosen environment.
 - `exportScale`. Output coordinate units represented by one model length unit in mesh exports and physical-property reports.
 
 Set `tree.root` to the single vehicle node with ID `root`. Give each component a unique ID and use that ID for its parameter record in `geometries`. A wing uses the `wing` block in its record. The [property reference](model-properties.md) lists the available blocks, station properties, and transform fields.
@@ -42,6 +46,7 @@ npm run cli -- list-components aircraft.wvsp
 npm run cli -- analyze aircraft.wvsp --scale 1 --out mass.json
 npm run cli -- analyze aircraft.wvsp --all --format csv --out mass.csv
 npm run cli -- preview aircraft.wvsp --view iso --out aircraft.png
+npm run cli -- preview aircraft.wvsp --camera "Camera 1" --out studio.png
 npm run cli -- export aircraft.wvsp --format stl --out aircraft.stl
 npm run cli -- export aircraft.wvsp --format glb --out aircraft.glb
 npm run cli -- buildability aircraft.wvsp --policy requirements.json
@@ -53,7 +58,7 @@ Usage:
               [--offset <index>] [--limit <1-100>]
   webvsp validate <model.wvsp> [--json] [--out <report.json>]
   webvsp list-components <model.wvsp> [--out <components.json>]
-  webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right] [--out <image.png>]
+  webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right | --camera <name>] [--out <image.png>]
                  [--width <pixels>] [--height <pixels>]
   webvsp export <model.wvsp> --format stl|glb [--scale <output-units-per-unit>] [--out <mesh>]
   webvsp analyze <model.wvsp> [--scale <output-units-per-unit>]
@@ -64,7 +69,9 @@ Usage:
 
 The installed desktop executable runs the same commands, including their `--command` aliases. Run the installed `WebVSP.exe` directly using a command prompt or a process launcher that waits for the exit status.
 
-Preview validates the file and renders a PNG using the editor renderer. Mesh export validates the file and uses the same visible geometry and coordinate convention as the editor’s STL and GLB exports. For a VehicleVisualizer aircraft or prop, point `url` at the GLB and set `"axes": "webvsp"`. Use `exportScale` or the command-line `--scale` option to convert model coordinates to the output coordinate units expected by the consumer.
+Preview validates the file and renders a PNG using the editor renderer. Choose `--camera` to render a saved camera with its lighting, projection, engine and sample count. Use the name stored in the project. Fixed dimensions are preserved. Viewport defaults to 1200 × 800 pixels. Pass both `--width` and `--height` to override the saved dimensions. A named render times out after one hour.
+
+Mesh export validates the file and uses the same visible geometry and coordinate convention as the editor’s STL and GLB exports. For a VehicleVisualizer aircraft or prop, point `url` at the GLB and set `"axes": "webvsp"`. Use `exportScale` or the command-line `--scale` option to convert model coordinates to the output coordinate units expected by the consumer.
 
 Validation with `--json` prints `valid` and an `errors` array with each problem’s path and message. Use `--out report.json` to save the report. Status 0 means success, 1 means a file or rendering error, and 2 means invalid command-line arguments.
 

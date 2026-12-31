@@ -110,7 +110,7 @@ export class WEBVSP_SCENE_MANAGER {
         }
         return;
       }
-      scene.pickNodeId(event);
+      if(!scene.modules.renderView.active) scene.pickNodeId(event);
     });
 
     document.addEventListener('keydown', (event) => {

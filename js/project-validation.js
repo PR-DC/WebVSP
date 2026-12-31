@@ -72,6 +72,49 @@ export class WEBVSP_PROJECT_VALIDATOR {
   checkRelationships(snapshot) {
     const errors = [];
     const report = (path, message) => errors.push({ path, message });
+    const cameras = new Set();
+    for(const [index, camera] of (snapshot.renderCameras ?? []).entries()) {
+      const location = '/renderCameras/' + index;
+      if(cameras.has(camera.name.trim())) report(location + '/name', 'Camera names must be unique.');
+      cameras.add(camera.name.trim());
+      if(camera.position.every((value, i) => value === camera.target[i])) {
+        report(location + '/position', 'The camera must be away from its orbit target.');
+      }
+      if(!camera.up.some(Boolean)) report(location + '/up', 'Expected a nonzero up direction.');
+    }
+    const checkLights = (items, path) => {
+      const lights = new Set();
+      for(const [index, light] of items.entries()) {
+        const location = path + '/' + index;
+        if(lights.has(light.name.trim())) report(location + '/name', 'Light names must be unique.');
+        lights.add(light.name.trim());
+        if(light.position.every((value, i) => value === light.target[i])) {
+          report(location + '/position', 'The light must be away from its target.');
+        }
+        if(!light.up.some(Boolean)) report(location + '/up', 'Expected a nonzero up direction.');
+      }
+    };
+    checkLights(snapshot.renderLights ?? [], '/renderLights');
+    const environments = new Set();
+    for(const [index, env] of (snapshot.renderEnvironments ?? []).entries()) {
+      const location = '/renderEnvironments/' + index;
+      if(!env.name.trim() || environments.has(env.name)) report(location + '/name', 'Panorama names must be unique and nonblank.');
+      environments.add(env.name);
+      if(!/^[A-Za-z0-9+/]+={0,2}$/.test(env.data) || env.data.length % 4) report(location + '/data', 'Expected base64 HDR data.');
+    }
+    const presets = new Set();
+    for(const [index, rig] of (snapshot.renderPresets ?? []).entries()) {
+      const location = '/renderPresets/' + index;
+      if(!rig.name.trim() || presets.has(rig.name.trim())) report(location + '/name', 'Lighting setup names must be unique and nonblank.');
+      presets.add(rig.name.trim());
+      checkLights(rig.lights, location + '/lights');
+    }
+    for(const key of ['renderPresets', 'renderCameras']) {
+      for(const [index, item] of (snapshot[key] ?? []).entries()) {
+        const hdr = item.options?.hdr;
+        if(hdr && !environments.has(hdr)) report('/' + key + '/' + index + '/options/hdr', 'Unknown HDR panorama.');
+      }
+    }
     const nodes = new Map();
     const queue = [[snapshot.tree.root, '/tree/root']];
     while(queue.length) {

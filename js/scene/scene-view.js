@@ -127,7 +127,7 @@ class WEBVSP_SCENE_VIEW {
       if(!viewport) {
         return null;
       }
-      const rect = viewport.getBoundingClientRect();
+      const rect = controls.domElement.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       const meshes = getVisibleMeshes();
@@ -172,6 +172,7 @@ class WEBVSP_SCENE_VIEW {
     }, { capture: true, passive: true });
 
     return {
+      stopMotion,
       resetView,
       fitToVisible,
       centerToVisible,

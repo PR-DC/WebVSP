@@ -74,6 +74,20 @@
         <span data-i18n="titlebar.appName">WebVSP</span>
         <span id="help-prompt" role="status" data-i18n="help.prompt" hidden></span>
       </div>
+      <div class="workspace-tabs" role="tablist" data-i18n-aria-label="workspace.label">
+        <button id="workspace-design" role="tab" type="button" aria-selected="true" aria-controls="viewport" data-i18n-title="workspace.design">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 12-12 5 5L9 20l-6 1zM13 6l5 5M4 15l5 5" /></svg>
+          <span data-i18n="workspace.design">Design</span>
+        </button>
+        <button id="workspace-render" role="tab" type="button" tabindex="-1" aria-selected="false" aria-controls="viewport" data-i18n-title="workspace.render">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m14.31 8 5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94" /></svg>
+          <span data-i18n="workspace.render">Render</span>
+        </button>
+        <button id="workspace-analysis" role="tab" type="button" tabindex="-1" disabled aria-selected="false" data-i18n-title="workspace.analysis">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-6 4 3 6-8" /></svg>
+          <span data-i18n="workspace.analysis">Analysis</span>
+        </button>
+      </div>
       <div class="titlebar-actions">
         <div class="titlebar-controls">
           <button
@@ -106,7 +120,225 @@
       </div>
     </div>
     <div class="content">
-      <div class="viewport" id="viewport"></div>
+      <div class="viewport" id="viewport" role="tabpanel" aria-labelledby="workspace-design"></div>
+      <button type="button" id="render-preview" aria-pressed="false" hidden
+        data-i18n-title="render.enlarge" data-i18n-aria-label="render.enlarge"></button>
+      <aside id="render-panel" aria-labelledby="render-heading" hidden>
+        <div class="geom-header">
+          <span id="render-heading" data-i18n="workspace.render">Render</span>
+          <button class="panel-close" id="render-close" type="button" data-i18n-aria-label="panel.close"></button>
+        </div>
+        <div class="editor-tabs">
+          <button type="button" class="render-tab" id="render-tab-camera" data-i18n="render.camera" aria-pressed="true"></button>
+          <button type="button" class="render-tab" id="render-tab-light" data-i18n="render.light" aria-pressed="false"></button>
+          <button type="button" class="render-tab" id="render-tab-output" data-i18n="render.output" aria-pressed="false"></button>
+        </div>
+        <div class="editor-body">
+          <div id="render-page-camera">
+            <div class="field">
+              <label for="render-name" data-i18n="field.name"></label>
+              <div class="render-camera-select">
+                <input id="render-name" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="render.current" />
+                <button type="button" class="geom-button" id="render-recall" data-i18n-aria-label="render.recall" data-i18n-title="render.recall">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="boolean-actions render-camera-actions">
+              <button type="button" class="geom-button" id="render-update" data-i18n="render.update"></button>
+              <button type="button" class="geom-button" id="render-delete" data-i18n="action.delete"></button>
+            </div>
+            <label class="field"><span data-i18n="settings.projection"></span>
+              <select id="render-projection">
+                <option value="perspective" data-i18n="projection.perspective"></option>
+                <option value="orthographic" data-i18n="projection.orthographic"></option>
+              </select>
+            </label>
+            <label class="field"><span data-i18n="render.fov"></span>
+              <input id="render-fov" type="number" min="10" max="120" step="1" value="45" />
+            </label>
+            <label class="field"><span data-i18n="render.frame"></span>
+              <input id="render-frame" type="checkbox" />
+            </label>
+            <div class="panel-title" data-i18n="render.dof"></div>
+            <label class="field"><span data-i18n="render.aperture"></span>
+              <input id="render-aperture" type="number" min="0" step="any" value="0" />
+            </label>
+            <label class="field"><span data-i18n="render.focus"></span>
+              <input id="render-focus" type="number" min="0" step="any" value="0" />
+            </label>
+            <button type="button" class="geom-button" id="render-pick-focus" data-i18n="render.pick-focus"></button>
+          </div>
+          <div id="render-page-light" hidden>
+            <div id="render-rig">
+              <div id="render-emitter" hidden>
+                <div class="panel-title" data-i18n="render.source"></div>
+                <label class="field"><span data-i18n="field.name"></span>
+                  <input id="render-light-name" type="text" maxlength="80" autocomplete="off" />
+                </label>
+                <label class="field"><span data-i18n="field.enabled"></span>
+                  <input id="render-enabled" type="checkbox" checked />
+                </label>
+                <label class="field"><span data-i18n="panel.color"></span>
+                  <input id="render-color" type="color" value="#ffffff" />
+                </label>
+                <label class="field"><span data-i18n="render.intensity"></span>
+                  <input id="render-intensity" type="number" min="0" max="1000" step="any" value="12" />
+                </label>
+                <label class="field"><span data-i18n="field.width"></span>
+                  <input id="render-width" type="number" min="0" step="any" />
+                </label>
+                <label class="field"><span data-i18n="field.height"></span>
+                  <input id="render-height" type="number" min="0" step="any" />
+                </label>
+                <button type="button" class="geom-button" id="render-delete-light" data-i18n="action.delete"></button>
+              </div>
+            </div>
+            <div id="render-light-pose"></div>
+            <div class="panel-title" data-i18n="render.light"></div>
+            <label class="field">
+              <span data-i18n="render.preset"></span>
+              <select id="render-light">
+                <option value="studio" data-i18n="render.studio">Studio</option>
+                <option value="day" data-i18n="render.day">Daylight</option>
+                <option value="sunset" data-i18n="render.sunset">Sunset</option>
+              </select>
+            </label>
+            <label class="field"><span data-i18n="render.hdr"></span>
+              <select id="render-hdr">
+              </select>
+            </label>
+            <div class="boolean-actions render-camera-actions">
+              <button type="button" class="geom-button" id="render-import-hdr" data-i18n="render.import-hdr"></button>
+              <button type="button" class="geom-button" id="render-remove-hdr" data-i18n="action.delete"></button>
+            </div>
+            <label class="field"><span data-i18n="render.rotation"></span>
+              <input id="render-rotation" type="number" min="-360" max="360" step="any" value="0" />
+            </label>
+            <label class="field"><span data-i18n="render.brightness"></span>
+              <input id="render-brightness" type="number" min="0" max="100" step="any" value="1" />
+            </label>
+            <label class="field"><span data-i18n="render.background"></span>
+              <select id="render-background">
+                <option value="preset" data-i18n="render.preset"></option>
+                <option value="color" data-i18n="render.color"></option>
+                <option value="environment" data-i18n="render.environment"></option>
+                <option value="transparent" data-i18n="render.transparent"></option>
+              </select>
+            </label>
+            <label class="field"><span data-i18n="panel.color"></span>
+              <input id="render-backdrop" type="color" value="#ffffff" />
+            </label>
+            <label class="field"><span data-i18n="render.floor">Ground plane</span>
+              <input id="render-floor" type="checkbox" checked />
+            </label>
+            <label class="field"><span data-i18n="render.shadow"></span>
+              <input id="render-shadow" type="checkbox" />
+            </label>
+            <div class="panel-title" data-i18n="render.rigs"></div>
+            <label class="field"><span data-i18n="render.preset"></span>
+              <select id="render-rigs">
+              </select>
+            </label>
+            <label class="field"><span data-i18n="field.name"></span>
+              <input id="render-rig-name" type="text" maxlength="80" autocomplete="off" />
+            </label>
+            <div class="boolean-actions render-camera-actions">
+              <button type="button" class="geom-button" id="render-store" data-i18n="render.store"></button>
+              <button type="button" class="geom-button" id="render-delete-rig" data-i18n="action.delete"></button>
+            </div>
+          </div>
+          <div id="render-page-output" hidden>
+            <label class="field"><span data-i18n="render.engine"></span>
+              <select id="render-engine">
+                <option value="studio" data-i18n="render.fast"></option>
+                <option value="path" data-i18n="render.path"></option>
+              </select>
+            </label>
+            <label class="field"><span data-i18n="render.resolution"></span>
+              <select id="render-resolution">
+                <option value="viewport" data-i18n="render.viewport"></option>
+                <option value="custom" data-i18n="render.custom"></option>
+                <option value="hd">1280 × 720</option>
+                <option value="full">1920 × 1080</option>
+                <option value="square">1080 × 1080</option>
+                <option value="portrait">1080 × 1920</option>
+              </select>
+            </label>
+            <div id="render-custom" hidden>
+              <label class="field"><span data-i18n="render.aspect"></span>
+                <select id="render-aspect">
+                  <option value="free" data-i18n="render.free"></option>
+                  <option value="16:9">16:9</option>
+                  <option value="4:3">4:3</option>
+                  <option value="1:1">1:1</option>
+                  <option value="9:16">9:16</option>
+                </select>
+              </label>
+              <label class="field"><span data-i18n="field.width"></span>
+                <input id="render-pixels-x" type="number" min="16" max="4096" step="1" value="1920" />
+              </label>
+              <label class="field"><span data-i18n="field.height"></span>
+                <input id="render-pixels-y" type="number" min="16" max="4096" step="1" value="1080" />
+              </label>
+            </div>
+            <label class="field"><span data-i18n="render.exposure">Exposure (EV)</span>
+              <input id="render-exposure" type="number" min="-4" max="4" step="0.1" value="0" />
+            </label>
+            <label class="field"><span data-i18n="render.samples">Samples</span>
+              <input id="render-samples" type="number" min="1" max="4096" step="1" value="64" />
+            </label>
+            <label class="field"><span data-i18n="render.noise"></span>
+              <input id="render-noise" type="number" min="0" max="10" step="any" value="0" />
+            </label>
+            <div class="panel-title" data-i18n="render.sequence"></div>
+            <button type="button" class="geom-button" id="render-batch" data-i18n="render.batch"></button>
+            <div class="panel-title" data-i18n="render.orbit"></div>
+            <label class="field"><span data-i18n="render.frames"></span>
+              <input id="render-frames" type="number" min="2" max="720" step="1" value="60" />
+            </label>
+            <label class="field"><span data-i18n="render.fps"></span>
+              <input id="render-fps" type="number" min="1" max="60" step="1" value="24" />
+            </label>
+            <button type="button" class="geom-button" id="render-turntable" data-i18n="render.turntable"></button>
+          </div>
+          <div id="render-pose" hidden>
+            <div class="panel-title" data-i18n="panel.transforms"></div>
+            <div class="render-vector">
+              <label class="field"><span data-i18n="field.xLoc"></span>
+                <input id="render-x" type="number" step="any" />
+              </label>
+              <label class="field"><span data-i18n="field.yLoc"></span>
+                <input id="render-y" type="number" step="any" />
+              </label>
+              <label class="field"><span data-i18n="field.zLoc"></span>
+                <input id="render-z" type="number" step="any" />
+              </label>
+            </div>
+            <div class="render-vector">
+              <label class="field"><span data-i18n="field.xRot"></span>
+                <input id="render-rx" type="number" step="any" />
+              </label>
+              <label class="field"><span data-i18n="field.yRot"></span>
+                <input id="render-ry" type="number" step="any" />
+              </label>
+              <label class="field"><span data-i18n="field.zRot"></span>
+                <input id="render-rz" type="number" step="any" />
+              </label>
+            </div>
+            <button type="button" class="geom-button" id="render-aim" data-i18n="render.aim"></button>
+          </div>
+        </div>
+        <div class="render-footer">
+          <div class="render-status"><span id="render-state" role="status"></span><span id="render-count"></span></div>
+          <progress id="render-progress" max="64" value="0" data-help="render-progress" data-i18n-aria-label="render.samples"></progress>
+          <div class="model-actions">
+            <button type="button" class="geom-button" id="render-action" data-i18n="render.start">Start render</button>
+            <button type="button" class="geom-button" id="render-stop" data-i18n="render.stop" hidden></button>
+            <button type="button" class="geom-button" id="render-save" data-i18n="render.save">Save PNG</button>
+          </div>
+        </div>
+      </aside>
       <div class="scene-stats" id="scene-stats"></div>
       <div class="viewport-toolbar" role="toolbar" data-i18n-aria-label="panel.viewportTools">
         <button
@@ -118,6 +350,18 @@
           aria-pressed="false"
         >
           <span class="viewport-tool-icon" data-icon="cross-section" aria-hidden="true"></span>
+        </button>
+        <button id="render-toggle" class="viewport-tool-button" type="button" aria-expanded="false" aria-controls="render-panel"
+          data-i18n-aria-label="workspace.render" data-i18n-title="workspace.render">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 12h3m4 0h11M3 18h11m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
+        </button>
+        <button class="viewport-tool-button" id="render-look" type="button" aria-pressed="false"
+          aria-controls="render-preview" data-i18n-title="render.look" data-i18n-aria-label="render.look">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6.5h3l1.8-3h6.4l1.8 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z"/>
+            <circle cx="12" cy="13" r="4.1"/>
+          </svg>
         </button>
         <button
           class="viewport-tool-button"
@@ -276,6 +520,26 @@
         </div>
         <div class="geom-tree">
           <ul class="tree-list" id="geom-tree"></ul>
+          <div id="render-tree">
+            <section aria-labelledby="render-cameras-heading">
+              <div class="render-tree-heading">
+                <span id="render-cameras-heading" data-i18n="render.cameras"></span>
+                <button id="render-add" class="geom-button" type="button" data-i18n-aria-label="render.add-camera" data-i18n-title="render.add-camera">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+                </button>
+              </div>
+              <ul class="tree-list" id="render-camera" data-help="render-camera"></ul>
+            </section>
+            <section aria-labelledby="render-lights-heading">
+              <div class="render-tree-heading">
+                <span id="render-lights-heading" data-i18n="render.sources"></span>
+                <button id="render-create-light" class="geom-button" type="button" data-i18n-aria-label="render.add-light" data-i18n-title="render.add-light">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+                </button>
+              </div>
+              <ul class="tree-list" id="render-source" data-help="render-source"></ul>
+            </section>
+          </div>
         </div>
         <div class="model-tools" role="toolbar" data-i18n-aria-label="panel.geomBrowser">
           <button
@@ -579,6 +843,18 @@
                 <input id="mat-shininess" type="number" min="0" max="128" step="1" />
               </div>
             </div>
+            <label class="field"><span data-i18n="render.roughness"></span>
+              <input id="mat-roughness" type="number" min="0" max="1" step="any" />
+            </label>
+            <label class="field"><span data-i18n="render.metalness"></span>
+              <input id="mat-metalness" type="number" min="0" max="1" step="any" />
+            </label>
+            <label class="field"><span data-i18n="render.transmission"></span>
+              <input id="mat-transmission" type="number" min="0" max="1" step="any" />
+            </label>
+            <label class="field"><span data-i18n="render.ior"></span>
+              <input id="mat-ior" type="number" min="1" max="2.333" step="any" />
+            </label>
           </div>
           <div class="tab-panel" data-panel="xform">
             <div class="panel-title" data-i18n="panel.transforms">Transforms</div>
@@ -3218,6 +3494,8 @@
       {
         "imports": {
           "driver.js": "./vendor/driver.js",
+          "three-gpu-pathtracer": "./vendor/three-gpu-pathtracer.js",
+          "three-mesh-bvh": "./vendor/three-mesh-bvh.js",
           "three": "./three.module.js",
           "three/examples/jsm/controls/OrbitControls.js": "./OrbitControls.js",
           "three/examples/jsm/helpers/ViewHelper.js": "./ViewHelper.js",

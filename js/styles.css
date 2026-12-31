@@ -40,7 +40,6 @@
   --color-hover: rgba(255, 255, 255, 0.06);
   --color-menu-hover: rgba(255, 255, 255, 0.08);
   --color-overlay: rgba(7, 10, 12, 0.6);
-  --titlebar-bg: rgba(15, 20, 26, 0.75);
   --color-viewport: radial-gradient(circle at 20% 20%, #1f2a36, #0b1015 65%);
 }
 body[data-theme="light"] {
@@ -67,7 +66,6 @@ body[data-theme="light"] {
   --color-hover: rgba(20, 30, 40, 0.08);
   --color-menu-hover: rgba(20, 30, 40, 0.08);
   --color-overlay: rgba(20, 30, 40, 0.35);
-  --titlebar-bg: rgba(248, 250, 252, 0.9);
   --color-viewport: radial-gradient(circle at 20% 20%, #f2f5f9, #d7dee8 65%);
 }
 *,
@@ -145,7 +143,7 @@ body {
   justify-content: space-between;
   height: var(--titlebar-height);
   padding: 0 12px;
-  background: var(--titlebar-bg);
+  background: var(--color-panel-glass);
   border-bottom: 1px solid var(--color-border);
   -webkit-app-region: drag;
 }
@@ -154,6 +152,74 @@ body {
   align-items: center;
   gap: 8px;
   -webkit-app-region: no-drag;
+}
+.workspace-tabs {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+.workspace-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+  font: 500 13px "Segoe UI", sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.workspace-tabs button:enabled:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+.workspace-tabs button[aria-selected="true"] {
+  color: var(--color-text);
+  box-shadow: inset 0 -2px var(--color-accent);
+  background: var(--color-accent-soft-2);
+}
+.workspace-tabs svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.7;
+}
+.workspace-tabs [aria-selected="true"] svg {
+  color: var(--color-accent);
+}
+.workspace-tabs button:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.titlebar #help-prompt {
+  position: fixed;
+  top: calc(var(--titlebar-height) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (max-width: 830px) {
+  .workspace-tabs button { padding: 0 9px; }
+}
+@media (max-width: 635px) {
+  .titlebar .titlebar-title span, .workspace-tabs svg { display: none; }
+  .workspace-tabs { position: static; transform: none; height: 100%; }
+  .workspace-tabs button { font-size: 12px; padding: 0 6px; }
+}
+@media (max-width: 480px) {
+  .titlebar { padding: 0 5px; }
+  .workspace-tabs svg { display: block; }
+  .workspace-tabs button { padding: 0 10px; }
+  .workspace-tabs span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 }
 .titlebar-title {
   display: inline-flex;
@@ -743,6 +809,276 @@ body {
 .model-editor .editor-body {
   flex: 1 1 auto;
 }
+#render-preview {
+  position: fixed;
+  top: calc(var(--titlebar-height) + 16px);
+  left: calc(var(--sidebar-width) + 16px);
+  z-index: 3;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-panel-glass);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.24);
+  cursor: zoom-in;
+}
+#render-preview .render-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(26vw, 400px);
+  max-height: 25vh;
+}
+#render-preview[aria-pressed="false"] {
+  top: auto;
+  bottom: var(--viewport-toolbar-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Below this width the preview can extend under either side panel. */
+@media (max-width: 1024px) {
+  #render-preview[aria-pressed="false"] .render-image {
+    max-height: min(25vh, 132px);
+  }
+}
+/* On phones, the stats and the toolbar occupy the full bottom row. */
+@media (max-width: 640px) {
+  #render-preview[aria-pressed="false"] {
+    bottom: 122px;
+  }
+  #render-preview[aria-pressed="false"] .render-image {
+    max-height: min(25vh, 80px);
+  }
+  #render-preview[aria-pressed="false"]:not([hidden]) + #render-panel:not([hidden]),
+  body[data-workspace="render"]:has(#render-preview[aria-pressed="false"]:not([hidden])) #geom-browser {
+    max-height: calc(100dvh - var(--titlebar-height) - 230px);
+  }
+}
+#render-preview[aria-pressed="true"] {
+  cursor: zoom-out;
+  z-index: 5;
+}
+#render-preview[aria-pressed="true"] .render-image {
+  max-width: calc(100vw - var(--sidebar-width) - 36px);
+  max-height: calc(100dvh - var(--titlebar-height) - var(--viewport-toolbar-clearance) - 20px);
+}
+@media (min-width: 790px) {
+  #render-preview[aria-pressed="true"]:has(+ #render-panel:not([hidden])) .render-image {
+    max-width: calc(100vw - var(--sidebar-width) - 392px);
+  }
+}
+body:not([data-workspace="render"]) #render-tree,
+body:not([data-workspace="render"]) #render-look,
+body:not([data-workspace="render"]) #render-toggle,
+body[data-workspace="render"] :is(.geom-editor, .model-editor, #cross-section-panel, #cross-section-toggle,
+  #geom-menu, #geom-browser > .geom-actions, #geom-browser > .model-tools, #geom-tree) {
+  display: none;
+}
+body[data-workspace="render"] #geom-browser {
+  max-height: calc(100dvh - var(--titlebar-height) - 32px - var(--viewport-toolbar-clearance));
+}
+@media (min-width: 641px) and (max-width: 1024px) {
+  body[data-workspace="render"]:has(#render-preview[aria-pressed="false"]:not([hidden])) #geom-browser {
+    max-height: calc(100dvh - var(--titlebar-height) - 178px);
+  }
+}
+#render-tree {
+  padding-left: 12px;
+}
+.render-tree-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 2px 0 4px 5px;
+}
+#render-tree section + section {
+  margin-top: 4px;
+}
+.render-tree-heading .geom-button {
+  min-width: 24px;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.render-tree-heading svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+#render-tree .render-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 18px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.render-select svg, #render-tree .tree-visibility {
+  flex: 0 0 18px;
+  height: 16px;
+  color: var(--color-muted-2);
+}
+.render-select[aria-current="true"] svg {
+  color: var(--color-accent);
+}
+#render-tree .tree-label {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#render-panel:not([hidden]) {
+  position: fixed;
+  top: calc(var(--titlebar-height) + 16px);
+  right: 16px;
+  width: min(340px, calc(100vw - var(--sidebar-width) - 32px));
+  max-height: calc(100dvh - var(--titlebar-height) - 24px - 154px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-panel-glass);
+  color: var(--color-text);
+  font-size: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+  z-index: 4;
+}
+#render-panel .editor-body {
+  scrollbar-gutter: auto;
+}
+#render-panel .field {
+  grid-template-columns: 1fr 58%;
+  margin-bottom: 8px;
+}
+#render-panel .field select {
+  width: 100%;
+  min-width: 0;
+}
+.render-camera-actions {
+  margin-bottom: 12px;
+}
+.render-camera-select {
+  display: flex;
+  gap: 6px;
+}
+.render-camera-select input {
+  min-width: 0;
+  flex: 1;
+}
+#render-delete-light {
+  width: 100%;
+  margin-bottom: 8px;
+}
+#render-recall {
+  padding: 0 6px;
+  min-width: 0;
+}
+#render-recall svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#render-panel .field input[type="checkbox"] {
+  justify-self: end;
+  width: var(--checkbox-size);
+}
+#render-panel .render-vector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#render-panel .render-vector .field {
+  grid-template-columns: 1fr;
+  gap: 4px;
+  min-width: 0;
+}
+#render-panel #render-aim,
+#render-panel .editor-body > div > .geom-button {
+  width: 100%;
+  margin-bottom: 8px;
+}
+#render-panel .render-vector input {
+  width: 100%;
+  min-width: 0;
+}
+canvas.render-picking {
+  cursor: crosshair !important;
+}
+#render-panel #render-backdrop,
+#render-panel #render-color {
+  padding: 2px 4px;
+}
+#render-backdrop::-webkit-color-swatch-wrapper,
+#render-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#render-backdrop::-webkit-color-swatch,
+#render-color::-webkit-color-swatch {
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+}
+.render-footer {
+  padding: 10px 12px;
+  background: var(--color-panel-2-glass);
+  border-top: 1px solid var(--color-border);
+}
+#render-panel .model-actions {
+  margin-top: 10px;
+}
+#render-panel [hidden] {
+  display: none;
+}
+#render-save:enabled {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.render-status {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+  gap: 8px;
+  padding-bottom: 7px;
+}
+#render-count { white-space: nowrap; }
+#render-progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: none;
+  border-radius: 3px;
+  overflow: hidden;
+  accent-color: var(--color-accent);
+}
+#render-progress::-webkit-progress-bar { background: var(--color-border); }
+#render-progress::-webkit-progress-value { background: var(--color-accent); }
+#render-progress:indeterminate {
+  appearance: none;
+  background: linear-gradient(90deg, var(--color-border) 32%, var(--color-accent), var(--color-border) 68%) 0 0 / 220% 100%;
+}
+#render-progress:indeterminate::-webkit-progress-bar { background: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  #render-progress:indeterminate { animation: render-wait 1.5s ease-in-out infinite alternate; }
+  @keyframes render-wait {
+    to { background-position: 100% 0; }
+  }
+}
 .cog-panel {
   max-height: calc(100dvh - var(--titlebar-height) - 16px - var(--viewport-navigation-clearance));
 }
@@ -796,9 +1132,13 @@ body {
     width: min(360px, calc(100vw - var(--sidebar-width) - 32px));
   }
   /* The sidebar stays reachable while a right-hand editor is open. */
-  body[data-editor-open="true"] .geom-browser,
-  .content:has(> .model-editor[open]) .geom-browser {
+  body:not([data-workspace="render"])[data-editor-open="true"] .geom-browser,
+  body:not([data-workspace="render"]) .content:has(> .model-editor[open]) .geom-browser,
+  body[data-workspace="render"] .content:has(> #render-panel:not([hidden])) .panel-window {
     visibility: hidden;
+  }
+  body[data-workspace="render"] .content:has(> #render-panel:not([hidden])) #geom-browser {
+    display: none;
   }
   /* Free the viewport and tree for a pick even when both panels do not fit. */
   .content:has(> .model-editor[data-picking]) .geom-browser {
@@ -850,6 +1190,7 @@ body {
   border-bottom: 1px solid var(--color-border);
   background: var(--color-panel-2-glass);
 }
+.render-tab,
 .editor-tab {
   border: 1px solid var(--color-border);
   background: var(--color-panel-3-glass);
@@ -859,6 +1200,8 @@ body {
   padding: 6px 0;
   cursor: pointer;
 }
+#render-panel .geom-button[aria-pressed="true"],
+.render-tab[aria-pressed="true"],
 .editor-tab.active {
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
@@ -1838,7 +2181,7 @@ label.field output.field-output,
   color: var(--color-accent);
   border-color: currentColor;
 }
-.sidebar-tool svg, .modal-help svg {
+#render-toggle svg, .sidebar-tool svg, .modal-help svg {
   width: 20px;
   height: 20px;
   stroke: currentColor;

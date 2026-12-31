@@ -37,6 +37,9 @@ import { createSceneGeometry } from './scene-geometry.js';
 import { createSceneViewControls } from './scene-view.js';
 import { createSceneTheme } from './scene-theme.js';
 import { createSceneFrame } from './scene-frame.js';
+import { WEBVSP_RENDER_VIEW } from './render-view.js';
+import { WEBVSP_RENDER_CAMERAS } from './render-cameras.js';
+import { WEBVSP_RENDER_SETUP } from './render-setup.js';
 import { createSceneCrossSection } from './scene-cross-section.js';
 
 /**
@@ -64,6 +67,8 @@ class WEBVSP_SCENE_FACTORY {
     const renderByNode = new Map();
 
     const getViewportSize = () => {
+      const output = renderView.active && !renderView.setup.active && renderView.outputSize();
+      if(output) return { width: output[0], height: output[1] };
       if(viewport) {
         const rect = viewport.getBoundingClientRect();
         return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
@@ -80,6 +85,7 @@ class WEBVSP_SCENE_FACTORY {
       getOriginObject: grid.getOriginObject
     });
     const { getVisibleMeshes, getVisibleBounds } = visibility;
+    const renderView = new WEBVSP_RENDER_VIEW(renderer, getVisibleMeshes, renderByNode);
 
     const camera = createSceneCamera({
       perspectiveCamera,
@@ -87,7 +93,11 @@ class WEBVSP_SCENE_FACTORY {
       defaultCameraTarget,
       getCameraTarget: () => controls.target,
       getViewportSize,
-      getVisibleBounds,
+      getFitWidth: (width) => renderView.setup?.active ? renderView.setup.panelSpace(width).width : width,
+      getVisibleBounds: (id) => {
+        const bounds = getVisibleBounds(id);
+        return !id && renderView.setup?.active ? renderView.setup.includeGuides(bounds) : bounds;
+      },
       controls
     });
 
@@ -186,6 +196,7 @@ class WEBVSP_SCENE_FACTORY {
     });
 
     const materials = createSceneMaterials({
+      onTextureReady: () => { renderView.dirty = true; },
       renderByNode,
       fallbackAppearance
     });
@@ -258,7 +269,7 @@ class WEBVSP_SCENE_FACTORY {
 
     let geometryGizmoEnabled = false;
     const geometryGizmoTarget = () => {
-      if(!geometryGizmoEnabled || selection.hasOperands() || crossSection.getState().active) {
+      if(renderView.active || !geometryGizmoEnabled || selection.hasOperands() || crossSection.getState().active) {
         return null;
       }
       const id = app.state.activeGeometryId;
@@ -301,8 +312,9 @@ class WEBVSP_SCENE_FACTORY {
     const transformGizmo = createSceneTransformGizmo({
       scene,
       renderer,
-      getCamera: () => activeCamera,
+      getCamera: getActiveCamera,
       getTarget: () => {
+        if(renderView.active) return renderView.setup?.gizmoTarget() ?? null;
         if(crossSection.getState().active) {
           const bounds = getVisibleBounds();
           return {
@@ -322,6 +334,7 @@ class WEBVSP_SCENE_FACTORY {
 
     const cog = new WEBVSP_SCENE_COG();
     const frame = createSceneFrame({
+      renderView,
       viewport,
       renderer,
       cog,
@@ -383,20 +396,24 @@ class WEBVSP_SCENE_FACTORY {
       sceneStats.updateText();
     };
 
+    const refreshModel = () => {
+      renderView.dirty = true;
+      crossSection.refresh();
+    };
     const updateGeometryMesh = (...args) => {
       geometry.updateGeometryMesh(...args);
       cog.dirty = true;
-      crossSection.refresh();
+      refreshModel();
     };
     const updateGeometryParts = (...args) => {
       geometry.updateGeometryParts(...args);
       cog.dirty = true;
-      crossSection.refresh();
+      refreshModel();
     };
     const applyXformToRender = (...args) => {
       geometry.applyXformToRender(...args);
       cog.dirty = true;
-      crossSection.refresh();
+      refreshModel();
     };
     const setGeometryVisible = (id, visible) => {
       const render = renderByNode.get(id);
@@ -404,27 +421,27 @@ class WEBVSP_SCENE_FACTORY {
         geometry.setGeometryVisible(id, visible);
       }
       cog.dirty = true;
-      crossSection.refresh();
+      refreshModel();
     };
     const setGeometryAppearance = (...args) => {
       materials.setGeometryAppearance(...args);
-      crossSection.refresh();
+      refreshModel();
     };
     const setGeometryDisplayMode = (...args) => {
       materials.setGeometryDisplayMode(...args);
-      crossSection.refresh();
+      refreshModel();
     };
     const setGeometryTexture = (...args) => {
       materials.setGeometryTexture(...args);
-      crossSection.refresh();
+      refreshModel();
     };
     const removeGeometry = (...args) => {
       geometry.removeGeometry(...args);
       cog.dirty = true;
-      crossSection.refresh();
+      refreshModel();
     };
 
-    viewHelper.registerInteraction();
+    viewHelper.registerInteraction(() => !renderView.active || renderView.setup.active);
     const initialSize = getViewportSize();
     activeSection.setResolution(initialSize.width, initialSize.height);
 
@@ -437,6 +454,7 @@ class WEBVSP_SCENE_FACTORY {
         }
       },
       modules: {
+        renderView,
         core,
         grid,
         visibility,
@@ -461,7 +479,11 @@ class WEBVSP_SCENE_FACTORY {
       renderer,
       controls,
       setDisplayMode: materials.setDisplayMode,
-      setTheme: theme.setOutlineTheme,
+      setTheme: (name) => {
+        theme.setOutlineTheme(name);
+        transformGizmo.updateTheme(name);
+        if(renderView.setup) renderView.setup.guides.dirty = true;
+      },
       setCameraMode: applyCameraMode,
       resetView: view.resetView,
       fitToVisible: view.fitToVisible,
@@ -541,5 +563,8 @@ export class WEBVSP_SCENE {
   constructor(app, options) {
     this.app = app;
     Object.assign(this, createScene(options));
+    this.modules.renderCameras = new WEBVSP_RENDER_CAMERAS(this);
+    this.modules.renderSetup = new WEBVSP_RENDER_SETUP(this);
+    this.modules.renderView.setup = this.modules.renderSetup;
   }
 }

@@ -101,6 +101,9 @@ export class WEBVSP_BRIDGE {
         saveWvsp: (data) => file.saveWvsp(data, t('io.saveProject')),
         loadWvsp: () => file.loadWvsp(t('io.openProject')),
         exportStl: (data) => file.exportStl(data, t('io.exportStl')),
+        exportZip: (data) => file.exportZip(data, t('render.batch')),
+        exportApng: (data) => file.exportApng(data, t('render.turntable')),
+        exportPng: (data) => file.exportPng(data, t('render.save')),
         exportMass: (data) => file.exportMass(data, t('io.exportMass')),
         exportGlb: (data) => file.exportGlb(data, t('io.exportGlb'))
       };

@@ -108,6 +108,21 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [640, 480]);
 
+    // A named shot must use its saved size, even when no window is visible.
+    const snapshot = JSON.parse(await readFile(project, 'utf8'));
+    snapshot.renderCameras = [{
+      name: 'Camera 1', position: [-5, -4, 4], target: [0, 0, 0], up: [0, 0, 1],
+      projection: 'perspective', fov: 45, zoom: 1, engine: 'studio', samples: 2,
+      light: 'studio', exposure: 0, floor: false, resolution: 'custom', options: { width: 320, height: 240 }
+    }];
+    await writeFile(path.join(this.user_data_path, 'camera.wvsp'), JSON.stringify(snapshot));
+    await run(['preview', 'camera.wvsp', '--camera', 'Camera 1', '--out', 'camera.png']);
+    const shot = await readFile(path.join(this.user_data_path, 'camera.png'));
+    assert.equal(shot.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.deepEqual([shot.readUInt32BE(16), shot.readUInt32BE(20)], [320, 240]);
+    await assert.rejects(run(['preview', 'camera.wvsp', '--camera', 'Missing', '--out', 'missing.png']), { code: 1 });
+    await assert.rejects(readFile(path.join(this.user_data_path, 'missing.png')), { code: 'ENOENT' });
+
     await run(['export', project, '--format', 'stl', '--scale', '0.01', '--out', 'project.stl']);
     const stl = await readFile(path.join(this.user_data_path, 'project.stl'));
     const triangles = stl.readUInt32LE(80);
@@ -206,7 +221,7 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
                         if(value) return value;
                         await new Promise((resolve) => setTimeout(resolve, 25));
                       }
-                      throw new Error('Timed out waiting for the packaged editor');
+                      throw new Error('Timed out waiting for ' + read);
                     };
                     const click = (selector) => {
                       const control = document.querySelector(selector);
@@ -218,9 +233,17 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
                     await wait(() => !document.getElementById('splash'));
                     document.querySelector('.driver-popover-close-btn')?.click();
                     click('.sidebar-button[data-panel="geom"]');
-                    const select = document.getElementById('add-geometry-type');
-                    select.value = 'box';
-                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    const choose = (id, value) => {
+                      const select = document.getElementById(id);
+                      if(!select?.getClientRects().length || select.disabled) {
+                        throw new Error('Unavailable packaged GUI control ' + id);
+                      }
+                      select.value = value;
+                      if(select.value !== value) throw new Error('Missing option ' + value + ' in ' + id);
+                      select.dispatchEvent(new Event('change', { bubbles: true }));
+                    };
+                    choose('add-geometry-type', 'primitive');
+                    choose('add-primitive-shape', 'box');
                     click('#add-geometry');
                     const triangles = await wait(() => app.scene.modules.visibility.getVisibleMeshes()
                       .find((mesh) => mesh.userData.nodeId?.startsWith('box-'))?.geometry.index?.count / 3);

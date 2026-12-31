@@ -24,6 +24,7 @@ import * as THREE from 'three';
  * @typedef {object} MaterialsOptions
  * @property {Map<string, GeometryRender>} renderByNode
  * @property {GeometryAppearance} fallbackAppearance
+ * @property {() => void} onTextureReady Invalidate any active render after asynchronous texture loading.
  */
 
 /**
@@ -99,8 +100,10 @@ class WEBVSP_SCENE_MATERIALS {
         material.emissive.setRGB(emissive.r, emissive.g, emissive.b);
         material.shininess = materialParams.shininess;
       }
-      material.opacity = materialParams.alpha;
-      material.transparent = materialParams.alpha < 1 || Boolean(material.map);
+      // Phong cannot refract. Keep a visible tint in Design while the
+      // physical renderer uses the original opacity and transmission.
+      material.opacity = materialParams.alpha * (1 - 0.8 * (materialParams.transmission ?? 0));
+      material.transparent = material.opacity < 1 || Boolean(material.map);
       material.needsUpdate = true;
     };
 
@@ -317,6 +320,7 @@ class WEBVSP_SCENE_MATERIALS {
           }
           render.texture = texture;
           baseMaterial.map = texture;
+          options.onTextureReady();
           baseMaterial.needsUpdate = true;
           applyMaterialParams(render, render.materialParams ?? fallbackAppearance.material);
           applyDisplayMode(render, render.displayMode ?? defaultDisplayMode);

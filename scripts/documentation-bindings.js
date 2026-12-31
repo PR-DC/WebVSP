@@ -53,6 +53,23 @@ export class WEBVSP_DOCUMENTATION_BINDINGS {
     this.add('workspace', 'btn-minimize btn-maximize btn-close btn-fullscreen help-button sidebar-info close-panel');
     this.add('workspace', 'open-support open-github start-tutorial external-link tutorial-next tutorial-prev tutorial-close app-icon');
     this.add('workspace', 'input-context-reset reset-input step-down step-up');
+    this.add('workspace', 'workspace-design workspace-analysis');
+    this.add('render', 'workspace-render render-toggle render-close render-action render-stop render-save render-progress');
+    this.add('render', 'render-camera render-add render-recall render-delete render-update', ['renderCameras']);
+    this.add('render', 'render-tab-camera render-tab-light render-tab-output render-frames render-fps render-turntable render-batch');
+    this.add('render', 'render-frame render-aim render-pick-focus render-x render-y render-z render-rx render-ry render-rz', ['renderCameras', 'renderLights']);
+    this.add('render', 'render-store render-rigs render-rig-name render-delete-rig', ['renderPresets']);
+    this.add('render', 'render-import-hdr render-remove-hdr render-hdr', ['renderEnvironments']);
+    this.add('render', 'render-pixels-x render-pixels-y render-aspect render-background render-backdrop render-shadow render-brightness render-rotation render-aperture render-focus render-noise', ['renderCameras[].options']);
+    this.add('render', 'render-preview render-look', ['renderCameras', 'renderLights']);
+    this.add('render', 'render-light-name', ['renderLights[].name']);
+    this.add('render', 'render-source render-create-light render-delete-light', ['renderLights']);
+    for(const key of ['enabled', 'color', 'intensity', 'width', 'height']) {
+      this.add('render', 'render-' + key, ['renderLights[].' + key]);
+    }
+    for(const key of ['name', 'projection', 'fov', 'engine', 'resolution', 'light', 'floor', 'exposure', 'samples']) {
+      this.add('render', 'render-' + key, ['renderCameras[].' + key]);
+    }
     this.add('notifications', 'notifications-button notifications-clear notifications-close remove-notice');
     this.add('settings', 'sidebar-settings toggle-grid toggle-origin solver-white theme-select camera-select language-select');
     this.add('view', 'viewport stats view-fit view-reset');
@@ -79,6 +96,9 @@ export class WEBVSP_DOCUMENTATION_BINDINGS {
     for(const key of ['ambient', 'diffuse', 'specular', 'emissive', 'alpha', 'shininess']) {
       const id = 'mat-' + key;
       this.add('appearance', ['alpha', 'shininess'].includes(key) ? id : id + ' ' + id + '-swatch', ['appearance.material.' + key]);
+    }
+    for(const key of ['roughness', 'metalness', 'transmission', 'ior']) {
+      this.add('appearance', 'mat-' + key, ['appearance.material.' + key]);
     }
     this.add('colors', 'color-value color-palette color-hue color-preview color-opacity color-cancel color-format color-save color-hex color-clear');
     this.add('transform', 'transform-gizmo-toggle tab-xform');

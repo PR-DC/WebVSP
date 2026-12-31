@@ -35,7 +35,7 @@ Read the snapshot before editing. Keep IDs, arrays and dependent fields consiste
 
 ## Workflows
 
-[Workspace and Info](#workspace) · [Notifications](#notifications) · [Display and language settings](#settings) · [Viewport and camera](#view) · [Section view](#section-view) · [Model tree and selection](#model) · [Projects, imports and exports](#files) · [Finite element results](#solver) · [Material, display and tessellation](#appearance) · [Color picker](#colors) · [Move, rotate, scale and mirror](#transform) · [Surface type and thickness](#surface) · [Component mass and inertia](#mass) · [Mass properties and center of gravity](#cog) · [Boolean operations](#boolean) · [Wing planform](#wing) · [Wing panels](#panels) · [Wing control surfaces](#control-surfaces) · [Fuselage design](#fuselage) · [Body cross sections](#sections) · [Loft continuity and tangents](#skinning) · [Airfoil and section profiles](#airfoil) · [Rocket body and nose](#rocket) · [Primitive shapes and pod](#primitives) · [Duct](#duct) · [Body of revolution](#revolution) · [Import propeller geometry](#prop-import) · [Propeller design](#propeller) · [Blade distributions and sections](#blade) · [Blade folding](#fold) · [Human dimensions](#human) · [Human pose](#pose) · [Reference image](#image) · [Curve editor](#curves)
+[Workspace and Info](#workspace) · [Render a model](#render) · [Notifications](#notifications) · [Display and language settings](#settings) · [Viewport and camera](#view) · [Section view](#section-view) · [Model tree and selection](#model) · [Projects, imports and exports](#files) · [Finite element results](#solver) · [Material, display and tessellation](#appearance) · [Color picker](#colors) · [Move, rotate, scale and mirror](#transform) · [Surface type and thickness](#surface) · [Component mass and inertia](#mass) · [Mass properties and center of gravity](#cog) · [Boolean operations](#boolean) · [Wing planform](#wing) · [Wing panels](#panels) · [Wing control surfaces](#control-surfaces) · [Fuselage design](#fuselage) · [Body cross sections](#sections) · [Loft continuity and tangents](#skinning) · [Airfoil and section profiles](#airfoil) · [Rocket body and nose](#rocket) · [Primitive shapes and pod](#primitives) · [Duct](#duct) · [Body of revolution](#revolution) · [Import propeller geometry](#prop-import) · [Propeller design](#propeller) · [Blade distributions and sections](#blade) · [Blade folding](#fold) · [Human dimensions](#human) · [Human pose](#pose) · [Reference image](#image) · [Curve editor](#curves)
 
 ### workspace
 
@@ -49,7 +49,7 @@ Press H to inspect successive controls and Escape to resume editing.
 
 Use `listTools`, `describeTool`, `describeField`, `describeControl`, `describeCommand`, `searchHelp`, `startTutorial`.
 
-See also [Display and language settings](#settings) · [Notifications](#notifications) · [Model tree and selection](#model).
+See also [Display and language settings](#settings) · [Notifications](#notifications) · [Model tree and selection](#model) · [Render a model](#render).
 
 | Control ID | Behavior | Saved fields |
 | --- | --- | --- |
@@ -72,6 +72,91 @@ See also [Display and language settings](#settings) · [Notifications](#notifica
 | `reset-input` | Restore this field to the value recorded when the component editing session began. | — |
 | `step-down` | Move the linked value one increment in this direction. Hold the button to repeat. | — |
 | `step-up` | Move the linked value one increment in this direction. Hold the button to repeat. | — |
+| `workspace-design` | Edit the model with its current selection, camera and component settings. | — |
+| `workspace-analysis` | Analysis is planned for a future release. The existing mass and solver tools remain in Design. | — |
+
+### render
+
+**Render a model**
+
+Render keeps the Design viewport, grid and navigation. Open Scene to browse Cameras and Area lights. Current view follows the viewport. The plus button beside Cameras saves the current framing and render settings. The plus button beside Area lights adds a source. Select a row to edit it or use the eye to switch a light on or off. Select a saved camera to keep the shot fixed while orbiting. Update stores the name, lens and output settings. Select a camera or rectangular light in 3D and drag the same arrows and rotation balls used in Design. Each drag updates the saved object on release. Fit includes the cameras and lights. All cameras share the area lights. Use the camera icon on the bottom-right toolbar to show or hide the preview over the scene. Click the image to enlarge it or shrink it again. Start render uses fast progressive shading by default. Path tracing adds reflected light and can take over a minute to compile. Pause preserves samples. Stop returns to preview. Save PNG captures the visible result at the chosen pixel dimensions without guides. Choose Clear glass in the component material or set transmission and refractive index directly. Use the camera frame and Aim at surface to place a shot. Pick a focus point, set a nonzero aperture and render multiple perspective samples. Import a Radiance HDR panorama or rotate a procedural sky. Save a lighting setup to reuse the area lights and environment. Choose transparent background with shadows only for compositing. Custom sizes are in pixels. A positive noise threshold can end the render early. Output exports all saved cameras as a ZIP of PNGs or a single looping APNG around the current target.
+
+**Example**
+
+Fit the visible wing with F, choose Daylight and let the image refine before saving a PNG.
+
+Use `fitToVisible`, `setCameraMode`, `setViewAxis`, `saveRenderCamera`, `recallRenderCamera`, `removeRenderCamera`, `getSnapshot`, `applySnapshot`.
+
+See also [Viewport and camera](#view) · [Model tree and selection](#model) · [Display and language settings](#settings).
+
+| Control ID | Behavior | Saved fields |
+| --- | --- | --- |
+| `workspace-render` | Render the visible components with the Design camera. Moving the view restarts sampling. | — |
+| `render-toggle` | Show or hide render settings while the image continues to refine. | — |
+| `render-close` | Hide the inspector without stopping the render. Use the settings button beside the camera view on the bottom-right toolbar to reopen it. | — |
+| `render-action` | Start sampling, pause while retaining the image, or resume from the same sample. | — |
+| `render-stop` | Discard samples and return to the preview. Start again to render from scratch. | — |
+| `render-save` | Save the current preview or render at the selected resolution as a PNG without guides or controls. | — |
+| `render-progress` | Shows elapsed time during setup, then completed samples and the target. Rendering stops at the target. | — |
+| `render-camera` | Select a saved shot for the preview or use Current view to follow the viewport. Pick a camera or light in 3D and drag the arrows to move it or the colored balls to rotate it. | [`renderCameras`](model-properties.md#wvspfile) |
+| `render-add` | Store a new camera with the current framing, lighting and output settings in this project. | [`renderCameras`](model-properties.md#wvspfile) |
+| `render-recall` | Restore the selected camera’s saved lens and render settings without moving the editor view. | [`renderCameras`](model-properties.md#wvspfile) |
+| `render-delete` | Remove the saved camera. The view and model stay in place. Undo restores the camera. | [`renderCameras`](model-properties.md#wvspfile) |
+| `render-update` | Save the selected camera’s name, lens and render settings. Moving the camera with the gizmo updates its position immediately. | [`renderCameras`](model-properties.md#wvspfile) |
+| `render-tab-camera` | Manage shots, lens settings and camera placement. | — |
+| `render-tab-light` | Edit area lights, environment and background or restore a saved lighting setup. | — |
+| `render-tab-output` | Choose the engine, resolution and sampling for stills, camera batches and turntables. | — |
+| `render-frames` | Render 2 to 720 evenly spaced views around the target in one revolution. | — |
+| `render-fps` | Play the animated PNG at 1 to 60 frames per second. | — |
+| `render-turntable` | Orbit the current shot around its target on world Z. Save a looping animated PNG. Stop cancels the sequence. | — |
+| `render-batch` | Render every saved camera with its stored settings and current model and lights. Download one ZIP of named PNGs. | — |
+| `render-frame` | Extend the selected camera’s outline to its target plane at the actual output aspect ratio. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-aim` | Click the model to aim the selected camera or light without moving it. Escape cancels. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-pick-focus` | Click a visible surface to focus the perspective lens at that depth. Escape cancels. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-x` | Position on world X in model units. Moving this axis also moves the target. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-y` | Position on world Y in model units. Moving this axis also moves the target. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-z` | Position on world Z in model units. Moving this axis also moves the target. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-rx` | Rotation about X in degrees, using XYZ order. Keeps the target distance. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-ry` | Rotation about Y in degrees, using XYZ order. Keeps the target distance. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-rz` | Rotation about Z in degrees, using XYZ order. Keeps the target distance. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-store` | Save area lights, panorama, rotation, brightness and background in this project. | [`renderPresets`](model-properties.md#wvspfile) |
+| `render-rigs` | Apply a saved environment and replace all area lights. Undo restores the previous lights. | [`renderPresets`](model-properties.md#wvspfile) |
+| `render-rig-name` | Name the lighting setup. Reusing a name replaces that setup. | [`renderPresets`](model-properties.md#wvspfile) |
+| `render-delete-rig` | Delete this lighting setup while keeping the active lights. | [`renderPresets`](model-properties.md#wvspfile) |
+| `render-import-hdr` | Embed a local Radiance .hdr panorama up to 16 MiB and 4096 × 2048 pixels in the project. | [`renderEnvironments`](model-properties.md#wvspfile) |
+| `render-remove-hdr` | Remove this panorama from the project and return its cameras and lighting setups to procedural lighting. | [`renderEnvironments`](model-properties.md#wvspfile) |
+| `render-hdr` | Choose an embedded panorama or the dash for procedural lighting. | [`renderEnvironments`](model-properties.md#wvspfile) |
+| `render-pixels-x` | Output width from 16 to 4096 pixels. A locked ratio also updates the height. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-pixels-y` | Output height from 16 to 4096 pixels. A locked ratio also updates the width. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-aspect` | Link custom pixel dimensions to a ratio or choose Free to change them independently. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-background` | Show the preset sky, a solid color, the panorama or a transparent background in exported images. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-backdrop` | Pick the solid background color independently of the environment light. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-shadow` | Keep ground shadows without showing the plane. With a transparent background the shadows retain alpha. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-brightness` | Multiply environment light by 0 to 100. Area lights retain their own intensities. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-rotation` | Rotate the environment around world Z from −360° to 360°. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-aperture` | Set lens diameter in model units. Zero keeps everything sharp. Use several perspective samples to see blur. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-focus` | Distance along the lens axis in model units. Zero focuses on the camera target. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-noise` | Stop after two checks below this RMS image change in percent. Zero uses all samples. Checks start at eight samples. | [`renderCameras[].options`](model-properties.md#rendercamera) |
+| `render-preview` | Click the camera image to enlarge it. Click again to return to the small preview. Image resolution stays the same. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-look` | Show or hide the camera image over the scene. The scene stays editable while the image renders. | [`renderCameras`](model-properties.md#wvspfile), [`renderLights`](model-properties.md#wvspfile) |
+| `render-light-name` | Rename this light in the Scene tree and in the 3D view. Use a unique name of up to 80 characters. | [`renderLights[].name`](model-properties.md#renderlight) |
+| `render-source` | Select a light in the Scene tree or in 3D. Use its eye to switch it on or off without changing the output camera. | [`renderLights`](model-properties.md#wvspfile) |
+| `render-create-light` | Add a rectangular light facing the model. All cameras share these lights. | [`renderLights`](model-properties.md#wvspfile) |
+| `render-delete-light` | Remove the selected area light from all shots. Undo restores it. | [`renderLights`](model-properties.md#wvspfile) |
+| `render-enabled` | Turn the light on or off without losing its placement. | [`renderLights[].enabled`](model-properties.md#renderlight) |
+| `render-color` | Choose the color emitted by this light. | [`renderLights[].color`](model-properties.md#renderlight) |
+| `render-intensity` | Set light intensity from 0 to 1000. Zero emits no light. | [`renderLights[].intensity`](model-properties.md#renderlight) |
+| `render-width` | Set the horizontal size of the emitter in model coordinates. Use a positive value. | [`renderLights[].width`](model-properties.md#renderlight) |
+| `render-height` | Set the vertical size of the emitter in model coordinates. Use a positive value. | [`renderLights[].height`](model-properties.md#renderlight) |
+| `render-name` | Enter a unique name for a new camera or rename one with Update. Leave blank for automatic numbering. | [`renderCameras[].name`](model-properties.md#rendercamera) |
+| `render-projection` | Perspective shows depth. Orthographic keeps parallel edges parallel. | [`renderCameras[].projection`](model-properties.md#rendercamera) |
+| `render-fov` | Set the vertical perspective angle from 10° to 120°. Smaller angles magnify distant details. | [`renderCameras[].fov`](model-properties.md#rendercamera) |
+| `render-engine` | Fast shading accumulates soft shadows and smooth edges. Path tracing calculates indirect light and can take over a minute to compile. | [`renderCameras[].engine`](model-properties.md#rendercamera) |
+| `render-resolution` | Use the viewport or choose fixed PNG dimensions. The frame scales to fit the window without cropping. | [`renderCameras[].resolution`](model-properties.md#rendercamera) |
+| `render-light` | Change the color, softness and direction of the light. A new lighting setup starts a fresh render. | [`renderCameras[].light`](model-properties.md#rendercamera) |
+| `render-floor` | Place a shadow-receiving surface just below the lowest visible part. It is excluded from model geometry. | [`renderCameras[].floor`](model-properties.md#rendercamera) |
+| `render-exposure` | Adjust brightness from −4 to +4 EV. Each extra stop doubles the exposure. | [`renderCameras[].exposure`](model-properties.md#rendercamera) |
+| `render-samples` | Set 1 to 4096 samples per pixel. More samples reduce noise and take longer. | [`renderCameras[].samples`](model-properties.md#rendercamera) |
 
 ### notifications
 
@@ -180,7 +265,7 @@ See also [Move, rotate, scale and mirror](#transform) · [Material, display and 
 
 | Control ID | Behavior | Saved fields |
 | --- | --- | --- |
-| `sidebar-geom` | Show the model tree, add geometry and access the transform, mass and Boolean tools. | — |
+| `sidebar-geom` | In Design, open Model to add components and use the transform, mass and Boolean tools. In Render, open Scene to add or select cameras and area lights. | — |
 | `add-geometry-type` | Choose the kind of component to create next. Click + Add to insert it. Select existing parts in the tree or 3D view. | — |
 | `add-primitive-shape` | Choose the basic shape that + Add will create. Set its dimensions in Design after adding it. | — |
 | `add-geometry` | Create a component of the chosen type and open its editor. Each click adds another component. | — |
@@ -287,6 +372,10 @@ See also [Color picker](#colors) · [Model tree and selection](#model) · [Compo
 | `mat-emissive-swatch` | Set the color the surface retains even where it receives little light. | [`appearance.material.emissive`](model-properties.md#geometrymaterial) |
 | `mat-alpha` | Adjust surface opacity to reveal other geometry behind the component. | [`appearance.material.alpha`](model-properties.md#geometrymaterial) |
 | `mat-shininess` | Control how concentrated the reflected highlight appears. Higher values produce a tighter highlight. | [`appearance.material.shininess`](model-properties.md#geometrymaterial) |
+| `mat-roughness` | Set microscopic roughness from 0 for polished reflections to 1 for a matte finish. | [`appearance.material.roughness`](model-properties.md#geometrymaterial) |
+| `mat-metalness` | Use 0 for nonmetals and 1 for metals. The diffuse color tints metal reflections. | [`appearance.material.metalness`](model-properties.md#geometrymaterial) |
+| `mat-transmission` | Set transmitted light from 0 to 1. For glass use high transmission, low roughness, zero metalness and full opacity. | [`appearance.material.transmission`](model-properties.md#geometrymaterial) |
+| `mat-ior` | Set how strongly glass bends rays in the range 1 to 2.333. Typical glass is about 1.5. | [`appearance.material.ior`](model-properties.md#geometrymaterial) |
 
 ### colors
 
@@ -1443,6 +1532,34 @@ Applies the requested scene camera mode.
 ```text
 @param {CameraMode} mode Camera mode to apply.
 @returns {void}
+```
+
+### `saveRenderCamera(name, replace)`
+
+Saves the active camera, lens, lighting and output settings in this project.
+
+```text
+@param {string} name Unique camera name, up to 80 characters.
+@param {string} [replace] Existing camera name to update or rename.
+@returns {boolean} False if the name conflicts or the camera to update is missing.
+```
+
+### `recallRenderCamera(name)`
+
+Restores a saved camera and its render settings without starting a render.
+
+```text
+@param {string} name Name from getSnapshot().renderCameras.
+@returns {boolean} Whether the camera was found.
+```
+
+### `removeRenderCamera(name)`
+
+Removes a saved camera without changing the visible model or view.
+
+```text
+@param {string} name Name of the camera to delete.
+@returns {boolean} Whether the camera was removed.
 ```
 
 ### `setGridVisible(visible)`

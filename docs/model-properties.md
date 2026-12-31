@@ -17,6 +17,10 @@ Versioned WebVSP project. The geometry tree provides hierarchy, names, visibilit
 | `geometries` | `Record<string, WvspGeometryData>` | Yes | None listed | Component parameter records keyed by the matching tree-node ID. |
 | `displayMode` | `DisplayMode` | No | None listed | Overall drawing mode used when a tree node and its ancestors inherit. |
 | `massSettings` | `MassSettings` | No | None listed | Optional skin preset. |
+| `renderCameras` | `RenderCamera[]` | No | None listed | Named render setups in menu order. Missing or empty means no saved cameras. Opening a project does not override the current view. |
+| `renderEnvironments` | `RenderEnvironment[]` | No | None listed | Embedded HDR images shared by name across shots and presets. |
+| `renderPresets` | `RenderPreset[]` | No | None listed | Reusable project lighting rigs. |
+| `renderLights` | `RenderLight[]` | No | None listed | Rectangular light sources shared by all cameras. Missing or empty uses only the chosen environment. |
 | `exportScale` | `number` | No | None listed | Output coordinate units represented by one model length unit in mesh exports and physical-property reports. Greater than 0. |
 
 ## GeometryState
@@ -141,6 +145,10 @@ Shading parameters for a component surface.
 | `emissive` | `ColorRgb` | Yes | None listed | Color emitted independently of the scene lights. |
 | `alpha` | `number` | Yes | None listed | Opacity from 0 (transparent) to 1 (opaque). Minimum 0. Maximum 1. |
 | `shininess` | `number` | Yes | None listed | Phong highlight exponent. Higher values produce a smaller highlight. Minimum 0. |
+| `roughness` | `number` | No | None listed | Render microfacet roughness from polished to matte. Defaults to an estimate from shininess. Minimum 0. Maximum 1. |
+| `metalness` | `number` | No | None listed | Metallic fraction. Defaults to 0.88 on metal presets and zero elsewhere. Minimum 0. Maximum 1. |
+| `transmission` | `number` | No | None listed | Light transmitted through glass, independent of alpha. Defaults to zero. Minimum 0. Maximum 1. |
+| `ior` | `number` | No | None listed | Refractive index for dielectric surfaces. Defaults to 1.5. Minimum 1. Maximum 2.333. |
 
 ## ColorRgb
 
@@ -1013,3 +1021,85 @@ Optional project skin preset.
 | `material` | `string` | No | None listed | Descriptive name of the optional mass preset, independent of display material. |
 | `shellThickness` | `number` | No | None listed | Preset in model lengths. Zero (default) means unset. Minimum 0. |
 | `density` | `number` | No | None listed | Preset density in mass per cubic model length. Defaults to zero. Minimum 0. |
+
+## RenderCamera
+
+Named camera and its render settings. The current model supplies the visible surfaces and materials.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | Yes | None listed | Unique nonblank camera name in this project. |
+| `position` | `number[]` | Yes | None listed | Eye position in world X, Y, Z model units. Must differ from target. Minimum items 3. |
+| `target` | `number[]` | Yes | None listed | Orbit center in world X, Y, Z model units. Minimum items 3. |
+| `up` | `number[]` | Yes | None listed | Nonzero camera up direction in world coordinates. Minimum items 3. |
+| `projection` | `CameraMode` | Yes | None listed | Perspective or orthographic lens. |
+| `fov` | `number` | Yes | None listed | Vertical field of view in degrees. Also defines the unzoomed orthographic span at the target. Minimum 10. Maximum 120. |
+| `zoom` | `number` | Yes | None listed | Positive magnification relative to that span. Greater than 0. |
+| `resolution` | `'viewport' \| 'hd' \| 'full' \| 'square' \| 'portrait' \| 'custom'` | Yes | None listed | Canvas pixels or fixed 1280 × 720, 1920 × 1080, 1080 × 1080 or 1080 × 1920 pixels. Custom uses options.width and options.height. |
+| `engine` | `'studio' \| 'path'` | Yes | None listed | Progressive shaded rendering with soft shadows or GPU path tracing. |
+| `light` | `'studio' \| 'day' \| 'sunset'` | Yes | None listed | Lighting environment. |
+| `exposure` | `number` | Yes | None listed | Brightness in stops relative to the environment. Minimum -4. Maximum 4. |
+| `floor` | `boolean` | Yes | None listed | Whether to include a ground plane below the model. |
+| `options` | `RenderOptions` | No | None listed | Optional custom output, lighting, focus and sampling settings. |
+| `samples` | `number` | Yes | None listed | Target samples per pixel before the render stops. Minimum 1. Maximum 4096. |
+
+## CameraMode
+
+Projection used by the viewport or a saved camera.
+
+`'perspective' \| 'orthographic'`
+
+## RenderOptions
+
+Optional rendering controls for version 1 projects.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `width` | `number` | No | None listed | Custom output width in pixels. Defaults to 1920. Minimum 16. Maximum 4096. |
+| `height` | `number` | No | None listed | Custom output height in pixels. Defaults to 1080. Minimum 16. Maximum 4096. |
+| `aspect` | `'free' \| '16:9' \| '4:3' \| '1:1' \| '9:16'` | No | None listed | Ratio used to couple custom size edits. Defaults to free. |
+| `background` | `'preset' \| 'color' \| 'transparent' \| 'environment'` | No | None listed | Backdrop behind the model. Defaults to preset. |
+| `backdrop` | `string` | No | None listed | Solid sRGB background in #RRGGBB notation. Defaults to white. |
+| `shadow` | `boolean` | No | None listed | Receive only shadows on the enabled ground plane. Defaults to false. |
+| `rotation` | `number` | No | None listed | Environment rotation about world Z in degrees. Defaults to zero. Minimum -360. Maximum 360. |
+| `brightness` | `number` | No | None listed | Environment intensity multiplier. Defaults to one. Minimum 0. Maximum 100. |
+| `hdr` | `string` | No | None listed | Name in renderEnvironments or empty for procedural lighting. |
+| `aperture` | `number` | No | None listed | Lens diameter in model units. Zero disables depth of field. Minimum 0. |
+| `focus` | `number` | No | None listed | Perspective focal distance in model units. Zero focuses at the target. Minimum 0. |
+| `noise` | `number` | No | None listed | Stop at this percentage RMS image change across two successive measurements. Zero disables adaptive stopping. Minimum 0. Maximum 10. |
+
+## RenderEnvironment
+
+Embedded Radiance panorama shared by camera and lighting presets.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | Yes | None listed | Unique file label. |
+| `data` | `string` | Yes | None listed | Base64 Radiance RGBE (.hdr) image, up to 16 MiB decoded and 4096 by 2048 pixels. |
+
+## RenderPreset
+
+Named lighting rig. Applying one replaces the current project emitters in a single undo step.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | Yes | None listed | Unique lighting setup name. |
+| `lights` | `RenderLight[]` | Yes | None listed | Independent emitter placements. |
+| `light` | `'studio' \| 'day' \| 'sunset'` | Yes | None listed | Base lighting environment. |
+| `options` | `RenderOptions` | Yes | None listed | Environment brightness, rotation, panorama and backdrop settings. |
+
+## RenderLight
+
+Rectangular emitter shared by all project cameras. The front faces the target along local negative Z.
+
+| Property | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | `string` | Yes | None listed | Unique nonblank light name within the project. |
+| `position` | `number[]` | Yes | None listed | Center in world X, Y, Z model units. Must differ from target. Minimum items 3. |
+| `target` | `number[]` | Yes | None listed | Point in world X, Y, Z model units defining the direction of emission. Minimum items 3. |
+| `up` | `number[]` | Yes | None listed | Nonzero direction defining the vertical edge and roll. Minimum items 3. |
+| `color` | `string` | Yes | None listed | Emitted sRGB color in six-digit hexadecimal notation with a leading #. |
+| `intensity` | `number` | Yes | None listed | Radiance multiplier from 0 through 1000. New lights use 12. Minimum 0. Maximum 1000. |
+| `width` | `number` | Yes | None listed | Positive horizontal size in model units. Greater than 0. |
+| `height` | `number` | Yes | None listed | Positive vertical size in model units. Greater than 0. |
+| `enabled` | `boolean` | Yes | None listed | Include the emitter in preview, rendering and named camera exports. |

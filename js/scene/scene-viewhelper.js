@@ -131,15 +131,20 @@ class WEBVSP_SCENE_VIEWHELPER {
       viewHelper.render(renderer);
     };
 
-    const registerInteraction = () => {
+    const registerInteraction = (enabled) => {
       renderer.domElement.addEventListener('pointerup', (event) => {
-        if(viewHelper.handleClick(event)) {
+        if(enabled() && viewHelper.handleClick(event)) {
           viewHelperStartMs = performance.now();
         }
       });
     };
 
-    return { setNegativeColors, setCamera, tick, render, registerInteraction, isAnimating: () => viewHelper.animating };
+    const stop = () => {
+      viewHelper.animating = false;
+      viewHelperStartMs = null;
+    };
+
+    return { setNegativeColors, setCamera, tick, render, registerInteraction, stop, isAnimating: () => viewHelper.animating };
   }
 }
 

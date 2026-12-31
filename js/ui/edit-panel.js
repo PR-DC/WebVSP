@@ -155,7 +155,7 @@ class WEBVSP_EDIT_PANEL {
       const viewport = document.getElementById('viewport');
       const inputContextMenu = document.getElementById('input-context-menu');
       const target = event.target;
-      if(!editor || !browser || !target) {
+      if(!editor || !browser || !target || document.body.dataset.workspace === 'render' || target.closest('.workspace-tabs')) {
         return;
       }
       if(!editor.classList.contains('hidden')) {
@@ -362,7 +362,7 @@ class WEBVSP_EDIT_PANEL {
       if(node.type === 'boolean') {
         document.dispatchEvent(new CustomEvent('webvsp:boolean-select', { detail: id }));
       }
-      captureInputDefaults(document.querySelector('.editor-body') ?? document);
+      captureInputDefaults(document.querySelector('#geom-editor .editor-body'));
       scene.setSelection(id);
     };
 

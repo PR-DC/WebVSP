@@ -10,6 +10,9 @@ import { fileURLToPath } from 'node:url';
 const titles = {
   'Save WebVSP File': 'wvsp',
   'Export STL': 'stl',
+  'Save PNG': 'png',
+  'Render cameras (ZIP)': 'zip',
+  'Render turntable (APNG)': 'apng',
   'Export GLB': 'glb'
 };
 

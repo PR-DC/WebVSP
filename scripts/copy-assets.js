@@ -163,6 +163,21 @@ await mkdir(postprocessingDir, { recursive: true });
 await mkdir(shadersDir, { recursive: true });
 await mkdir(utilsDir, { recursive: true });
 await mkdir(vendorDir, { recursive: true });
+// Dedicated module workers do not inherit the HTML import map. Resolve the
+// three direct dependencies against the same vendored files in both builds.
+for(const name of ['three-gpu-pathtracer', 'three-mesh-bvh']) {
+  const root = path.join(projectRoot, 'node_modules', name);
+  const source = await readFile(path.join(root, 'build', 'index.module.js'), 'utf8');
+  await writeFile(path.join(vendorDir, name + '.js'), source
+    .replaceAll("from 'three'", "from '../three.module.js'")
+    .replaceAll("from 'three-mesh-bvh'", "from './three-mesh-bvh.js'")
+    .replaceAll("from 'three/examples/jsm/postprocessing/Pass.js'", "from '../postprocessing/Pass.js'"));
+  await copyFile(path.join(root, 'LICENSE'), path.join(vendorDir, name + '.LICENSE'));
+}
+for(const name of ['lights/RectAreaLightUniformsLib.js', 'lights/RectAreaLightTexturesLib.js', 'loaders/HDRLoader.js', 'libs/fflate.module.js']) {
+  const source = path.join(projectRoot, 'node_modules', 'three', 'examples', 'jsm', name);
+  await writeFile(path.join(vendorDir, path.basename(name)), (await readFile(source, 'utf8')).replaceAll("from 'three'", "from '../three.module.js'"));
+}
 const manifoldDir = path.join(vendorDir, 'manifold');
 await mkdir(manifoldDir, { recursive: true });
 for(const file of ['manifold.js', 'manifold.wasm', 'LICENSE']) {
@@ -225,7 +240,7 @@ await writeFile(viewHelperDest, tunedViewHelper);
 await copyFile(effectComposerSrc, effectComposerDest);
 await copyFile(renderPassSrc, renderPassDest);
 await copyFile(outlinePassSrc, outlinePassDest);
-await copyFile(passSrc, passDest);
+await writeFile(passDest, (await readFile(passSrc, 'utf8')).replaceAll("from 'three'", "from '../three.module.js'"));
 await copyFile(shaderPassSrc, shaderPassDest);
 await copyFile(maskPassSrc, maskPassDest);
 await copyFile(copyShaderSrc, copyShaderDest);

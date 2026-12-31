@@ -557,6 +557,10 @@ class WEBVSP_GEOMETRY_SERIALIZATION {
         tree,
         geometries,
         displayMode: state.displayMode,
+        ...(scene.modules?.renderCameras?.items.length && { renderCameras: cloneJson(scene.modules.renderCameras.items) }),
+        ...(scene.modules?.renderSetup?.presets.length && { renderPresets: cloneJson(scene.modules.renderSetup.presets) }),
+        ...(scene.modules?.renderSetup?.environments.length && { renderEnvironments: scene.modules.renderSetup.environments.map((env) => ({ ...env })) }),
+        ...(scene.modules?.renderSetup?.lights.length && { renderLights: cloneJson(scene.modules.renderSetup.lights) }),
         massSettings: { ...state.massSettings },
         exportScale: state.exportScale
       };
@@ -577,6 +581,8 @@ class WEBVSP_GEOMETRY_SERIALIZATION {
       treeApi.setGeometryState(data.tree, data.geometries);
 
       state.displayMode = data.displayMode ?? state.displayMode;
+      scene.modules?.renderCameras?.load(data.renderCameras);
+      scene.modules?.renderSetup?.load(data.renderLights, data.renderPresets, data.renderEnvironments);
       state.massSettings = { ...data.massSettings };
       state.exportScale = Number.isFinite(data.exportScale) && data.exportScale > 0 ? data.exportScale : 1;
       deps.setDisplayMode(state.displayMode);

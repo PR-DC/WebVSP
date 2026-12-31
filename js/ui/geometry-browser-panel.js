@@ -351,6 +351,41 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
   }
 
   /**
+   * Creates the common Model row without coupling its label to a source of data.
+   * @param {string} name Geometry, camera or light name.
+   * @param {boolean} selected Whether the row is being edited.
+   * @returns {{item:HTMLLIElement,label:HTMLSpanElement}} Row and its label.
+   */
+  static createTreeRow(name, selected) {
+    const item = document.createElement('li');
+    item.className = 'tree-item';
+    item.classList.toggle('selected', selected);
+    const label = document.createElement('span');
+    label.className = 'tree-label';
+    label.textContent = name;
+    item.append(label);
+    return { item, label };
+  }
+
+  /**
+   * Builds the shared visibility button for a Model row.
+   * @param {boolean} visible Whether this row is visible or enabled.
+   * @returns {HTMLButtonElement} Eye button without click handlers.
+   */
+  static createTreeEye(visible) {
+    const visibilityBtn = document.createElement('button');
+    visibilityBtn.className = 'tree-visibility';
+    visibilityBtn.type = 'button';
+    visibilityBtn.dataset.visible = visible ? 'true' : 'false';
+    const visibilityKey = visible ? 'toggle.hide' : 'toggle.show';
+    visibilityBtn.dataset.i18nAriaLabel = visibilityKey;
+    visibilityBtn.dataset.i18nTitle = visibilityKey;
+    visibilityBtn.setAttribute('aria-label', t(visibilityKey));
+    visibilityBtn.title = t(visibilityKey);
+    return visibilityBtn;
+  }
+
+  /**
    * Renders the tree.
    * @param {HTMLElement} container
    * @param {GeometryBrowserOptions} options
@@ -364,22 +399,9 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
      * @param {HTMLElement} parentEl
      */
     const renderNode = (node, parentEl, input = false) => {
-      const item = document.createElement('li');
+      const { item, label } = createTreeRow(node.label, node.id === state.selectedId);
       item.dataset.id = node.id;
-      item.className = 'tree-item';
-      if(node.id === state.selectedId) {
-        item.classList.add('selected');
-      }
-
-      const visibilityBtn = document.createElement('button');
-      visibilityBtn.className = 'tree-visibility';
-      visibilityBtn.type = 'button';
-      visibilityBtn.dataset.visible = node.visible ? 'true' : 'false';
-      const visibilityKey = node.visible ? 'toggle.hide' : 'toggle.show';
-      visibilityBtn.dataset.i18nAriaLabel = visibilityKey;
-      visibilityBtn.dataset.i18nTitle = visibilityKey;
-      visibilityBtn.setAttribute('aria-label', t(visibilityKey));
-      visibilityBtn.title = t(visibilityKey);
+      const visibilityBtn = createTreeEye(node.visible);
       visibilityBtn.addEventListener('click', (event) => {
         event.stopPropagation();
         const nextVisible = !node.visible;
@@ -393,12 +415,7 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
         options.onStateChange?.();
         renderTree(container, options);
       });
-      item.appendChild(visibilityBtn);
-
-      const label = document.createElement('span');
-      label.className = 'tree-label';
-      label.textContent = node.label;
-      item.appendChild(label);
+      item.prepend(visibilityBtn);
       const failure = options.booleans?.errors.get(node.id);
       if(failure) {
         label.title = t('boolean.' + failure);
@@ -885,6 +902,8 @@ const {
 } = WEBVSP_GEOMETRY_BROWSER_PANEL;
 
 export const {
+  createTreeRow,
+  createTreeEye,
   updateGeometryLabel,
   getGeometryNode,
   addExternalGeometry,
