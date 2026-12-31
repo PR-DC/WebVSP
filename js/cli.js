@@ -23,6 +23,8 @@ export class WEBVSP_CLI {
    */
   static help = [
     'Usage:',
+    '  webvsp docs [tools|tool <id>|control <id>|field <path>|command <name>|search <words>] [--out <file.json>]',
+    '              [--offset <index>] [--limit <1-100>]',
     '  webvsp validate <model.wvsp> [--json] [--out <report.json>]',
     '  webvsp list-components <model.wvsp> [--out <components.json>]',
     '  webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right] [--out <image.png>]',
@@ -47,8 +49,48 @@ export class WEBVSP_CLI {
   static handles(argument) {
     return ['validate', '--validate', 'list-components', '--list-components', 'preview', '--preview', 'export', '--export',
       'export-stl', '--export-stl', 'export-glb', '--export-glb', 'analyze', '--analyze',
-      'buildability', '--buildability',
+      'buildability', '--buildability', 'docs', '--docs',
       'help', '--help', '-h'].includes(argument);
+  }
+
+  /**
+   * Queries the same JSON catalog as the interactive editor without opening
+   * a project or loading WebAssembly.
+   * @param {string[]} flags Arguments following docs.
+   * @returns {Promise<number>} Zero on success, one for a missing entry or I/O failure.
+   */
+  static async documentation(flags) {
+    const { values, positionals: [kind = 'tools', ...terms] } = parseArgs({
+      args: flags, allowPositionals: true, options: {
+        out: { type: 'string' }, offset: { type: 'string' }, limit: { type: 'string' }
+      }
+    });
+    const methods = { tools: 'listTools', tool: 'describeTool', control: 'describeControl',
+      field: 'describeField', command: 'describeCommand', search: 'searchHelp' };
+    if(!Object.hasOwn(methods, kind) || (kind === 'search' ? !terms.length
+      : values.offset !== undefined || values.limit !== undefined || terms.length !== (kind === 'tools' ? 0 : 1))) {
+      throw new Error('Invalid documentation query.');
+    }
+    if(values.out && path.extname(values.out).toLowerCase() !== '.json') throw new Error('Choose a .json output path.');
+    const { WEBVSP_DOCUMENTATION } = await import('./documentation.js');
+    const result = WEBVSP_DOCUMENTATION[methods[kind]](terms.join(' '), {
+      offset: Number(values.offset ?? 0), limit: Number(values.limit ?? 25)
+    });
+    if(result === null) {
+      console.error('Unknown ' + kind + ' ' + terms[0]);
+      return 1;
+    }
+    const json = JSON.stringify(result, null, 2);
+    if(!values.out) console.log(json);
+    else {
+      try {
+        await writeFile(values.out, json + '\n', 'utf8');
+      } catch(error) {
+        console.error(error.message);
+        return 1;
+      }
+    }
+    return 0;
   }
 
   /**
@@ -123,6 +165,7 @@ export class WEBVSP_CLI {
     let reportPath;
     let componentListPath;
     try {
+      if(operation === 'docs') return await this.documentation(flags);
       if(!['validate', 'list-components', 'preview', 'export', 'export-stl', 'export-glb', 'analyze',
         'buildability'].includes(operation)) {
         throw new Error(`Unknown command ${command}.`);

@@ -1999,6 +1999,27 @@ label.field output.field-output,
   font-size: 12px;
   line-height: 1.4;
 }
+#help-details:not(:empty) {
+  margin-top: 7px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+#help-details .help-rule {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#help-details .help-example {
+  margin-top: 4px;
+  color: var(--color-muted);
+}
+#help-details .help-example strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
 body.inspecting, body.inspecting * {
   cursor: help !important;
 }

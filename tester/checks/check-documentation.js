@@ -7,9 +7,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { WEBVSP_PROJECT_SOURCES } from './project-sources.mjs';
+import { WEBVSP_PROJECT_SOURCES } from './project-sources.js';
 import { parse } from 'acorn';
-import { WEBVSP_CPP_DOCUMENTATION } from './cpp-documentation.mjs';
+import { WEBVSP_CPP_DOCUMENTATION } from './cpp-documentation.js';
 
 /**
  * Documentation coverage checker for JavaScript and C++ sources.

@@ -37,6 +37,14 @@ export class WEBVSP_POST_PROCESSOR {
     const controls = this.controls;
     controls.close.onclick = () => this.dialog.close();
     controls.fit.onclick = () => this.fit();
+    window.addEventListener('webvsp:language-change', () => {
+      if(!this.model) return;
+      this.refreshTableLabels();
+      const legend = this.dialog.querySelector('.solver-legend');
+      if(!legend.hidden && controls.component.selectedIndex >= 0) {
+        legend.firstElementChild.textContent = controls.table.selectedOptions[0].text + ' · ' + controls.component.selectedOptions[0].text;
+      }
+    });
     for(const input of [controls.table, controls.component, controls.scale, controls.edges, controls.property]) {
       input.onchange = () => {
         try {
@@ -169,11 +177,7 @@ export class WEBVSP_POST_PROCESSOR {
           }));
       }
       c.scale.value = '0';
-      c.table.replaceChildren(new Option(t('solver.model'), '-1'), ...this.tables.map((table, index) =>
-        new Option('S' + table.subcase + ' · ' + t('solver.' + table.kind) +
-          (table.ply < 0 ? ' · Z' + -table.ply : table.ply ? ' · ' + t('solver.ply') + ' ' + table.ply : ''),
-          String(index))));
-      c.table.selectedIndex = results ? 1 : 0;
+      this.refreshTableLabels(results ? 1 : 0);
       this.update(true, !results);
       this.status.textContent = file.name + ' · ' + Math.round(performance.now() - start) + ' ms';
     } catch(error) {
@@ -185,6 +189,21 @@ export class WEBVSP_POST_PROCESSOR {
       this.worker = null;
       this.input.disabled = false;
     }
+  }
+
+  /**
+   * Rebuilds result names without changing the selected field, scale or camera.
+   * @param {number} [selected] Index of the selected table, zero for geometry.
+   * @returns {void}
+   */
+  refreshTableLabels(selected = this.controls.table.selectedIndex) {
+    const select = this.controls.table;
+    const t = (key) => this.app.i18n.t(key);
+    select.replaceChildren(new Option(t('solver.model'), '-1'), ...this.tables.map((table, index) =>
+      new Option('S' + table.subcase + ' · ' + t('solver.' + table.kind) +
+        (table.ply < 0 ? ' · Z' + -table.ply : table.ply ? ' · ' + t('solver.ply') + ' ' + table.ply : ''),
+        String(index))));
+    select.selectedIndex = selected;
   }
 
   /**

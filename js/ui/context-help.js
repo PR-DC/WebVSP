@@ -5,7 +5,8 @@
 
 import { t } from '../i18n.js';
 import { isEditableTarget } from '../helpers.js';
-import { checkHelp, helpTarget, helpText } from './help-topics.js';
+import { catalog } from '../documentation.js';
+import { checkHelp, controlId, helpTarget, helpText } from './help-topics.js';
 
 /**
  * Keeps inspection mode separate from the currently displayed tooltip.
@@ -174,6 +175,54 @@ export class WEBVSP_CONTEXT_HELP {
   }
 
   /**
+   * Adds model constraints for the active component and a localized workflow
+   * example to pinned help. A slider's visual travel is not a model constraint.
+   * @param {Element} control Resolved widget.
+   * @returns {void} Updates only the help popup.
+   */
+  details(control) {
+    const id = controlId(control);
+    const binding = catalog.controls[id];
+    if(!binding) return;
+    const details = document.getElementById('help-details');
+    const type = document.body.dataset.activeEditorGeomType;
+    const fields = binding.fields.map((key) => catalog.fields[key]).filter((field) => !field.component || field.component === type);
+    const row = (label, value) => {
+      const item = document.createElement('div');
+      const result = document.createElement('span');
+      item.className = 'help-rule';
+      item.textContent = label;
+      result.textContent = String(value);
+      item.append(result);
+      details.append(item);
+    };
+    if(fields.length === 1 && ['number', 'integer'].includes(fields[0].type) && binding.editor?.type !== 'select') {
+      const rule = binding.editor?.indexBase ? {} : fields[0];
+      const limits = [];
+      // A saved rocket nose may reach a fraction of 1, but the editor caps
+      // the same dimension at 0.9. Show the intersection for typed input.
+      for(const [key, strict, inclusive, exclusive, choose] of [
+        ['minimum', 'exclusiveMinimum', '≥', '>', Math.max], ['maximum', 'exclusiveMaximum', '≤', '<', Math.min]
+      ]) {
+        const values = [rule[key], rule[strict], binding.editor?.[key], binding.editor?.[strict]].filter(Number.isFinite);
+        if(!values.length) continue;
+        const bound = choose(...values);
+        const open = rule[strict] === bound || binding.editor?.[strict] === bound;
+        limits.push((open ? exclusive : inclusive) + ' ' + bound);
+      }
+      if(limits.length) row(t('help.bounds'), limits.join(' · '));
+      if(typeof rule.default === 'number') row(t('help.default'), rule.default);
+    }
+    if(/^(btn-|tutorial-|open-|restore-)|-(close|cancel)$/.test(id)) return;
+    const example = document.createElement('div');
+    const title = document.createElement('strong');
+    example.className = 'help-example';
+    title.textContent = t('help.example');
+    example.append(title, document.createElement('br'), t('help.example.' + binding.tool));
+    details.append(example);
+  }
+
+  /**
    * Displays one control's help without changing its value or the inspection mode.
    * @param {Element|null} control Inspected control, null for empty space.
    * @param {boolean} pinned True for click or keyboard help.
@@ -197,6 +246,8 @@ export class WEBVSP_CONTEXT_HELP {
     document.getElementById('help-title').textContent = heading;
     document.getElementById('help-shortcut').textContent = control.getAttribute('aria-keyshortcuts') ?? '';
     document.getElementById('help-text').textContent = text;
+    document.getElementById('help-details').replaceChildren();
+    if(pinned) this.details(control);
     this.pinned = pinned;
     this.anchor = event?.target.closest('label, .slider-label') ?? control;
     this.point = control.matches('canvas') && event ? { x: event.clientX, y: event.clientY } : null;
@@ -232,6 +283,6 @@ export class WEBVSP_CONTEXT_HELP {
    * @returns {{count:number, missing:string[]}} Coverage and missing selectors.
    */
   check(root = document) {
-    return checkHelp(root);
+    return checkHelp(root, catalog.controls);
   }
 }

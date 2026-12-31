@@ -144,6 +144,10 @@ Automation uses the same controller. Call `await app.post.load(deckFile)` and `a
 
 ### Text models and command-line previews
 
+The [tool and automation reference](docs/tools.md) connects editor controls to saved properties, examples and command signatures. In the editor, press **H** and click controls to inspect them. Use **F1** for the focused field.
+
+For automation, download the [JSON catalog](docs/documentation.json) or use `app.commands.searchHelp('thickness')` in the renderer. From a checkout, `node js/cli.js docs field wing.plan.span` returns the field definition without opening a project. Web builds serve `documentation.json` and `tools.md` alongside the editor.
+
 WebVSP projects are editable JSON. Use the CLI to validate a project, render a PNG preview, export visible geometry, or evaluate user-defined fit and clearance requirements. The same commands work from a checkout and from the installed desktop executable. See the [authoring guide](docs/model-format.md), [buildability policies](docs/buildability-policy.md), and [model properties](docs/model-properties.md).
 
 ## 🛠️ Build from Source
@@ -175,7 +179,7 @@ Run `npm run test:style` or `node tester --suite=style` without Electron. The sc
 ```bash
 npm run test:style -- --changed
 node tester --suite=style --rule jsdoc-description --rule jsdoc-tags js/scene
-node tester --suite=style --fail-on-any --json --no-report-file tester/source-style.js
+node tester --suite=style --fail-on-any --json --no-report-file tester/style/source-style.js
 npm run test:style:rules
 ```
 

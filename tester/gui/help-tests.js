@@ -25,9 +25,14 @@ export const helpTests = [
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', cancelable: true }));
     const before = gui.control('#plan-span').value;
     gui.ok(inspect('#plan-span-range').includes('span'), 'Range control explained');
+    const details = gui.control('#help-details').textContent;
+    gui.ok(details.includes('> 0') && details.includes('9') && details.includes('XZ symmetry'), 'Model rules and example');
+    gui.equal(gui.app.commands.describeControl('plan-span-range').fields[0], 'wing.plan.span', 'Slider links to plan span');
+    gui.equal(gui.app.commands.describeField('wing.plan.span').default, 9, 'Shared editor default');
     gui.equal(gui.control('#plan-span').value, before, 'No range edit');
     gui.ok(inspect('#design-thickness').includes('inertia'), 'Skin thickness explained');
     gui.ok(inspect('#boolean-open').includes('operation'), 'Boolean tool explained');
+    gui.ok(gui.control('#help-details').textContent.includes('cylinder'), 'Boolean example replaces span example');
     gui.ok(!gui.find('#boolean-dialog'), 'Help does not start an operation');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     gui.ok(!help.active && !gui.find('#help-panel'), 'Escape cancels');
@@ -48,6 +53,7 @@ export const helpTests = [
     gui.click('#notifications-close');
     notices.add('io.save', 'notice.save', 'warning');
     notices.add('boolean.failed', 'boolean.open', 'error', { name: '<b>wing</b>' });
+    gui.notifications.expect('boolean.failed', 'boolean.open');
     const latest = gui.control('#notifications-list .notification:first-child');
     gui.equal(latest.querySelector('strong').textContent, '<b>wing</b> failed', 'Newest first with literal component name');
     gui.ok(!latest.querySelector('b') && latest.getAttribute('role') === 'alert', 'Safe, accessible error');

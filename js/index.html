@@ -429,7 +429,7 @@
             <img class="info-icon" data-help="app-icon" src="./assets/img/icon.svg" alt="WebVSP" />
             <div class="info-title">
               <div class="info-name" id="info-app-name">WebVSP</div>
-              <div class="info-version" id="info-app-version">Version 0.2.0</div>
+              <div class="info-version" id="info-app-version"></div>
             </div>
           </div>
           <p class="info-text"></p>
@@ -444,7 +444,7 @@
       </div>
       <div class="geom-editor" id="geom-editor">
         <div class="editor-header">
-          <span id="editor-title">Geom Editor</span>
+          <span id="editor-title"></span>
           <button
             class="panel-close editor-close"
             id="editor-close"
@@ -3150,6 +3150,7 @@
         <kbd id="help-shortcut"></kbd>
       </div>
       <div id="help-text"></div>
+      <div id="help-details"></div>
     </div>
     <div class="context-menu" id="geom-menu">
         <button id="menu-rename" type="button" data-i18n="context.rename">Rename</button>
@@ -3216,7 +3217,7 @@
     <script type="importmap">
       {
         "imports": {
-          "driver.js": "./vendor/driver.js.mjs",
+          "driver.js": "./vendor/driver.js",
           "three": "./three.module.js",
           "three/examples/jsm/controls/OrbitControls.js": "./OrbitControls.js",
           "three/examples/jsm/helpers/ViewHelper.js": "./ViewHelper.js",

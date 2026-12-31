@@ -6,6 +6,8 @@
  * @version 0.1.0
  */
 
+import { t } from './i18n.js';
+
 /** @typedef {import('./win-app.js').WEBVSP_APP} WEBVSP_APP */
 
 /** @typedef {import('./preload.js').WebVspPreloadApi} WebVspPreloadApi */
@@ -96,11 +98,11 @@ export class WEBVSP_BRIDGE {
     const file = source?.file;
     if(file) {
       this.file = {
-        saveWvsp: (data) => file.saveWvsp(data),
-        loadWvsp: () => file.loadWvsp(),
-        exportStl: (data) => file.exportStl(data),
-        exportMass: (data) => file.exportMass(data),
-        exportGlb: (data) => file.exportGlb(data)
+        saveWvsp: (data) => file.saveWvsp(data, t('io.saveProject')),
+        loadWvsp: () => file.loadWvsp(t('io.openProject')),
+        exportStl: (data) => file.exportStl(data, t('io.exportStl')),
+        exportMass: (data) => file.exportMass(data, t('io.exportMass')),
+        exportGlb: (data) => file.exportGlb(data, t('io.exportGlb'))
       };
     }
     if(source?.getAppInfo) {

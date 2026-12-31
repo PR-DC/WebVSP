@@ -302,13 +302,10 @@ class WEBVSP_EDIT_PANEL_AIRFOILS {
     };
 
     window.addEventListener('webvsp:language-change', () => {
-      if(!state.activeGeometryId) {
-        return;
-      }
-      const airfoilState = geometry.getWingAirfoilsState(state.activeGeometryId);
-      if(airfoilState) {
-        updateAirfoilSelect(airfoilState);
-      }
+      // The selector outlives the active wing. Relabel the existing options in place.
+      const options = document.getElementById('airfoil-section').options;
+      const labels = getAirfoilLabels(options.length);
+      for(const option of options) option.textContent = labels[option.index];
     });
 
     const attachAirfoilHandlers = () => {

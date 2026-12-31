@@ -4,7 +4,7 @@
  * @license LGPL-3.0-or-later
  */
 
-import { copyFile, mkdir, readdir } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
@@ -19,6 +19,22 @@ class WEBVSP_SOURCE_BUILD {
    */
   async run(target) {
     const mainFiles = ['cli.js', 'json-ipc.js', 'main.js', 'preload.js', 'preview.js', 'project-validation.js'];
+    if(!['main', 'renderer', 'web'].includes(target)) throw new Error('Expected a build target of main, renderer, or web.');
+    const dir = path.join('dist', target);
+    await mkdir(dir, { recursive: true });
+    // Each distribution is self-contained. Keep the public catalog URL at
+    // the web root and resolve the same local file in both desktop processes.
+    await copyFile('docs/documentation.json', path.join(dir, 'documentation.json'));
+    const reference = await readFile('js/documentation.js', 'utf8');
+    await writeFile(path.join(dir, 'documentation.js'), reference.replace('../docs/documentation.json', './documentation.json'));
+    if(target === 'web') {
+      // The static site serves each document and both JSON files at its root.
+      await copyFile('model.schema.json', path.join(dir, 'model.schema.json'));
+      for(const file of ['tools.md', 'model-properties.md', 'model-format.md', 'buildability-policy.md', 'mass-properties.md']) {
+        const markdown = await readFile(path.join('docs', file), 'utf8');
+        await writeFile(path.join(dir, file), markdown.replaceAll('(../model.schema.json)', '(model.schema.json)'));
+      }
+    }
     if(target === 'main') {
       const destination = path.join('dist', 'main');
       const schemaDestination = path.join('dist', 'model.schema.json');
@@ -27,10 +43,8 @@ class WEBVSP_SOURCE_BUILD {
       await mkdir(path.join(destination, 'geometry'), { recursive: true });
       await Promise.all([...mainFiles, ...shared].map((name) => copyFile(path.join('js', name), path.join(destination, name))));
       await copyFile('model.schema.json', schemaDestination);
-    } else if(target === 'renderer' || target === 'web') {
-      await this.copyModules('js', path.join('dist', target), new Set(mainFiles));
     } else {
-      throw new Error('Expected a build target of main, renderer, or web.');
+      await this.copyModules('js', dir, new Set([...mainFiles, 'documentation.js']));
     }
   }
 

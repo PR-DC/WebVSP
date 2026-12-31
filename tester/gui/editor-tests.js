@@ -255,12 +255,40 @@ export const editorTests = [
     const selector = '#language-select';
     const select = gui.control(selector);
     const original = select.value;
-    for(const option of [...select.options].map(({ value }) => value)) {
-      gui.choose(selector, option);
-      await gui.wait(() => document.documentElement.lang === option, 'UI language ' + option);
+    try {
+      const languages = gui.app.i18n.getLanguageOptions().map(({ value }) => value);
+      gui.equal(select.options.length, languages.length, 'All supported languages available');
+      for(const option of languages) {
+        gui.choose(selector, option);
+        await gui.wait(() => document.documentElement.lang === option, 'UI language ' + option);
+        // Read the requested dictionary independently so English fallback cannot pass.
+        const module = await import(new URL('./i18n/' + option + '.js', document.baseURI).href);
+        const dictionary = module[option.replace('-', '')];
+        if(option === 'sr-Cyrl') gui.equal(gui.untranslatedControls(dictionary).join(', '), '', 'Untranslated controls');
+        const attributes = ['data-i18n', 'data-i18n-title', 'data-i18n-aria-label', 'data-i18n-placeholder',
+          'data-i18n-alt', 'data-i18n-aria-description', 'data-i18n-value'];
+        for(const attribute of attributes) {
+          for(const element of document.querySelectorAll('[' + attribute + ']')) {
+            const key = element.getAttribute(attribute);
+            const value = attribute === 'data-i18n' ? element.textContent : element.getAttribute(attribute.slice('data-i18n-'.length));
+            gui.ok(dictionary[key] && value === dictionary[key], option + ' ' + key + ' in ' + (element.id || element.tagName) + ' got ' + value);
+          }
+        }
+        gui.equal(document.querySelector('.pcr-save').value, dictionary['io.save'], option + ' color picker');
+        gui.equal(document.querySelector('.pcr-hue').getAttribute('aria-label'), dictionary['color.hue'], option + ' hue slider');
+        gui.click('#help-button');
+        gui.click('#view-fit');
+        gui.equal(gui.control('#help-text').textContent, dictionary['tip.view-fit'], option + ' Info explanation');
+        gui.ok(gui.control('#help-details').textContent.includes(dictionary['help.example.view']), option + ' localized example');
+        gui.equal(gui.control('#help-title').textContent, dictionary['button.fitView'], option + ' Info title');
+        gui.click('#help-button');
+        gui.equal(gui.app.ui.help.check().missing.length, 0, option + ' help coverage');
+      }
+    } finally {
+      if(gui.app.ui.help.active) gui.click('#help-button');
+      gui.choose(selector, original);
+      await gui.wait(() => document.documentElement.lang === original, 'original UI language');
     }
-    gui.choose(selector, original);
-    await gui.wait(() => document.documentElement.lang === original, 'original UI language');
   }],
 
   ['Wing section buttons modify a rendered wing', async (gui) => {

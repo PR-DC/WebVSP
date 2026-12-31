@@ -3,7 +3,7 @@
  * @license LGPL-3.0-or-later
  */
 
-import { measureCoordinates } from '../shape-measurement.js';
+import { measureCoordinates } from './shape-measurement.js';
 import * as THREE from 'three';
 
 const primitiveInputs = {

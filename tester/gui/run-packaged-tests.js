@@ -12,7 +12,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { WEBVSP_NOTIFICATION_CHECKS } from './notification-checks.js';
 
 /**
  * Runs a production executable and drives its visible editor controls through JSON IPC.
@@ -36,7 +38,7 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
    * @returns {Promise<void>}
    */
   async run() {
-    const package_data = JSON.parse(await readFile(path.join(process.cwd(), 'package.json'), 'utf8'));
+    const package_data = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
     const temp = path.resolve(tmpdir());
     this.user_data_path = await mkdtemp(path.join(temp, 'WebVSP-packaged-test-'));
     const watchdog = setTimeout(() => this.child?.kill(), 45000);
@@ -79,7 +81,7 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
     const run = (args) => promisify(execFile)(this.executable_path, args, {
       cwd: this.user_data_path, timeout: 45000, windowsHide: true
     });
-    const project = path.resolve('tester', 'fixtures', 'human-baselines.wvsp');
+    const project = fileURLToPath(new URL('../fixtures/human-baselines.wvsp', import.meta.url));
     const { stdout } = await run(['validate', project, '--json']);
     assert.deepEqual(JSON.parse(stdout), { valid: true, errors: [] });
     await run(['--validate', project, '--out', 'validation.json']);
@@ -196,6 +198,7 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
                   code: `(async () => {
                     await app.ready;
                     await app.wasm.ready;
+                    const notices = new (${WEBVSP_NOTIFICATION_CHECKS})(app.ui.notifications);
                     const wait = async (read) => {
                       const deadline = Date.now() + 8000;
                       while(Date.now() < deadline) {
@@ -225,6 +228,7 @@ class WEBVSP_PACKAGED_TEST_RUNNER {
                     const version = await wait(() => document.getElementById('info-app-version')?.textContent
                       .match(/[0-9]+\\.[0-9]+\\.[0-9]+/)?.[0]);
                     setTimeout(() => click('#btn-close'), 250);
+                    notices.verify();
                     return { version, triangles };
                   })()`
                 }

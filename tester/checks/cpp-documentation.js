@@ -5,14 +5,11 @@
  * info@pr-dc.com
  */
 
-// Skip preprocessor directives and quoted text when tracking C++ declaration boundaries.
-const cpp_token = new RegExp([
-  /^[ \t]*#(?:[^\\\r\n]|\\[^\r\n]|\\\r?\n)*/,
-  /\/\/[^\r\n]*|\/\*[\s\S]*?\*\//,
-  /(?:u8|[uUL])?R"([^()\\\s]{0,16})\([\s\S]*?\)\1"/,
-  /(?:u8|[uUL])?"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/,
-  /[A-Za-z_]\w*|::|\S/,
-].map(pattern => pattern.source).join('|'), 'gm');
+import { cppToken } from './cpp-tokens.js';
+
+// Declarations skip directives. The translation audit also inspects macro bodies.
+const directive = /^[ \t]*#(?:[^\\\r\n]|\\[^\r\n]|\\\r?\n)*/;
+const declarationToken = new RegExp(directive.source + '|' + cppToken.source, 'gm');
 
 /**
  * Adapts Positron's native documentation scanner to WebVSP's C++ and Emscripten bindings.
@@ -205,7 +202,7 @@ export class WEBVSP_CPP_DOCUMENTATION {
     const comments = [];
     const entries = [];
     const namespaces = new Set();
-    for(const match of source.matchAll(cpp_token)) {
+    for(const match of source.matchAll(declarationToken)) {
       const [text] = match;
       if(/^#/.test(text.trimStart())) continue;
       const token = { text, start: match.index, end: match.index + text.length };

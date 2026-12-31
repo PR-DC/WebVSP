@@ -16,7 +16,7 @@ export class WEBVSP_PROJECT_SOURCES {
   /**
    * Repository root, independent of the invoking shell's working directory.
    */
-  static root = fileURLToPath(new URL('../', import.meta.url));
+  static root = fileURLToPath(new URL('../../', import.meta.url));
 
   /**
    * Selects tracked and new files. Changed mode includes staged and unstaged edits.

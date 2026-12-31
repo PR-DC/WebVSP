@@ -303,11 +303,11 @@ export class WEBVSP_MAIN {
       }
       this.win?.close();
     });
-    ipcMain.handle('file:save-wvsp', (event, payload) => this.saveWvsp(event, payload));
-    ipcMain.handle('file:load-wvsp', (event) => this.loadWvsp(event));
-    ipcMain.handle('file:export-stl', (event, payload) => this.exportBinary(event, payload, 'STL', 'stl'));
-    ipcMain.handle('file:export-mass', (_event, report) => this.exportMass(report));
-    ipcMain.handle('file:export-glb', (event, payload) => this.exportBinary(event, payload, 'GLB', 'glb'));
+    ipcMain.handle('file:save-wvsp', (event, payload, title) => this.saveWvsp(event, payload, title));
+    ipcMain.handle('file:load-wvsp', (event, title) => this.loadWvsp(event, title));
+    ipcMain.handle('file:export-stl', (event, payload, title) => this.exportBinary(event, payload, 'STL', 'stl', title));
+    ipcMain.handle('file:export-mass', (_event, report, title) => this.exportMass(report, title));
+    ipcMain.handle('file:export-glb', (event, payload, title) => this.exportBinary(event, payload, 'GLB', 'glb', title));
     ipcMain.handle('app:get-info', () => ({
       name: this.electron.getName(),
       version: this.electron.getVersion()
@@ -382,14 +382,15 @@ export class WEBVSP_MAIN {
    * Prompts for a project path and writes a WebVSP snapshot.
    * @param {IpcMainInvokeEvent} _event Electron IPC invocation event.
    * @param {string} payload Serialized WebVSP project.
+   * @param {string} title Localized native dialog title supplied by the renderer.
    * @returns {Promise<FileResult>} File-operation result.
    */
-  async saveWvsp(_event, payload) {
+  async saveWvsp(_event, payload, title) {
     if(!this.win) {
       return { canceled: false, error: 'Main window is not available.' };
     }
     const result = await this.file_dialog.showSaveDialog(this.win, {
-      title: 'Save WebVSP File',
+      title,
       defaultPath: 'model.wvsp',
       filters: [{ name: 'WebVSP', extensions: ['wvsp'] }]
     });
@@ -408,14 +409,15 @@ export class WEBVSP_MAIN {
   /**
    * Prompts for a WebVSP project and reads its serialized contents.
    * @param {IpcMainInvokeEvent} _event Electron IPC invocation event.
+   * @param {string} title Localized native dialog title supplied by the renderer.
    * @returns {Promise<FileResult>} File-operation result containing loaded data when successful.
    */
-  async loadWvsp(_event) {
+  async loadWvsp(_event, title) {
     if(!this.win) {
       return { canceled: false, error: 'Main window is not available.' };
     }
     const result = await this.file_dialog.showOpenDialog(this.win, {
-      title: 'Open WebVSP File',
+      title,
       filters: [{ name: 'WebVSP', extensions: ['wvsp'] }],
       properties: ['openFile']
     });
@@ -434,12 +436,13 @@ export class WEBVSP_MAIN {
   /**
    * Saves the active mass report in the format chosen by the filename.
    * @param {object} report Combined result and component calculations.
+   * @param {string} title Localized native dialog title supplied by the renderer.
    * @returns {Promise<FileResult>} Save result, including cancellation.
    */
-  async exportMass(report) {
+  async exportMass(report, title) {
     if(!this.win) return { canceled: false, error: 'Main window is not available.' };
     const result = await this.file_dialog.showSaveDialog(this.win, {
-      title: 'Export mass properties',
+      title,
       defaultPath: Array.isArray(report.selection) ? 'selection.csv' : 'model.csv',
       filters: [{ name: 'CSV, JSON', extensions: ['csv', 'json'] }]
     });
@@ -459,19 +462,21 @@ export class WEBVSP_MAIN {
    * @param {ArrayBuffer} payload Binary export contents.
    * @param {'STL' | 'GLB'} format Display name for the export format.
    * @param {'stl' | 'glb'} extension File extension for the export format.
+   * @param {string} title Localized native dialog title supplied by the renderer.
    * @returns {Promise<FileResult>} File-operation result.
    */
   async exportBinary(
     _event,
     payload,
     format,
-    extension
+    extension,
+    title
   ) {
     if(!this.win) {
       return { canceled: false, error: 'Main window is not available.' };
     }
     const result = await this.file_dialog.showSaveDialog(this.win, {
-      title: `Export ${format}`,
+      title,
       defaultPath: `model.${extension}`,
       filters: [{ name: format, extensions: [extension] }]
     });

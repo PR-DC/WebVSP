@@ -3,7 +3,7 @@
  * @license LGPL-3.0-or-later
  */
 
-import { measureCoordinates, topologyBytes } from '../shape-measurement.js';
+import { measureCoordinates, topologyBytes } from './shape-measurement.js';
 
 let baseline;
 

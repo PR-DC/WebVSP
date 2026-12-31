@@ -19,6 +19,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 /** @typedef {import('../geometry/geometry.js').Geometry} Geometry */
 
 /** @typedef {typeof import('../scene/scene.js').createScene} CreateScene */
+import { t } from '../i18n.js';
 import { addExternalGeometry } from './geometry-browser-panel.js';
 
 /** @typedef {import('./geometry-browser-panel.js').GeometryNode} GeometryNode */
@@ -102,7 +103,7 @@ class WEBVSP_IO_PANEL {
       const value = Number(exportScaleInput?.value ?? geometry.getExportScale());
       if(!Number.isFinite(value) || value <= 0) {
         if(exportScaleInput instanceof HTMLInputElement) {
-          exportScaleInput.setCustomValidity('Export scale must be greater than zero.');
+          exportScaleInput.setCustomValidity(t('io.invalidScale'));
           exportScaleInput.reportValidity();
         }
         return null;
@@ -117,7 +118,7 @@ class WEBVSP_IO_PANEL {
       const value = Number(exportScaleInput.value);
       exportScaleInput.setCustomValidity(Number.isFinite(value) && value > 0
         ? ''
-        : 'Export scale must be greater than zero.');
+        : t('io.invalidScale'));
       if(Number.isFinite(value) && value > 0) {
         geometry.setExportScale(value);
         history?.scheduleCommit();

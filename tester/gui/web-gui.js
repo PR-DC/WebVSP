@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { app, BrowserWindow } from 'electron';
+import { WEBVSP_NOTIFICATION_CHECKS } from './notification-checks.js';
 
 const dist = path.resolve('dist');
 const profile = process.env.WEBVSP_GUI_PROFILE;
@@ -101,6 +102,24 @@ class WEBVSP_WEB_GUI {
       await win.loadFile(path.join(dist, 'web', 'index.html'));
       await waitFor('window.app?.status === "ready" && !document.getElementById("splash")', 'browser editor startup');
       assert.equal(await win.webContents.executeJavaScript('typeof window.webvsp'), 'undefined');
+      await win.webContents.executeJavaScript(`
+        window.testNotifications = new (${WEBVSP_NOTIFICATION_CHECKS})(window.app.ui.notifications);
+        void 0;
+      `);
+      const pass = async (name, ...expected) => {
+        // Electron masks exceptions that cross executeJavaScript. Return the editor's diagnostic intact.
+        const notices = await win.webContents.executeJavaScript(`(() => {
+          try {
+            const expected = ${JSON.stringify(expected)};
+            if(expected.length) window.testNotifications.expect(...expected);
+            return window.testNotifications.verify();
+          } catch(error) {
+            return { error: String(error) };
+          }
+        })()`);
+        assert.ok(!notices.error, name + '\n' + notices.error);
+        tests.push({ name, passed: true, ...notices });
+      };
 
       if(await win.webContents.executeJavaScript('!!document.querySelector(".driver-popover-close-btn")')) {
         await click('.driver-popover-close-btn');
@@ -109,7 +128,7 @@ class WEBVSP_WEB_GUI {
       await waitFor('document.fullscreenElement === document.documentElement', 'fullscreen mode');
       await click('#btn-fullscreen');
       await waitFor('document.fullscreenElement === null', 'fullscreen exit');
-      tests.push({ name: 'Browser fullscreen button enters and exits fullscreen', passed: true });
+      await pass('Browser fullscreen button enters and exits fullscreen');
 
       const sidebar = await win.webContents.executeJavaScript(`[...document.querySelectorAll('.sidebar-section > button')]
         .map((button) => [button.dataset.panel || button.id, button.offsetWidth, button.offsetHeight])`);
@@ -119,6 +138,9 @@ class WEBVSP_WEB_GUI {
       await click('#add-geometry');
       await waitFor(`!document.getElementById('help-panel').hidden &&
         document.getElementById('help-text').textContent.includes('component') &&
+        document.getElementById('help-details').textContent.includes('Rename a wing') &&
+        window.app.commands.describeTool('boolean').commands.includes('setBoolean') &&
+        window.app.commands.describeField('wing.plan.span').default === 9 &&
         !window.app.geometry_browser.getState().root.children.length`, 'Help prevents accidental component creation');
       await click('#view-fit');
       await waitFor(`(() => {
@@ -136,11 +158,11 @@ class WEBVSP_WEB_GUI {
         return Math.abs(popup.top - field.bottom - 7) < 1 && Math.abs(popup.left - field.left) < 1;
       })()`, 'Next click moves the explanation below the new field');
       await click('#help-button');
-      tests.push({ name: 'Info stays on across tools and pins descriptions next to each control', passed: true });
+      await pass('Info stays on across tools and pins descriptions next to each control');
       await click('#add-geometry');
       await waitFor('window.app.scene.modules.visibility.getVisibleMeshes().some(mesh => mesh.geometry.getIndex()?.count > 0)',
         'indexed geometry generated through the browser editor');
-      tests.push({ name: 'Browser Add button renders indexed geometry with WebAssembly', passed: true });
+      await pass('Browser Add button renders indexed geometry with WebAssembly');
 
       await click('.editor-tab[data-tab="design"]');
       await win.webContents.executeJavaScript(`
@@ -186,7 +208,7 @@ class WEBVSP_WEB_GUI {
       await click('#notifications-close');
       await waitFor(`document.getElementById('notifications-panel').hidden && document.getElementById('boolean-dialog').open &&
         document.getElementById('boolean-target').value`, 'Dismissal preserves the selected target');
-      tests.push({ name: 'Boolean errors are dismissible without leaving the operation', passed: true });
+      await pass('Boolean errors are dismissible without leaving the operation', 'boolean.failed', 'boolean.thickness');
       await click('#notifications-button');
       await waitFor(`!document.getElementById('notifications-panel').hidden &&
         document.querySelector('.notification-count').textContent === '1'`, 'Bell restores history');
@@ -231,7 +253,7 @@ class WEBVSP_WEB_GUI {
       assert.ok(json.total.mass > 0 && json.total.complete && json.components.length === 1);
       await click('#cog-close');
       await waitFor('window.app.scene.modules.cog.overlay.children.length === 0', 'CoG marker removal');
-      tests.push({ name: 'Browser CoG tool shares the editor location and removes the center on close', passed: true });
+      await pass('Browser CoG tool shares the editor location and removes the center on close');
 
       await click('.sidebar-button[data-panel="io"]');
       await win.webContents.executeJavaScript(`
@@ -262,7 +284,7 @@ class WEBVSP_WEB_GUI {
       await click('#load-wvsp');
       await waitFor('window.app.geometry_browser.getState().root.children.length === 1',
         'browser Open restored the downloaded project');
-      tests.push({ name: 'Browser Save downloads and Open restores a project', passed: true });
+      await pass('Browser Save downloads and Open restores a project');
 
       await click('.sidebar-button[data-panel="geom"]');
       await click('#add-geometry');
@@ -285,7 +307,7 @@ class WEBVSP_WEB_GUI {
       assert.deepEqual(dropResult, { dragoverCanceled: true, dropCanceled: true });
       await waitFor('window.app.geometry_browser.getState().root.children.length === 1',
         'browser dropped project restored the downloaded project');
-      tests.push({ name: 'Browser dropped WVSP file opens the project', passed: true });
+      await pass('Browser dropped WVSP file opens the project');
 
       await click('.sidebar-button[data-panel="io"]');
       const stl = await downloadFrom('#export-stl', 'browser-model.stl');
@@ -295,7 +317,7 @@ class WEBVSP_WEB_GUI {
       const glb = await downloadFrom('#export-glb', 'browser-model.glb');
       assert.equal(glb.toString('ascii', 0, 4), 'glTF');
       assert.equal(glb.readUInt32LE(8), glb.length);
-      tests.push({ name: 'Browser export buttons download valid STL and GLB headers', passed: true });
+      await pass('Browser export buttons download valid STL and GLB headers');
 
       await click('.sidebar-button[data-panel="geom"]');
       await waitFor('document.getElementById("add-geometry-type").getClientRects().length', 'geometry panel open');
@@ -330,7 +352,7 @@ class WEBVSP_WEB_GUI {
       const model = JSON.parse(await downloadFrom('#save-wvsp', 'sphere.wvsp'));
       const sphere = model.tree.root.children.find((node) => node.type === 'sphere');
       assert.equal(model.geometries[sphere.id].sphere.design.radius, 0.0003);
-      tests.push({ name: 'Browser adds, fits and saves a small sphere with an adaptive grid', passed: true });
+      await pass('Browser adds, fits and saves a small sphere with an adaptive grid');
 
       await click('.sidebar-button[data-panel="geom"]');
       await click('.tree-item[data-id="' + sphere.id + '"]');
@@ -358,7 +380,7 @@ class WEBVSP_WEB_GUI {
       assert.equal(sheet.type, 'plane');
       assert.deepEqual(sheet.plane.design, { width: 0.000001, height: 0.0006 });
       assert.ok(!sheet.image && !sheet.sphere);
-      tests.push({ name: 'Browser converts a sphere to an editable plane and saves its dimensions', passed: true });
+      await pass('Browser converts a sphere to an editable plane and saves its dimensions');
 
       await click('.sidebar-button[data-panel="geom"]');
       await win.webContents.executeJavaScript(`(() => {
@@ -387,7 +409,7 @@ class WEBVSP_WEB_GUI {
       assert.equal(prop.curves.twist.points[1].value, 8);
       assert.equal(prop.curves.thickness.points[0].value, 0.16);
       assert.equal(prop.curves.axial.points[0].value, 0);
-      tests.push({ name: 'Browser imports a legacy APC table without rake and saves editable blades', passed: true });
+      await pass('Browser imports a legacy APC table without rake and saves editable blades');
 
       await click('.sidebar-button[data-panel="geom"]');
       const bladeId = Object.keys(imported.geometries).find((key) => imported.geometries[key].prop);
@@ -420,7 +442,7 @@ class WEBVSP_WEB_GUI {
         .components.find((row) => row.id === ${JSON.stringify(capped.id)})`);
       assert.ok(result.mesh.watertight && result.volume > 0);
       assert.ok(Math.abs(result.mass - 3.25 * result.volume) < 1e-5);
-      tests.push({ name: 'Browser closes imported propeller blades and downloads the construction history', passed: true });
+      await pass('Browser closes imported propeller blades and downloads the construction history');
 
       await win.webContents.executeJavaScript(`(() => {
       const input = document.getElementById('import-solver');
@@ -436,7 +458,30 @@ class WEBVSP_WEB_GUI {
     })()`);
       await waitFor('window.app.post.dialog.open && window.app.post.values?.get(1) === 5', 'paired DAT and PCH import');
       await click('#solver [name="close"]');
-      tests.push({ name: 'Browser imports a deck and its punch together from Import', passed: true });
+      await pass('Browser imports a deck and its punch together from Import');
+
+      await click('.sidebar-button[data-panel="settings"]');
+      await win.webContents.executeJavaScript(`(() => {
+        const language = document.querySelector('#language-select');
+        language.value = 'fr';
+        language.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await waitFor('document.documentElement.lang === "fr"', 'French interface');
+      await click('#help-button');
+      await click('#view-fit');
+      const localized = await win.webContents.executeJavaScript(`(async () => {
+        const { fr } = await import('./i18n/fr.js');
+        const post = window.app.post;
+        const selected = post.controls.table.selectedOptions[0];
+        return !document.querySelector('#help-panel').hidden &&
+          document.querySelector('#help-text').textContent === fr['tip.view-fit'] &&
+          selected.text.includes(fr['solver.displacement']) &&
+          document.querySelector('.solver-legend').textContent.includes(fr['solver.displacement']) &&
+          post.values.get(1) === 5;
+      })()`);
+      assert.ok(localized, 'Changing language updates Info and the loaded solver without changing its results');
+      await click('#help-button');
+      await pass('Browser updates Info and retained solver results on language change');
     } catch(error) {
       tests.push({ name: 'Browser GUI', passed: false, error: String(error) });
       console.error(error);

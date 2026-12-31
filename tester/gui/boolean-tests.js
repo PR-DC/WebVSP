@@ -11,6 +11,7 @@ export const booleanTests = [
     gui.click('#boolean-tool');
     gui.click(gui.row(a.id));
     gui.click('#boolean-apply');
+    gui.notifications.expect('boolean.failed', 'boolean.removedAll');
     gui.equal(gui.control('#notifications-list .notification:first-child strong').textContent, 'Subtract failed', 'Failed operation named');
     gui.ok(gui.control('#notifications-list .notification:first-child span').textContent.includes('entire target'), 'Empty subtraction explained');
     gui.ok(!gui.control('#notifications-panel').closest('dialog'), 'Error is outside the editor');
@@ -29,6 +30,7 @@ export const booleanTests = [
     gui.click(gui.row(a.id));
     gui.tab('xform');
     gui.enter('#xform-xloc', 20);
+    gui.notifications.expect('boolean.failed', 'boolean.noOverlap');
     gui.equal(gui.app.geometry.booleans.errors.size, 2, 'Both dependent operations are invalid');
     gui.equal(gui.control('#notifications-list .notification:first-child strong').textContent, inner.label + ' failed', 'Only the cause is reported');
     gui.ok(gui.control('#notifications-list .notification:first-child span').textContent.includes('overlap'), 'Explains how to recover');
@@ -37,6 +39,7 @@ export const booleanTests = [
     gui.ok(!gui.find('#notifications-panel'), 'The same failure stays dismissed during edits');
     gui.enter('#xform-xloc', 0);
     gui.enter('#xform-xloc', 20);
+    gui.notifications.expect('boolean.failed', 'boolean.noOverlap');
     gui.ok(gui.find('#notifications-panel'), 'Reports a new failure after recovery');
     gui.enter('#xform-xloc', 0);
     gui.ok(!gui.find('#notifications-panel') && !gui.app.geometry.booleans.errors.size, 'Recovery clears the error');
@@ -78,6 +81,9 @@ export const booleanTests = [
     gui.click('#boolean-cancel');
     gui.ok(gui.find('#xform-yloc') && !scene.modules.selection.hasOperands(), 'Cancel restores the previous editor');
     gui.ok(!gui.find('.tree-item[data-operand]'), 'Cancel clears tree highlights');
+    for(const field of document.querySelectorAll('#boolean-target, #boolean-tool')) {
+      gui.ok(!field.value && !field.dataset.id && field.dataset.i18nTitle === 'boolean.pickHint', 'Cancel releases picker labels');
+    }
   }],
 
   ['Boolean solids update mass, source faces, export and nested history', async (gui) => {
@@ -93,6 +99,7 @@ export const booleanTests = [
     gui.click(gui.row(a.id));
     gui.click('#boolean-tool');
     gui.click(gui.row(a.id));
+    gui.notifications.expect('boolean.failed', 'boolean.inputs');
     gui.ok(gui.find('#boolean-apply').disabled, 'Cannot use the same input twice');
     gui.ok(gui.control('#notifications-list .notification:first-child span').textContent.includes('distinct'), 'Explains the rejected pick');
     gui.click(gui.row(b.id));
@@ -269,6 +276,7 @@ export const booleanTests = [
     gui.click('#boolean-tool');
     gui.click(gui.row(box.id));
     gui.click('#boolean-apply');
+    gui.notifications.expect('boolean.failed', 'boolean.open');
     gui.ok(gui.control('#boolean-kind').getAttribute('aria-invalid') === 'true', 'Solid operation rejected open input');
     gui.ok(gui.control('#notifications-list .notification:first-child span').textContent.includes('open'), 'Explains the open input');
     gui.click('#boolean-cancel');
@@ -337,6 +345,7 @@ export const booleanTests = [
       scene.setGeometryGizmoEnabled(false);
     }
     gui.enter('#xform-xloc', 12);
+    gui.notifications.expect('boolean.failed', 'boolean.noOverlap');
     gui.equal(gui.app.geometry.booleans.errors.get(result.id), 'empty', 'Empty result diagnostic');
     gui.ok(!commands.analyzeMassProperties({ includeHidden: true }).total.complete, 'Invalid geometry is not counted');
     let rejected = false;

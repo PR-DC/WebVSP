@@ -85,6 +85,7 @@ export class WEBVSP_GUI_TESTER {
         await Promise.resolve();
         this.gui.ok(!undocumented.size, 'Missing control help ' + [...undocumented].join(', '));
         if(result?.reload) {
+          this.gui.notifications.verify();
           sessionStorage.setItem(resumeKey, JSON.stringify({
             name, started, tests, stage: result.reload,
             actions: [...this.gui.actions],
@@ -96,11 +97,18 @@ export class WEBVSP_GUI_TESTER {
         }
         this.gui.observeControls();
         await this.gui.clear();
-        tests.push({ name, passed: true, durationMs: Date.now() - started });
+        const notices = this.gui.notifications.verify();
+        tests.push({ name, passed: true, durationMs: Date.now() - started, ...notices });
       } catch(error) {
         undocumented.clear();
-        console.warn('WebVSP GUI test failed', name, error.stack);
-        tests.push({ name, passed: false, error: String(error), durationMs: Date.now() - started });
+        const notices = this.gui.notifications.describe();
+        const detail = String(error).includes(notices) ? String(error) : String(error) + '\n' + notices;
+        console.warn('WebVSP GUI test failed', name, error.stack, notices);
+        tests.push({ name, passed: false, error: detail, durationMs: Date.now() - started });
+      } finally {
+        this.gui.notifications.reset();
+        this.app.ui.notifications.toggle(false);
+        this.app.ui.notifications.clear();
       }
     }
 

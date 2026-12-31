@@ -403,6 +403,8 @@ class WEBVSP_CURVE_EDITOR {
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
       removeBtn.className = 'geom-button curve-remove-button';
+      removeBtn.dataset.i18nAriaLabel = 'context.delete';
+      removeBtn.dataset.i18nTitle = 'context.delete';
       removeBtn.setAttribute('aria-label', t('context.delete'));
       removeBtn.setAttribute('title', t('context.delete'));
       const canRemove = row.canRemove ?? true;

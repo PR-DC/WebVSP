@@ -7,17 +7,20 @@
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import electronPath from 'electron';
 
-const dist = path.resolve('dist');
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const dist = path.join(root, 'dist');
 const web = process.argv.includes('--web');
 const profile = await mkdtemp(path.join(dist, web ? 'web-gui-profile-' : 'gui-profile-'));
 const resultPath = path.join(dist, web ? 'web-test-result.json' : 'test-result.json');
-const args = web ? ['tester/web-gui.js'] : ['.', '--test-app'];
+const args = web ? [fileURLToPath(new URL('./web-gui.js', import.meta.url))] : ['.', '--test-app'];
 try {
   await rm(resultPath, { force: true });
   const exitCode = await new Promise((resolve, reject) => {
     const child = spawn(electronPath, args, {
+      cwd: root,
       env: { ...process.env, WEBVSP_GUI_PROFILE: profile },
       stdio: 'inherit',
       windowsHide: false

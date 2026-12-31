@@ -53,6 +53,7 @@ export const solverTests = [
       change(post.controls.property, '4');
       gui.click('#solver [name="fit"]');
       await upload('partial.pch', '$DISPLACEMENTS\n' + row('         1       G', 1, 2, 3));
+      gui.notifications.expect('solver.error', 'notice.import');
       gui.ok(post.status.textContent.includes('-CONT-') && post.values.get(7) === -21, 'Reject partial records');
       gui.click('#solver [name="close"]');
       gui.click('#solver-open');

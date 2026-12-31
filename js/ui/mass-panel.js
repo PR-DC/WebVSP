@@ -117,6 +117,9 @@ export class WEBVSP_MASS_PANEL {
   refresh() {
     if(this.state.activeGeometryId) {
       this.geometry.refreshMass(this.state.activeGeometryId);
+    } else {
+      document.getElementById('mass-tensor').replaceChildren();
+      document.getElementById('mass-output').removeAttribute('title');
     }
   }
 
@@ -245,14 +248,16 @@ export class WEBVSP_MASS_PANEL {
       const override = document.getElementById('boolean-density');
       override.disabled = specified || excluded;
       override.value = props.massSource === 'density' ? (shell && props.usePreset ? project.density ?? 0 : props.density) : '';
-      override.placeholder = props.massSource === 'assigned' ? t('mass.assigned') : t('field.massArea');
+      override.dataset.i18nPlaceholder = props.massSource === 'assigned' ? 'mass.assigned' : 'field.massArea';
+      override.placeholder = t(override.dataset.i18nPlaceholder);
     }
     el('distribution').hidden = specified || excluded;
     el('point-fields').hidden = excluded;
     el('source').querySelector('[value="human"]').hidden = !entry.human;
     el('source').value = specified || excluded ? row.construction : automaticBody ? 'human' : props.massSource;
     el('source').disabled = row.recommended === 'excluded';
-    el('point-title').textContent = t(specified ? 'mass.specified' : 'mass.point');
+    el('point-title').dataset.i18n = specified ? 'mass.specified' : 'mass.point';
+    el('point-title').textContent = t(el('point-title').dataset.i18n);
     el('tensor-fields').hidden = !specified;
     const area = el('source').querySelector('[value="area"]');
     area.hidden = area.disabled = row.recommended !== 'shell';

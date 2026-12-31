@@ -28,11 +28,11 @@ class WEBVSP_PRELOAD {
       close: () => ipcRenderer.send('window:close')
     },
     file: {
-      saveWvsp: (data) => ipcRenderer.invoke('file:save-wvsp', data),
-      loadWvsp: () => ipcRenderer.invoke('file:load-wvsp'),
-      exportStl: (data) => ipcRenderer.invoke('file:export-stl', data),
-      exportMass: (data) => ipcRenderer.invoke('file:export-mass', data),
-      exportGlb: (data) => ipcRenderer.invoke('file:export-glb', data)
+      saveWvsp: (data, title) => ipcRenderer.invoke('file:save-wvsp', data, title),
+      loadWvsp: (title) => ipcRenderer.invoke('file:load-wvsp', title),
+      exportStl: (data, title) => ipcRenderer.invoke('file:export-stl', data, title),
+      exportMass: (data, title) => ipcRenderer.invoke('file:export-mass', data, title),
+      exportGlb: (data, title) => ipcRenderer.invoke('file:export-glb', data, title)
     },
     getAppInfo: () => ipcRenderer.invoke('app:get-info'),
     openExternal: (url) => ipcRenderer.invoke('open:external', url),

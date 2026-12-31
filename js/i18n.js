@@ -26,6 +26,9 @@ const translations = {
   en
 };
 
+/** Attribute suffixes handled by both the renderer and the source audit. */
+export const translatedAttributes = ['title', 'aria-label', 'placeholder', 'alt', 'aria-description', 'value'];
+
 /**
  * @type {Record<LanguageCode, () => Promise<Dictionary>>}
  */
@@ -85,14 +88,13 @@ class WEBVSP_I18N_FACTORY {
 
   /**
    * Translates text or accessibility attributes on matching elements.
-   * @param {'data-i18n' | 'data-i18n-title' | 'data-i18n-aria-label' | 'data-i18n-placeholder'} attribute
+   * @param {string} attribute Translation key attribute, with an optional target attribute suffix.
+   * @param {Document|Element} root Container with translated descendants.
    * @returns {void}
    */
-  static applyAttributes(
-    attribute
-  ) {
+  static applyAttributes(attribute, root) {
     const selector = `[${attribute}]`;
-    document.querySelectorAll(selector).forEach((el) => {
+    root.querySelectorAll(selector).forEach((el) => {
       const key = el.getAttribute(attribute);
       if(!key) {
         return;
@@ -100,25 +102,20 @@ class WEBVSP_I18N_FACTORY {
       const value = t(key);
       if(attribute === 'data-i18n') {
         el.textContent = value;
-      } else if(attribute === 'data-i18n-title') {
-        el.setAttribute('title', value);
-      } else if(attribute === 'data-i18n-aria-label') {
-        el.setAttribute('aria-label', value);
-      } else if(attribute === 'data-i18n-placeholder') {
-        (el).placeholder = value;
+      } else {
+        el.setAttribute(attribute.slice('data-i18n-'.length), value);
       }
     });
   }
 
   /**
-   * Applies the translations.
+   * Applies the active dictionary to the page or newly generated controls.
+   * @param {Document|Element} [root=document] Container with translated descendants.
    * @returns {void}
    */
-  static applyTranslations() {
-    applyAttributes('data-i18n');
-    applyAttributes('data-i18n-title');
-    applyAttributes('data-i18n-aria-label');
-    applyAttributes('data-i18n-placeholder');
+  static applyTranslations(root = document) {
+    applyAttributes('data-i18n', root);
+    for(const name of translatedAttributes) applyAttributes('data-i18n-' + name, root);
   }
 
   /**
@@ -214,12 +211,12 @@ class WEBVSP_I18N_FACTORY {
 const {
   getTranslation,
   applyAttributes,
-  applyTranslations,
   applyLanguageToSelect,
   loadLanguage
 } = WEBVSP_I18N_FACTORY;
 
 export const {
+  applyTranslations,
   t,
   applyLanguage,
   getLanguageLabel,

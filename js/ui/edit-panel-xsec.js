@@ -302,10 +302,6 @@ class WEBVSP_EDIT_PANEL_XSEC {
       setVisible(document.getElementById('xsec-type')?.closest('.field'), true);
       ['xsec-height-range', 'xsec-height'].forEach((id) => setVisible(document.getElementById(id)?.closest('.slider-row'), true));
       setVisible(document.getElementById('xsec-wall-thickness-row'), provider?.type === 'fuselage');
-      const widthLabel = document.querySelector('#xsec-width-row .slider-label span');
-      if(widthLabel) {
-        widthLabel.textContent = 'Width';
-      }
     };
 
     /**

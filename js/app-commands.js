@@ -6,6 +6,8 @@
  * @version 0.1.0
  */
 
+import { WEBVSP_DOCUMENTATION } from './documentation.js';
+
 /** @typedef {import('./types.js').CameraMode} CameraMode */
 
 /** @typedef {import('./types.js').DisplayMode} DisplayMode */
@@ -35,6 +37,60 @@ export class WEBVSP_APP_COMMANDS {
    */
   constructor(app) {
     this.app = app;
+  }
+
+  /**
+   * Lists documented editor workflows without requiring an open model.
+   * @returns {object[]} Tool IDs, names, summaries and applicable component types.
+   */
+  listTools() {
+    return WEBVSP_DOCUMENTATION.listTools();
+  }
+
+  /**
+   * Explains a workflow, its controls, commands, usage and related tools.
+   * @param {string} id Tool ID from listTools.
+   * @returns {object|null} Tool reference or null for unknown IDs.
+   */
+  describeTool(id) {
+    return WEBVSP_DOCUMENTATION.describeTool(id);
+  }
+
+  /**
+   * Resolves a control to its explanation and saved property paths.
+   * @param {string} id Control identifier, for example plan-span.
+   * @returns {object|null} Control reference or null for unknown IDs.
+   */
+  describeControl(id) {
+    return WEBVSP_DOCUMENTATION.describeControl(id);
+  }
+
+  /**
+   * Looks up a saved field, including constraints, available defaults and editor controls.
+   * @param {string} path Project or component path, for example wing.plan.span.
+   * @returns {object|null} Field reference or null for unknown paths.
+   */
+  describeField(path) {
+    return WEBVSP_DOCUMENTATION.describeField(path);
+  }
+
+  /**
+   * Retrieves documentation for an automation command without running it.
+   * @param {string} name Method name on app.commands.
+   * @returns {object|null} Signature and documentation or null if unknown.
+   */
+  describeCommand(name) {
+    return WEBVSP_DOCUMENTATION.describeCommand(name);
+  }
+
+  /**
+   * Searches tools, controls, model fields and automation methods.
+   * @param {string} query Search words or exact identifier.
+   * @param {{offset?:number,limit?:number}} [options] Zero-based offset and page size from 1 to 100, default 25.
+   * @returns {object} Total count and a page of matching IDs and descriptions.
+   */
+  searchHelp(query, options) {
+    return WEBVSP_DOCUMENTATION.searchHelp(query, options);
   }
 
   /**

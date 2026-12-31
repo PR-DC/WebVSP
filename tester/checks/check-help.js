@@ -13,11 +13,12 @@ app.whenReady().then(async () => {
   const { webContents } = win;
   const { webRequest } = webContents.session;
   webRequest.onBeforeRequest((details, done) => done({ cancel: details.resourceType !== 'mainFrame' }));
-  await win.loadFile(fileURLToPath(new URL('../js/index.html', import.meta.url)));
+  await win.loadFile(fileURLToPath(new URL('../../js/index.html', import.meta.url)));
   webRequest.onBeforeRequest(null);
   const result = await webContents.executeJavaScript(`(async () => {
     const { checkHelp } = await import('./ui/help-topics.js');
-    const result = checkHelp(document);
+    const { catalog } = await import('./documentation.js');
+    const result = checkHelp(document, catalog.controls);
     const sample = document.createElement('div');
     sample.innerHTML = '<input id="unknown"><button title="Just a label">Run</button><span data-icon="new"></span>';
     if(checkHelp(sample).missing.length !== 3) throw new Error('Undocumented controls must fail the check');

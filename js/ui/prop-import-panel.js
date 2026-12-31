@@ -30,7 +30,8 @@ export class WEBVSP_PROP_IMPORT_PANEL {
       const key = ['format', 'stations', 'size'].includes(err.message) ? err.message : 'invalid';
       const control = dialog.open ? diameter : open;
       notifications.add('propImport.title', 'propImport.' + key, 'error');
-      control.title = t('propImport.' + key);
+      control.dataset.i18nTitle = 'propImport.' + key;
+      control.title = t(control.dataset.i18nTitle);
       control.setAttribute('aria-invalid', 'true');
     };
 
@@ -52,6 +53,7 @@ export class WEBVSP_PROP_IMPORT_PANEL {
       element('source').textContent = '';
       for(const control of [open, diameter]) {
         control.removeAttribute('aria-invalid');
+        delete control.dataset.i18nTitle;
         control.removeAttribute('title');
       }
       try {
@@ -113,7 +115,11 @@ export class WEBVSP_PROP_IMPORT_PANEL {
         // file's submit handler even if the preceding dialog just closed.
         form.onsubmit = apply;
         dialog.addEventListener('close', () => {
-          if(!dialog.open && form.onsubmit === apply) form.onsubmit = null;
+          if(!dialog.open && form.onsubmit === apply) {
+            form.onsubmit = null;
+            element('source').textContent = '';
+            element('source').removeAttribute('title');
+          }
         }, { once: true });
       } catch(err) {
         showError(err);

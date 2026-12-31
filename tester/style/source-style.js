@@ -4,7 +4,7 @@
  */
 
 import { parse } from 'acorn';
-import { WEBVSP_CPP_DOCUMENTATION } from '../scripts/cpp-documentation.mjs';
+import { WEBVSP_CPP_DOCUMENTATION } from '../checks/cpp-documentation.js';
 
 /**
  * @typedef {object} StyleFinding
@@ -130,7 +130,9 @@ export class WEBVSP_SOURCE_STYLE {
         !header.value.startsWith('*') || !/@file[ \t]+\S/.test(header.value)) {
         this.report(program, 'file-header', 'Start with a JSDoc @file description.');
       }
-      if(!this.file.startsWith('js/i18n/') && !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.test)?\.[cm]?js$/.test(this.file.split('/').at(-1))) {
+      if(!/\.c?js$/.test(this.file)) {
+        this.report(program, 'file-name', 'Use the .js extension for project ES modules.');
+      } else if(!this.file.startsWith('js/i18n/') && !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.test)?\.c?js$/.test(this.file.split('/').at(-1))) {
         this.report(program, 'file-name', 'Use a lowercase, hyphenated module name.');
       }
     }
@@ -160,7 +162,7 @@ export class WEBVSP_SOURCE_STYLE {
           throw error;
         }
       }
-      this.report(program, 'generated-data', 'Regenerate the information module with scripts/generate-info.mjs.');
+      this.report(program, 'generated-data', 'Regenerate the information module with npm run build:renderer.');
     }
     this.visit(program, []);
   }

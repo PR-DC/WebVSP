@@ -5,7 +5,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { WEBVSP_PROJECT_SOURCES } from '../scripts/project-sources.mjs';
+import { WEBVSP_PROJECT_SOURCES } from '../checks/project-sources.js';
 import { parseArgs } from 'node:util';
 import { WEBVSP_SOURCE_STYLE } from './source-style.js';
 
@@ -90,7 +90,7 @@ class WEBVSP_STYLE_RUNNER {
 
 try {
   if(process.argv[2] === '--test-module=source-style') {
-    await import('./tests/source-style.test.js');
+    await import('../tests/source-style.test.js');
   } else {
     process.exitCode = WEBVSP_STYLE_RUNNER.run(process.argv.slice(2));
   }

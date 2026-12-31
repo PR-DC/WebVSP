@@ -17,21 +17,22 @@
 /** @typedef {import('../types.js').SkinningParams} SkinningParams */
 
 /** @typedef {import('../types.js').XSecState} XSecState */
+import { applyTranslations } from '../i18n.js';
 import { normalizeSkinningParams } from '../geometry/geometry-skinning.js';
 import { bindNumberInputCommit, bindRangePair, clampIndexForState, getXSecBoxIndex } from '../helpers.js';
 
 const sides = [
-  { key: 'top', label: 'Top' },
-  { key: 'right', label: 'Right' },
-  { key: 'bottom', label: 'Bottom' },
-  { key: 'left', label: 'Left' }
+  { key: 'top', label: 'skin.top' },
+  { key: 'right', label: 'panel.rightSide' },
+  { key: 'bottom', label: 'skin.bottom' },
+  { key: 'left', label: 'panel.leftSide' }
 ];
 
 const props = [
-  { key: 'angle', label: 'Angle', step: '0.1', min: '-90', max: '90' },
-  { key: 'slew', label: 'Slew', step: '0.1', min: '-90', max: '90' },
-  { key: 'strength', label: 'Strength', step: '0.01', min: '0', max: '5' },
-  { key: 'curvature', label: 'Curvature', step: '0.01', min: '-5', max: '5' }
+  { key: 'angle', label: 'field.angle', step: '0.1', min: '-90', max: '90' },
+  { key: 'slew', label: 'skin.slew', step: '0.1', min: '-90', max: '90' },
+  { key: 'strength', label: 'skin.strength', step: '0.01', min: '0', max: '5' },
+  { key: 'curvature', label: 'skin.curvature', step: '0.01', min: '-5', max: '5' }
 ];
 
 /**
@@ -71,11 +72,11 @@ class WEBVSP_EDIT_PANEL_SKINNING {
     }
     const headerCells = `
     <div class="skinning-grid-head"></div>
-    <div class="skinning-grid-head">L Set</div>
-    <div class="skinning-grid-head">L Val</div>
-    <div class="skinning-grid-head">Eq</div>
-    <div class="skinning-grid-head">R Set</div>
-    <div class="skinning-grid-head">R Val</div>
+    <div class="skinning-grid-head" data-i18n="skin.lSet">L Set</div>
+    <div class="skinning-grid-head" data-i18n="skin.lVal">L Val</div>
+    <div class="skinning-grid-head" data-i18n="skin.eq">Eq</div>
+    <div class="skinning-grid-head" data-i18n="skin.rSet">R Set</div>
+    <div class="skinning-grid-head" data-i18n="skin.rVal">R Val</div>
   `;
 
     /**
@@ -87,7 +88,7 @@ class WEBVSP_EDIT_PANEL_SKINNING {
         .map((prop) => {
           const base = `skin-${sideKey}-${prop.key}`;
           return `
-          <div class="skinning-grid-label">${prop.label}</div>
+          <div class="skinning-grid-label" data-i18n="${prop.label}"></div>
           <input id="${base}-l-set" type="checkbox" />
           <input id="${base}-l" type="number" step="${prop.step}" min="${prop.min}" max="${prop.max}" />
           <input id="${base}-eq" type="checkbox" />
@@ -99,9 +100,9 @@ class WEBVSP_EDIT_PANEL_SKINNING {
       return `
       <div class="skinning-section" data-side="${sideKey}">
         <div class="skinning-section-header">
-          <div class="skinning-section-title">${label} Side</div>
+          <div class="skinning-section-title" data-i18n="${label}"></div>
           <label class="skinning-continuity">
-            <span>Continuity</span>
+            <span data-i18n="skin.continuity">Continuity</span>
             <select id="skin-${sideKey}-cont">
               <option value="0">C0</option>
               <option value="1">C1</option>
@@ -120,25 +121,26 @@ class WEBVSP_EDIT_PANEL_SKINNING {
     panel.innerHTML = `
     <div class="skinning-panel">
       <div class="slider-row">
-        <div class="slider-label"><span>Section</span></div>
+        <div class="slider-label"><span data-i18n="field.section">Section</span></div>
         <div class="slider-controls">
           <input id="skin-index-range" type="range" min="1" max="1" step="1" />
           <input id="skin-index" type="number" min="1" step="1" />
         </div>
       </div>
       <div class="field">
-        <label>Num XSecs</label>
+        <label data-i18n="field.numXSecs">Num XSecs</label>
         <div class="field-output" id="skin-count">-</div>
       </div>
-      <div class="panel-title">Symmetry</div>
+      <div class="panel-title" data-i18n="panel.symmetry">Symmetry</div>
       <div class="toggle-row">
-        <label><input id="skin-all-sym" type="checkbox" />All Sym</label>
-        <label><input id="skin-tb-sym" type="checkbox" />T/B Sym</label>
-        <label><input id="skin-rl-sym" type="checkbox" />R/L Sym</label>
+        <label><input id="skin-all-sym" type="checkbox" /><span data-i18n="skin.all">All Sym</span></label>
+        <label><input id="skin-tb-sym" type="checkbox" /><span data-i18n="skin.vertical">T/B Sym</span></label>
+        <label><input id="skin-rl-sym" type="checkbox" /><span data-i18n="skin.horizontal">R/L Sym</span></label>
       </div>
       ${sides.map((side) => buildSide(side.key, side.label)).join('')}
     </div>
   `;
+    applyTranslations(panel);
   }
 
   /**

@@ -30,6 +30,7 @@ export const propellerTests = [
     };
     gui.upload('#prop-import-open', '#prop-import-file', new File([input.replace('1, .08, 5', '0.25, .08, 5')], 'rotor.bem'));
     await gui.wait(() => gui.find('#prop-import-open')?.getAttribute('aria-invalid') === 'true', 'Invalid BEM marked');
+    gui.notifications.expect('propImport.title', 'propImport.stations');
     gui.assertHidden('#prop-import-apply');
     await choose(input);
     gui.equal(gui.control('#prop-import-diameter').valueAsNumber, 2.25, 'Model-unit BEM diameter');

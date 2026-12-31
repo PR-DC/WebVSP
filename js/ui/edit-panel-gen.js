@@ -16,6 +16,7 @@
 
 /** @typedef {import('../types.js').GeometryMaterial} GeometryMaterial */
 
+import { applyTranslations, t } from '../i18n.js';
 import { WEBVSP_MASS_PANEL } from './mass-panel.js';
 import {
   getEffectiveDisplayMode,
@@ -166,8 +167,32 @@ class WEBVSP_EDIT_PANEL_GEN {
         }
       });
       if(pickr) {
-        pickrButtonEl = pickr.getRoot?.().button ?? null;
-        if(pickrButtonEl) pickrButtonEl.dataset.help = input.id;
+        // Pickr replaces the original swatch and appends its dialog to the body.
+        // Translate the generated controls in place so language changes keep the current color.
+        const root = pickr.getRoot?.();
+        pickrButtonEl = root?.button ?? null;
+        if(pickrButtonEl) {
+          pickrButtonEl.dataset.help = input.id;
+          pickrButtonEl.dataset.i18nAriaLabel = swatch.dataset.i18nAriaLabel;
+          pickrButtonEl.setAttribute('aria-label', t(swatch.dataset.i18nAriaLabel));
+        }
+        if(root?.app) {
+          root.app.dataset.i18nAriaLabel = 'color.dialog';
+          root.app.setAttribute('aria-label', t('color.dialog'));
+          const labels = {
+            'last-color': 'color.previous', palette: 'color.palette', hue: 'color.hue', opacity: 'color.opacity',
+            result: 'color.input', save: 'color.saveClose', cancel: 'color.cancelClose', clear: 'color.clearClose'
+          };
+          for(const [name, key] of Object.entries(labels)) {
+            const control = root.app.querySelector('.pcr-' + name);
+            if(control) control.dataset.i18nAriaLabel = key;
+          }
+          for(const [name, key] of Object.entries({ save: 'io.save', cancel: 'dialog.cancel', clear: 'color.clear' })) {
+            const control = root.app.querySelector('.pcr-' + name);
+            if(control) control.dataset.i18nValue = key;
+          }
+          applyTranslations(root.app);
+        }
         pickr.on('change', (color) => {
           applyValue(color.toHEXA().toString(), true);
         });
@@ -466,10 +491,10 @@ class WEBVSP_EDIT_PANEL_GEN {
       layoutUiRef = layoutUi;
       if(nameInput) {
         nameInput.addEventListener('input', () => {
-          const nextLabel = nameInput.value || 'Wing Editor';
+          const nextLabel = nameInput.value || t('editor.title');
           layoutUiRef?.updateEditorTitle(nextLabel);
           if(state.activeNodeId) {
-            updateGeometryLabel(state.activeNodeId, nextLabel || 'Geom');
+            updateGeometryLabel(state.activeNodeId, nextLabel);
           }
         });
       }
@@ -504,12 +529,15 @@ class WEBVSP_EDIT_PANEL_GEN {
         materialSelect.innerHTML = '';
         const customOption = document.createElement('option');
         customOption.value = customMaterialName;
-        customOption.textContent = customMaterialName;
+        customOption.dataset.i18n = 'material.Custom';
+        customOption.textContent = t(customOption.dataset.i18n);
         materialSelect.appendChild(customOption);
         MATERIAL_DATABASE.forEach((preset) => {
           const option = document.createElement('option');
           option.value = preset.name;
-          option.textContent = preset.name;
+          // Preset names are stable project identifiers. Only localize their display text.
+          option.dataset.i18n = 'material.' + preset.name.replaceAll(' ', '');
+          option.textContent = t(option.dataset.i18n);
           materialSelect.appendChild(option);
         });
         materialSelect.addEventListener('change', () => {

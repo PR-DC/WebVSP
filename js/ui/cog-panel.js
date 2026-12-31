@@ -294,6 +294,9 @@ export class WEBVSP_COG_PANEL {
       this.pickedIds = null;
       this.rows = [];
       this.individualId = null;
+      this.results.replaceChildren();
+      this.results.removeAttribute('title');
+      document.getElementById('cog-tensors').replaceChildren();
       this.panel.close();
     }
   }

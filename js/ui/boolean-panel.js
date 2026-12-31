@@ -49,16 +49,19 @@ export class WEBVSP_BOOLEAN_PANEL {
     };
     const invalid = (input, reason) => {
       input.setAttribute('aria-invalid', 'true');
-      input.title = t('boolean.' + reason);
+      input.dataset.i18nTitle = 'boolean.' + reason;
+      input.title = t(input.dataset.i18nTitle);
       input.focus();
       reportFailure(dialog.id, kind.value, reason);
     };
     const clearFailure = () => {
       notifications.dismiss(dialog.id);
       thickness.removeAttribute('aria-invalid');
+      delete thickness.dataset.i18nTitle;
       thickness.removeAttribute('title');
       kind.removeAttribute('aria-invalid');
-      kind.title = t('boolean.' + kind.value + 'Hint');
+      kind.dataset.i18nTitle = 'boolean.' + kind.value + 'Hint';
+      kind.title = t(kind.dataset.i18nTitle);
     };
     const fields = [target, tool];
     let armed = null;
@@ -68,6 +71,8 @@ export class WEBVSP_BOOLEAN_PANEL {
       const id = state.activeGeometryId;
       const recipe = operations.settings(id);
       if(!recipe) {
+        el('summary').textContent = '';
+        el('summary').removeAttribute('title');
         return;
       }
       const issue = operations.errors.get(id);
@@ -116,6 +121,8 @@ export class WEBVSP_BOOLEAN_PANEL {
       for(const input of fields) {
         input.value = browser.getGeometry(input.dataset.id)?.label ?? '';
         input.removeAttribute('aria-invalid');
+        if(input.value) delete input.dataset.i18nTitle;
+        else input.dataset.i18nTitle = 'boolean.pickHint';
         input.title = input.value || t('boolean.pickHint');
       }
       el('apply').disabled = !target.dataset.id || (!unary && !tool.dataset.id);
@@ -159,6 +166,14 @@ export class WEBVSP_BOOLEAN_PANEL {
       notifications.dismiss(dialog.id);
       observer.disconnect();
       arm(null);
+      // A closed picker must not retain titles from an earlier model.
+      for(const input of fields) {
+        delete input.dataset.id;
+        input.value = '';
+        input.removeAttribute('aria-invalid');
+        input.dataset.i18nTitle = 'boolean.pickHint';
+        input.title = t(input.dataset.i18nTitle);
+      }
       for(const row of tree.querySelectorAll('[data-operand]')) delete row.dataset.operand;
       scene.setOperandHighlights(null);
       dialog.close();

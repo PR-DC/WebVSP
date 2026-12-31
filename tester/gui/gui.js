@@ -3,6 +3,8 @@
  * @license LGPL-3.0-or-later
  */
 
+import { WEBVSP_NOTIFICATION_CHECKS } from './notification-checks.js';
+
 /**
  * Drives visible controls and records actions, available options and disabled states.
  */
@@ -14,10 +16,37 @@ export class WEBVSP_GUI {
    */
   constructor(app) {
     this.app = app;
+    this.notifications = new WEBVSP_NOTIFICATION_CHECKS(app.ui.notifications);
     this.actions = new Set();
     this.inventory = new Set();
     this.disabledControls = new Set();
     this.observeControls();
+  }
+
+  /**
+   * Detect English captions injected without a translation key, including widgets
+   * built by dependencies. Check the empty editor before any user names exist.
+   * @param {Record<string,string>} dictionary Serbian Cyrillic translations.
+   * @returns {string[]} Unexpected Latin-script labels on controls.
+   */
+  untranslatedControls(dictionary) {
+    const allowed = new Set([...Object.values(dictionary), 'HEXA', 'RGBA', 'HSLA', 'HSVA', 'CMYK',
+      'Nastran / MYSTRAN · DAT, BDF, PCH', 'PostNastran / PostMystran', 'PID']);
+    const missing = [];
+    for(const el of document.querySelectorAll('button, label, option, input, textarea, [title], [aria-label], [role], .panel-title')) {
+      if(el.closest('#language-select, #info-panel a')) continue;
+      const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent);
+      if(el.matches('input[type=button], input[type=submit], input[type=reset]')) text.push(el.value);
+      for(const part of [...text, el.title, el.placeholder, el.getAttribute('aria-label'), el.getAttribute('aria-description')]) {
+        const value = typeof part === 'string' && part.trim();
+        // Solver material identifiers and source filenames are imported model data.
+        if(el.matches('#solver select[name="property"] option') && /^\d+ · MAT\d+ \d+(?: · MAT\d+ \d+)*$/.test(value)) continue;
+        if(el.matches('.solver-status') && /\.(?:dat|nas|bdf|blk|inp|pch|pun) · \d+ ms$/i.test(value)) continue;
+        if(value && /[a-z]{3}/i.test(value) && !/\p{Script=Cyrillic}/u.test(value) &&
+          !allowed.has(value) && !/^#[a-f0-9]{6}$/i.test(value)) missing.push((el.id || el.className || el.tagName) + ' ' + value);
+      }
+    }
+    return [...new Set(missing)];
   }
 
   /**

@@ -6,6 +6,8 @@
  * @version 0.1.0
  */
 
+import { t } from './i18n.js';
+
 /** @typedef {import('./types.js').ColorRgb} ColorRgb */
 
 /** @typedef {import('./types.js').HumanAnthropometricParams} HumanAnthropometricParams */
@@ -803,7 +805,7 @@ class WEBVSP_HELPERS {
   /**
    * Creates a button that nudges the associated numeric input by one increment.
    * @param {number} direction
-   * @param {string} label
+   * @param {string} label Translation key for the accessible name.
    * @returns {HTMLButtonElement}
    */
   static createStepperButton(direction, label) {
@@ -811,7 +813,8 @@ class WEBVSP_HELPERS {
     button.type = 'button';
     button.className = 'geom-button slider-stepper-button';
     button.dataset.step = direction.toString();
-    button.setAttribute('aria-label', label);
+    button.dataset.i18nAriaLabel = label;
+    button.setAttribute('aria-label', t(label));
     return button;
   }
 
@@ -835,8 +838,8 @@ class WEBVSP_HELPERS {
     }
     let buttons = Array.from(container.querySelectorAll('.slider-stepper-button'));
     if(!buttons.length) {
-      const decButton = createStepperButton(-1, 'Decrease');
-      const incButton = createStepperButton(1, 'Increase');
+      const decButton = createStepperButton(-1, 'button.decrease');
+      const incButton = createStepperButton(1, 'button.increase');
       rangeEl.insertAdjacentElement('beforebegin', decButton);
       rangeEl.insertAdjacentElement('afterend', incButton);
       buttons = [decButton, incButton];

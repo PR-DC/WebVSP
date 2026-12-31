@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'n
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { WEBVSP_SOURCE_STYLE } from '../source-style.js';
+import { WEBVSP_SOURCE_STYLE } from '../style/source-style.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const sample = [
@@ -73,6 +73,9 @@ test('layout checks use syntax nodes and exclude comments and loop headers', () 
 
 test('module imports, the preload exception and function ownership follow WebVSP conventions', () => {
   const checker = new WEBVSP_SOURCE_STYLE('js/sample.js');
+  const module = '/** @file Example. */\nexport const value = 1;';
+  assert.deepEqual(checker.check(module), []);
+  assert.equal(new WEBVSP_SOURCE_STYLE('tester/sample.mjs').check(module)[0].rule, 'file-name');
   const cjs = '/** @file Example. */\nconst api = require(\'electron\');';
   assert.deepEqual(new WEBVSP_SOURCE_STYLE('js/preload.js').check(cjs), []);
   assert.equal(checker.check(cjs)[0].rule, 'module');
@@ -113,7 +116,7 @@ test('the full report covers every repository JavaScript and C++ source and head
     { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
   assert.equal(result.files, new Set(result.sources).size);
   for(const file of ['js/preload.js', 'js/ui/info-data.js', 'js/index.html', 'cpp/wasm-bindings.cpp',
-    'cpp/geometry.h', 'tester/source-style.js', 'scripts/generate-info.mjs']) {
+    'cpp/geometry.h', 'tester/style/source-style.js', 'tester/checks/check-translations.js']) {
     assert.ok(result.sources.includes(file), file);
   }
   if(existsSync(path.join(root, '.git'))) {
@@ -157,7 +160,7 @@ test('C++ checks distinguish members, free functions and Emscripten registration
 test('the style CLI filters files and rules, supports JSON and enforces strict exit codes', () => {
   const run = (...args) => spawnSync(process.execPath, ['tester', '--suite=style', '--no-report-file', ...args],
     { cwd: root, encoding: 'utf8' });
-  const clean = run('--json', '--fail-on-any', 'tester/source-style.js', 'tester/index.js', 'tester/tests/source-style.test.js');
+  const clean = run('--json', '--fail-on-any', 'tester/style/source-style.js', 'tester/style/index.js', 'tester/tests/source-style.test.js');
   assert.equal(clean.status, 0, clean.stderr + clean.stdout);
   assert.equal(JSON.parse(clean.stdout).files, 3);
   const invalid = run('--rule', 'unknown-rule');

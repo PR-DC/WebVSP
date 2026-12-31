@@ -375,9 +375,11 @@ class WEBVSP_GEOMETRY_BROWSER_PANEL {
       visibilityBtn.className = 'tree-visibility';
       visibilityBtn.type = 'button';
       visibilityBtn.dataset.visible = node.visible ? 'true' : 'false';
-      const visibilityLabel = node.visible ? t('toggle.hide') : t('toggle.show');
-      visibilityBtn.setAttribute('aria-label', visibilityLabel);
-      visibilityBtn.title = visibilityLabel;
+      const visibilityKey = node.visible ? 'toggle.hide' : 'toggle.show';
+      visibilityBtn.dataset.i18nAriaLabel = visibilityKey;
+      visibilityBtn.dataset.i18nTitle = visibilityKey;
+      visibilityBtn.setAttribute('aria-label', t(visibilityKey));
+      visibilityBtn.title = t(visibilityKey);
       visibilityBtn.addEventListener('click', (event) => {
         event.stopPropagation();
         const nextVisible = !node.visible;

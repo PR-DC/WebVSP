@@ -4,6 +4,8 @@
 
 A `.wvsp` file is a UTF-8 JSON project. Save a project in WebVSP to get a starting point you can edit as text.
 
+- [Tools and automation](tools.md) maps controls to fields and documents the renderer commands.
+- [Documentation catalog](documentation.json) provides the same reference for automation clients.
 - [Model properties](model-properties.md) documents fields, units, constraints, and editor defaults.
 - [JSON Schema](../model.schema.json) provides validation and completion in editors that support JSON Schema.
 
@@ -47,6 +49,8 @@ npm run cli -- buildability aircraft.wvsp --policy requirements.json
 
 ```text
 Usage:
+  webvsp docs [tools|tool <id>|control <id>|field <path>|command <name>|search <words>] [--out <file.json>]
+              [--offset <index>] [--limit <1-100>]
   webvsp validate <model.wvsp> [--json] [--out <report.json>]
   webvsp list-components <model.wvsp> [--out <components.json>]
   webvsp preview <model.wvsp> [--view iso|top|bottom|front|rear|left|right] [--out <image.png>]
@@ -71,6 +75,8 @@ Validation with `--json` prints `valid` and an `errors` array with each problemâ
 `buildability` evaluates the user-defined inside, not-inside, cavity, and clearance relationships documented in [buildability policies](buildability-policy.md).
 
 ## Model automation API
+
+Run `node js/cli.js docs search thickness` or call `app.commands.searchHelp("thickness")` to discover relevant tools and field paths without opening a model. See the [tool reference](tools.md) for command signatures and lookup examples.
 
 The renderer command API can change the complete saved model, not only density. Read a snapshot, edit any tree, geometry, transform, material, tessellation, symmetry, mass, or export-scale field documented in the property reference, and apply it to rebuild the model.
 

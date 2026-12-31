@@ -3,6 +3,7 @@
  * @license LGPL-3.0-or-later
  */
 
+import { t } from '../i18n.js';
 import { enHelp } from '../i18n/help/en.js';
 
 /** Scan controls even when their tab, dialog or geometry type is currently hidden. */
@@ -13,13 +14,80 @@ export const controlSelector = [
   '.pcr-color-palette', '.pcr-color-chooser', '.solver-legend'
 ].join(',');
 
-const descriptions = new Map();
-for(const [group, text] of Object.entries(enHelp)) {
-  for(const key of group.split(' ')) {
-    if(descriptions.has(key)) throw new Error('Duplicate control help ' + key);
-    descriptions.set(key, text);
-  }
-}
+// Several widgets operate on the same parameter. Keep these associations
+// independent of the language so translators only maintain one explanation.
+const aliases = new Map([
+  ['cross-section-ty', 'cross-section-tx'],
+  ['cross-section-tz', 'cross-section-tx'],
+  ['cross-section-ry', 'cross-section-rx'],
+  ['cross-section-rz', 'cross-section-rx'],
+  ['cross-section-axis-y', 'cross-section-axis-x'],
+  ['cross-section-axis-z', 'cross-section-axis-x'],
+  ['gen-wire-color-swatch', 'gen-wire-color'],
+  ['mat-ambient-swatch', 'mat-ambient'],
+  ['mat-diffuse-swatch', 'mat-diffuse'],
+  ['mat-specular-swatch', 'mat-specular'],
+  ['mat-emissive-swatch', 'mat-emissive'],
+  ['xform-yloc', 'xform-xloc'],
+  ['xform-zloc', 'xform-xloc'],
+  ['xform-yrot', 'xform-xrot'],
+  ['xform-zrot', 'xform-xrot'],
+  ['sym-xz', 'sym-xy'],
+  ['sym-yz', 'sym-xy'],
+  ['sym-axial-y', 'sym-axial-x'],
+  ['sym-axial-z', 'sym-axial-x'],
+  ['mass-cg-y', 'mass-cg-x'],
+  ['mass-cg-z', 'mass-cg-x'],
+  ['mass-iyy', 'mass-ixx'],
+  ['mass-izz', 'mass-ixx'],
+  ['mass-ixz', 'mass-ixy'],
+  ['mass-iyz', 'mass-ixy'],
+  ['xsec-wall-thickness', 'design-wall-thickness'],
+  ['rocket-station-thickness', 'design-wall-thickness'],
+  ['boolean-cancel', 'boolean-close'],
+  ['reset-input', 'input-context-reset'],
+  ['sect-root-chord', 'plan-root-chord'],
+  ['sect-tip-chord', 'plan-tip-chord'],
+  ['sect-sweep', 'plan-sweep'],
+  ['sect-dihedral', 'plan-dihedral'],
+  ['sect-twist', 'plan-twist'],
+  ['sect-twist-loc', 'plan-twist-loc'],
+  ['design-ellipsoid-b', 'design-ellipsoid-a'],
+  ['design-ellipsoid-c', 'design-ellipsoid-a'],
+  ['duct-spine-height', 'duct-spine-width'],
+  ['prop-import-open', 'prop-import-file'],
+  ['propsec-delta-y', 'propsec-delta-x'],
+  ['pose-hip-abad', 'pose-shoulder-abad'],
+  ['pose-hip-fe', 'pose-shoulder-fe'],
+  ['control-span-end', 'control-span-start'],
+  ['control-tip-chord', 'control-root-chord'],
+  ['xsec-cut', 'sect-cut'],
+  ['propsec-cut', 'sect-cut'],
+  ['xsec-copy', 'sect-copy'],
+  ['propsec-copy', 'sect-copy'],
+  ['xsec-paste', 'sect-paste'],
+  ['propsec-paste', 'sect-paste'],
+  ['xsec-insert', 'sect-insert'],
+  ['propsec-insert', 'sect-insert'],
+  ['xsec-utess', 'sect-utess'],
+  ['propsec-utess', 'sect-utess'],
+  ['xsec-zloc', 'xsec-yloc'],
+  ['xsec-height', 'xsec-width'],
+  ['xsec-type', 'airfoil-type'],
+  ['duct-airfoil-thickness', 'airfoil-thickness'],
+  ['duct-airfoil-camber', 'airfoil-camber'],
+  ['duct-airfoil-camber-loc', 'airfoil-camber-loc'],
+  ['airfoil-wedge-flat-low', 'airfoil-wedge-flat-up'],
+  ['airfoil-cst-degree-lower', 'airfoil-cst-degree-upper'],
+  ['airfoil-gf-bottom-tan-angle', 'airfoil-gf-top-tan-angle'],
+  ['airfoil-gf-bottom-strength', 'airfoil-gf-top-strength'],
+  ['airfoil-gf-upper-strength', 'airfoil-gf-top-strength'],
+  ['airfoil-gf-lower-strength', 'airfoil-gf-top-strength'],
+  ['image-height', 'image-width'],
+  ['curve-out', 'curve-in'],
+  ['step-up', 'step-down']
+]);
+const topics = new Set([...Object.keys(enHelp).map((key) => key.slice('tip.'.length)), ...aliases.keys()]);
 
 /**
  * Supplies the same explanations to the inspector and the source and GUI checks.
@@ -50,7 +118,7 @@ class WEBVSP_HELP_TOPICS {
   static helpTopic(control) {
     const { id, dataset } = control;
     if(dataset.help) return dataset.help;
-    if(id && descriptions.has(id)) return id;
+    if(id && topics.has(id)) return id;
     if(dataset.curveZoom) return 'curve-' + dataset.curveZoom;
     if(control.matches('.tree-visibility')) return 'tree-eye';
     if(control.matches('.tree-item')) return dataset.id === 'root' ? 'tree-root' : 'tree-item';
@@ -85,8 +153,17 @@ class WEBVSP_HELP_TOPICS {
     if(control.matches('.pcr-cancel')) return 'color-cancel';
     if(control.matches('.pcr-save')) return 'color-save';
     if(control.matches('.pcr-clear')) return 'color-clear';
+    return topicForId(id);
+  }
+
+  /**
+   * Normalizes generated widget IDs without requiring a running renderer.
+   * @param {string} id HTML ID or documentation control ID.
+   * @returns {string} Topic before translation aliases are applied.
+   */
+  static topicForId(id) {
     const key = id.replace(/-range$/, '');
-    if(descriptions.has(key)) return key;
+    if(topics.has(key)) return key;
     if(key.startsWith('pose-')) return key.replace(/-(rt|lt)$/, '');
     if(/^skin-(top|bottom|left|right)-cont$/.test(key)) return 'skin-cont';
     const skin = key.match(/^skin-(top|bottom|left|right)-(angle|slew|strength|curvature)-(eq|[lr](-set)?)$/);
@@ -97,27 +174,53 @@ class WEBVSP_HELP_TOPICS {
   }
 
   /**
+   * Keeps per-axis, per-side and per-component bindings distinct even when
+   * several controls use the same sentence in the inspector.
+   * @param {Element} control Resolved editor widget.
+   * @returns {string} Stable binding independent of slider and coefficient index.
+   */
+  static controlId(control) {
+    const key = helpTopic(control);
+    const id = control.id.replace(/-range$/, '');
+    if(!id || topicForId(id) !== key) return key;
+    return key === 'cst-coefficient' ? id.replace(/-\d+$/, '') : id;
+  }
+
+  /**
+   * Resolves the common translation key used by the catalog and Info.
+   * @param {string} key Normalized topic.
+   * @returns {string} Dictionary key including its prefix.
+   */
+  static translationKey(key) {
+    return 'tip.' + (aliases.get(key) ?? key);
+  }
+
+  /**
    * Reads the explanation used by both the inspector and the coverage test.
    * @param {Element} control Actual control.
    * @returns {string} Explanation, empty when undocumented.
    */
   static helpText(control) {
-    return descriptions.get(helpTopic(control)) ?? '';
+    const key = helpTopic(control);
+    const topic = translationKey(key);
+    return Object.hasOwn(enHelp, topic) ? t(topic) : '';
   }
 
   /**
    * Checks every control in the supplied document or injected subtree, including icons.
    * @param {Document|Element} root Rendered document or newly inserted control group.
+   * @param {Record<string,object>} [bindings] Generated reference to verify alongside the explanations.
    * @returns {{count:number, missing:string[]}} Number inspected and actionable selectors.
    */
-  static checkHelp(root) {
+  static checkHelp(root, bindings) {
     const controls = [...root.querySelectorAll(controlSelector)];
     if(root.matches?.(controlSelector)) controls.unshift(root);
     const missing = [];
     for(const element of controls) {
       const control = helpTarget(element);
       const description = control && helpText(control).trim();
-      if(!description || /^(todo|tbd|placeholder)\b/i.test(description) || description === control.textContent.trim()
+      if(!description || (bindings && bindings[controlId(control)]?.key !== translationKey(helpTopic(control)))
+        || /^(todo|tbd|placeholder)\b/i.test(description) || description === control.textContent.trim()
         || description === control.getAttribute('aria-label') || description === control.getAttribute('title')) {
         missing.push(element.id ? '#' + element.id : element.outerHTML.split('>')[0].slice(0, 160) + '>');
       }
@@ -126,4 +229,4 @@ class WEBVSP_HELP_TOPICS {
   }
 }
 
-export const { helpTarget, helpTopic, helpText, checkHelp } = WEBVSP_HELP_TOPICS;
+export const { helpTarget, helpTopic, helpText, checkHelp, controlId, topicForId, translationKey } = WEBVSP_HELP_TOPICS;
